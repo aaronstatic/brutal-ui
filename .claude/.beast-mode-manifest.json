@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "beastModeVersion": "6.2.4",
+  "beastModeVersion": "6.3.0",
   "harness": "claude",
   "harnessRoot": ".claude",
-  "generated": "2026-11-22T07:07:08.635Z",
+  "generated": "2026-11-29T11:19:52.465Z",
   "files": [
     {
       "destination": ".claude/skills/audit-feature/SKILL.md",
@@ -68,19 +68,19 @@
     {
       "destination": ".claude/skills/orca-epic/SKILL.md",
       "source": "templates/skills/orca-epic/SKILL.md",
-      "sha256": "1bd05416d7864ebca84ba6f0a0b7355cf5513597dd5e4a2f6329c3c015eaf4c3",
+      "sha256": "c58ba04e4ff1c71b778f1df871189d724a950e3036b9a923efd071b0dcf5d793",
       "owned": true
     },
     {
       "destination": ".claude/skills/orca-feature/SKILL.md",
       "source": "templates/skills/orca-feature/SKILL.md",
-      "sha256": "64e0bfdf1e87d2d512691355481efda7b9e130865d7cfa67984c7be4c01eb61e",
+      "sha256": "fc53aa8d4c30058d10d9eebe57c616e8bfe7b058ba27b39495f07a4b9c9000f8",
       "owned": true
     },
     {
       "destination": ".claude/skills/orca-setup/SKILL.md",
       "source": "templates/skills/orca-setup/SKILL.md",
-      "sha256": "36df5df571236a84453c2d13912fef5561c11a4288fa1df20df5774309abd818",
+      "sha256": "e33405d0eb3f9d43effef6e01ef727999ebdce4c347ce131dede12abf915dc2c",
       "owned": true
     },
     {
@@ -200,7 +200,7 @@
     {
       "destination": ".claude/agents/solution-architect.md",
       "source": "templates/agents/solution-architect.md",
-      "sha256": "5caf66dc9b6ecf76c64b213a9e506d4105c63412950a2f74faa8180742af0a8c",
+      "sha256": "b420c11db05864b63f8f75a365c151c821ccfac1fb18e4d92fe7193c1e2dd04f",
       "owned": true
     },
     {
@@ -272,7 +272,7 @@
     {
       "destination": ".beast-mode/phase-handoff.md",
       "source": "templates/formats/phase-handoff.md",
-      "sha256": "0a8d5ff15386986eb999b8a4635890f55953808951ce88f1252cb0163a1d4e3d",
+      "sha256": "8556eadf34c3a2daf9c2e3a58e754bc9deb6c15aae58f797647e1a5018756706",
       "owned": true
     },
     {

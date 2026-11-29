@@ -1,19 +1,25 @@
 {
   "schema": 1,
-  "beastModeVersion": "6.2.4",
-  "generated": "2026-11-22T07:07:08.654Z",
+  "beastModeVersion": "6.3.0",
+  "generated": "2026-11-29T11:20:11.364Z",
   "harnesses": {
+    "antigravity": {
+      "harnessRoot": ".agent",
+      "version": "6.3.0",
+      "installed": "2026-11-29T11:20:11.364Z",
+      "updated": "2026-11-29T11:20:11.364Z"
+    },
     "claude": {
       "harnessRoot": ".claude",
-      "version": "6.2.4",
+      "version": "6.3.0",
       "installed": "2026-10-16T09:02:43.897Z",
-      "updated": "2026-11-22T07:07:08.636Z"
+      "updated": "2026-11-29T11:19:52.466Z"
     },
     "dsh": {
       "harnessRoot": ".agents",
-      "version": "6.2.4",
+      "version": "6.3.0",
       "installed": "2026-11-07T18:24:37.146Z",
-      "updated": "2026-11-22T07:07:08.654Z"
+      "updated": "2026-11-29T11:19:52.483Z"
     }
   }
 }

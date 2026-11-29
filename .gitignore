@@ -3,6 +3,7 @@
 .claude/.beast-mode-backup-*/
 .beast-mode/briefs/
 .agents/.beast-mode-backup-*/
+.agent/.beast-mode-backup-*/
 
 # .NET
 bin/
