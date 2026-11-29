@@ -3,18 +3,29 @@
   "agents": {
     "dsh": {
       "command": "dsh-personal"
+    },
+    "claude-fable": {
+      "harness": "claude",
+      "args": [
+        "--model",
+        "claude-fable-5-2"
+      ]
     }
   },
   "orchestration": {
     "stages": {
-      "plan": "claude",
+      "plan": "claude-fable",
       "implement": "dsh",
+      "implementAdvanced": "claude",
       "verify": "dsh",
       "review": "claude",
       "docs": "dsh"
     },
     "commit": "phase",
     "concurrent": true,
+    "backstopSeconds": 600,
+    "statusEveryMinutes": 30,
+    "stepRoundCap": 3,
     "steps": []
   }
 }
