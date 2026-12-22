@@ -8,7 +8,7 @@ namespace BrutalUi.Framework;
 
 /// <summary>
 /// The resolve pass of one definitions load: the three name tables, the duplicate check, the check load of each
-/// sound template-text layout, the slot check, and the build of the three records.
+/// sound template-text layout, the slot check, and the build of the four records.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -40,9 +40,9 @@ internal sealed partial class DefinitionReader
         "' is not a registered template. Add it with DefinitionLoader.AddTemplate or DefinitionLoader.AddFactory " +
         "before the load.";
 
-    /// <summary>Resolves the entries and builds the three record lists. A fault of one entry gives no error in
+    /// <summary>Resolves the entries and builds the four record lists. A fault of one entry gives no error in
     /// another (the follow-on rule).</summary>
-    private void Resolve(List<PanelDefinition> panels, List<LayoutDefinition> layouts, List<ModeDefinition> modes)
+    private void Resolve(List<PanelDefinition> panels, List<LayoutDefinition> layouts, List<ModeDefinition> modes, List<WindowDefinition> windows)
     {
         if (HoldsNotWellFormed())
         {
@@ -283,6 +283,10 @@ internal sealed partial class DefinitionReader
             byte[] layoutName = Encoding.UTF8.GetBytes(layout);
             modes.Add(new ModeDefinition(modeName, layoutName, placements.ToArray(), actionMap));
         }
+
+        // Step 5. The windows. The step reads the typed values and builds the records (Decision 6). A text that is
+        // not well formed stops the pass above, so the step does not run for it, as no other step does.
+        ResolveWindows(windows);
     }
 
     /// <summary>

@@ -127,6 +127,31 @@ internal sealed partial class DefinitionReader
                 });
                 PushFrame(Kind.PanelRef, -1, default, isEmpty);
                 break;
+
+            case Kind.Window:
+                _windowEntries.Add(new WindowEntry
+                {
+                    Name = ValueOf("name"),
+                    Panel = ValueOf("panel"),
+                    Title = ValueOf("title"),
+                    TitleKey = ValueOf("title-key"),
+                    Position = ValueOf("position"),
+                    Size = ValueOf("size"),
+                    MinSize = ValueOf("min-size"),
+                    Resizable = ValueOf("resizable"),
+                    Closable = ValueOf("closable"),
+                    Modal = ValueOf("modal"),
+                    Modes = [],
+                });
+                PushFrame(Kind.Window, _windowEntries.Count - 1, default, isEmpty);
+                break;
+
+            case Kind.ModeRef:
+                // ResolveKind proved that the parent is a Window frame, and the Index of that frame is the index of
+                // the window entry. The list is a reference, so the add reaches the stored entry.
+                _windowEntries[_frames.Peek().Index].Modes.Add(ValueOf("name"));
+                PushFrame(Kind.ModeRef, -1, default, isEmpty);
+                break;
         }
     }
 
@@ -255,7 +280,8 @@ internal sealed partial class DefinitionReader
 
     /// <summary>Pushes the frame of one element, when the element can still hold children.</summary>
     /// <param name="kind">The kind of the element.</param>
-    /// <param name="index">The index of the entry in its own list: the enclosing mode for a Slot frame.</param>
+    /// <param name="index">The index of the entry in its own list: the enclosing mode for a Slot frame, and the
+    /// window entry for a Window frame.</param>
     /// <param name="slotName">The <c>name</c> value for a Slot frame, or a default value.</param>
     /// <param name="isEmpty">Whether the element node has no children.</param>
     private void PushFrame(Kind kind, int index, DefinitionValue slotName, bool isEmpty)

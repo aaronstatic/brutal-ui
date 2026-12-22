@@ -27,7 +27,8 @@ namespace BrutalUi.Framework;
 /// </para>
 /// <para>
 /// <strong>The scope.</strong> The walk reads <c>Definitions</c>, <c>Panel</c>, <c>Layout</c>, <c>Mode</c>,
-/// <c>Mode</c>, <c>Slot</c>, a <c>PanelRef</c> under a <c>Slot</c>, and a <c>PanelRef</c> directly under <c>Mode</c>.
+/// <c>Window</c>, <c>Slot</c>, a <c>ModeRef</c> under a <c>Window</c>, a <c>PanelRef</c> under a <c>Slot</c>, and a
+/// <c>PanelRef</c> directly under <c>Mode</c>.
 /// The last form is a placement with no slot value: the resolve pass then takes the
 /// <see cref="PanelDefinition.DefaultSlot"/> of the panel record (Q5). The optional <c>actions</c> attribute of
 /// <c>Mode</c> gives the mode entry its map name. Each read fault has its kind and its full message: the
@@ -61,6 +62,9 @@ internal sealed partial class DefinitionReader
 
     /// <summary>The mode entries, in the order of the text. Each entry holds its placements in the order of the text.</summary>
     private readonly List<ModeEntry> _modeEntries = [];
+
+    /// <summary>The window entries, in the order of the text. Each entry holds its mode names in the order of the text.</summary>
+    private readonly List<WindowEntry> _windowEntries = [];
 
     /// <summary>Whether the walk saw the root element.</summary>
     private bool _sawRoot;
@@ -161,7 +165,8 @@ internal sealed partial class DefinitionReader
         List<PanelDefinition> panels = [];
         List<LayoutDefinition> layouts = [];
         List<ModeDefinition> modes = [];
-        Resolve(panels, layouts, modes);
+        List<WindowDefinition> windows = [];
+        Resolve(panels, layouts, modes, windows);
 
         if (Errors.Count > 0)
         {
@@ -169,7 +174,7 @@ internal sealed partial class DefinitionReader
             return DefinitionLoadResult.Failure(Errors);
         }
 
-        return DefinitionLoadResult.Success(panels, layouts, modes);
+        return DefinitionLoadResult.Success(panels, layouts, modes, windows);
     }
 
     /// <summary>Records one error.</summary>
@@ -350,13 +355,53 @@ internal sealed partial class DefinitionReader
         internal int Column;
     }
 
+    /// <summary>One <c>Window</c> entry, with its mode names in the order of the text. The entry needs no line and
+    /// no column, because no window error of the resolve pass sits at the element.</summary>
+    private struct WindowEntry
+    {
+        /// <summary>The <c>name</c> value.</summary>
+        internal DefinitionValue Name;
+
+        /// <summary>The <c>panel</c> value: the name of the content panel.</summary>
+        internal DefinitionValue Panel;
+
+        /// <summary>The <c>title</c> value.</summary>
+        internal DefinitionValue Title;
+
+        /// <summary>The <c>title-key</c> value.</summary>
+        internal DefinitionValue TitleKey;
+
+        /// <summary>The <c>position</c> value.</summary>
+        internal DefinitionValue Position;
+
+        /// <summary>The <c>size</c> value.</summary>
+        internal DefinitionValue Size;
+
+        /// <summary>The <c>min-size</c> value.</summary>
+        internal DefinitionValue MinSize;
+
+        /// <summary>The <c>resizable</c> value.</summary>
+        internal DefinitionValue Resizable;
+
+        /// <summary>The <c>closable</c> value.</summary>
+        internal DefinitionValue Closable;
+
+        /// <summary>The <c>modal</c> value.</summary>
+        internal DefinitionValue Modal;
+
+        /// <summary>The <c>name</c> value of each <c>ModeRef</c> child. The list is a reference, so a mode name joins
+        /// the stored entry.</summary>
+        internal List<DefinitionValue> Modes;
+    }
+
     /// <summary>The state of one open element.</summary>
     private struct Frame
     {
         /// <summary>The kind of the element.</summary>
         internal Kind Kind;
 
-        /// <summary>The index of the entry in its own list: the enclosing mode for a Slot frame.</summary>
+        /// <summary>The index of the entry in its own list: the enclosing mode for a Slot frame, and the window
+        /// entry for a Window frame.</summary>
         internal int Index;
 
         /// <summary>The <c>name</c> value of a Slot frame, for each placement under it.</summary>
@@ -387,6 +432,12 @@ internal sealed partial class DefinitionReader
 
         /// <summary>The <c>PanelRef</c> element.</summary>
         PanelRef,
+
+        /// <summary>The <c>Window</c> element.</summary>
+        Window,
+
+        /// <summary>The <c>ModeRef</c> element under a <c>Window</c>.</summary>
+        ModeRef,
 
         /// <summary>An element that gave an error. Its children give no error.</summary>
         Failed,

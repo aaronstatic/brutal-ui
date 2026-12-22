@@ -1167,7 +1167,7 @@ The service registry rules:
 ### Panel definitions
 
 - `PanelDefinition`, `LayoutDefinition`, and `ModeDefinition` are sealed records. `ModePanel` is a readonly struct. Each record copies its UTF-8 names to a `byte[]` at build time (Q4), and each name property returns a span over the copy.
-- `DefinitionLoader` (section 11) reads the three records from XML. A loaded record is the same as a C# record: the same type, the same name copies, and the same factory shape.
+- `DefinitionLoader` (section 11) reads the four records from XML. A loaded record is the same as a C# record: the same type, the same name copies, and the same factory shape.
 - Each record checks its input at build time (A5). An empty name throws `ArgumentException`. A `null` factory throws `ArgumentNullException`. `ModeDefinition` also rejects an empty entry and a panel that the list names two times.
 - The records keep the generated equality. It compares the name copies by reference, so two records from two constructor calls are not equal. Compare the names with `SequenceEqual`. `ToString` writes the names as text, for a debugger and a log only.
 - A mode groups its panels by slot (A4). The slot order is the order of the first entry. The panel order is the order of the list. A panel is in one slot at most.
@@ -1178,6 +1178,18 @@ The service registry rules:
 - The reads and a warm `EnsureRoot` allocate 0 bytes.
 
 `PanelRecordTests` and `PanelControllerTests` guard the rules (section 14).
+
+### Window definitions
+
+- `WindowDefinition` is a sealed record and `WindowMode` is a readonly struct entry of its mode list. The record copies its UTF-8 names to a `byte[]` at build time, as the panel records do, and each name getter returns a span over the copy.
+- `WindowDefinition.CreateInfo` is a `ref struct` with two `required` members, `Name` and `Panel`. A UTF-8 literal such as `"bag"u8` needs no array. `Resizable` and `Closable` are `bool?`: a `null` value means the default `true`, so a `default` create-info and an omitted XML attribute agree. `Modal` defaults to `false`. An empty mode list means that the window stays open in each mode.
+- `DefinitionLoader` (section 11) reads a window from a `<ui:Window>` element with `<ui:ModeRef>` children, and `DefinitionLoadResult.Windows` keeps the windows in the order of the text. A loaded record holds the same data as the C# record.
+- A window has a plain title (`Title`) or a localized title (`LocalizedTitle`), never both. The `title-key` attribute wins over `title` and gives an `LString` with the `title` value as its template, or an empty one, and an empty `Title`. This is the title rule of a template text attribute.
+- The constructor checks the name, the panel, the title pair, and each mode entry, and throws `ArgumentException` with the parameter name `info`. A negative default position is valid, because `WindowChrome` clamps the shown place. The later phases add the value checks.
+- `RegisterTo` registers no window until the window-manager feature adds that step.
+- Each type runs on the UI thread and uses no lock.
+
+`WindowRecordTests` and `DefinitionWindowTests` guard the rules (section 14).
 
 ### Slot containers
 
@@ -1688,19 +1700,23 @@ and after a click, and `TemplateBindingAllocationTests` guards the cost at 0 byt
 
 ### Definition format
 
-`BrutalUi.Framework` reads a definitions text into the three records of section 10. One `DefinitionLoader` serves one
+`BrutalUi.Framework` reads a definitions text into the four records of section 10. One `DefinitionLoader` serves one
 `TemplateLoader`, and the constructor registers the `SlotContainer` element type on it (section 10, Slot containers).
 A game adds each template text by name before the load.
 
 ```xml
 <ui:Definitions xmlns:ui="brutal-ui">
   <ui:Panel name="hud" slot="top" template="hud.panel" />
+  <ui:Panel name="bag.panel" slot="none" template="hud.panel" />
   <ui:Layout name="game" template="game.layout" />
   <ui:Mode name="play" layout="game">
     <ui:Slot name="top">
       <ui:PanelRef name="hud" />
     </ui:Slot>
   </ui:Mode>
+  <ui:Window name="bag" panel="bag.panel" title="Bag" position="40 60" size="320 200">
+    <ui:ModeRef name="play" />
+  </ui:Window>
 </ui:Definitions>
 ```
 
@@ -1726,7 +1742,7 @@ definitions.AddTemplate("game.layout", layoutText);
 definitions.AddFactory("hud.live", liveFactory);     // one name holds a text or a C# factory
 
 DefinitionLoadResult result = definitions.Load(definitionsText);
-IReadOnlyList<PanelController> controllers = result.RegisterTo(ui);   // panels, then layouts, then modes
+IReadOnlyList<PanelController> controllers = result.RegisterTo(ui);   // panels, then layouts, then modes; no window
 ui.SetMode("play"u8);                                // the next Update mounts hud in the slot top
 ```
 
@@ -1746,6 +1762,8 @@ error line for each error. `RegisterTo` returns the controller of each panel, in
 | `Mode` | `Definitions` | `name`, `layout` (both required), `actions` (optional) | `ModeDefinition(name, layout, placements, map)` |
 | `Slot` | `Mode` | `name` (required) | a group of placements |
 | `PanelRef` | `Slot` or `Mode` | `name` (required) | one `ModePanel`. A direct child of `Mode` takes the `DefaultSlot` of the panel (Q5) |
+| `Window` | `Definitions` | `name`, `panel` (both required), `title`, `title-key`, `position`, `size`, `min-size`, `resizable`, `closable`, `modal` (optional) | `WindowDefinition(name, panel, ...)` |
+| `ModeRef` | `Window` | `name` (required) | one `WindowMode` entry of the window |
 | `SlotContainer` | a layout template | `slot` (required) | `new SlotContainer(slot)`, a leaf |
 
 The entry order makes no difference. A `Mode` can come before its `Panel` and its `Layout`. The placements of a mode
@@ -1753,6 +1771,13 @@ keep the order of the text, and `ModeDefinition` groups them by slot in the orde
 
 The `actions` value names one map that the game added with `AddActionMap`. A mode with no `actions` attribute gets no
 map. A `PanelRef` directly under `Mode` names no slot and takes the `DefaultSlot` of its panel (Q5).
+
+A `Window` can come before its `Panel` and its `Mode`, and windows keep their own name table, so a window and a
+panel can share one name. A `Window` with no `ModeRef` child opens in each mode. The `title` attribute alone gives
+the title text. The `title-key` attribute wins: it gives a localized string whose template is the `title` value, or
+an empty one, and an empty title. A window with no title writes neither attribute. The `position`, `size`, and
+`min-size` values are two numbers with a space between them, for example `size="320 200"`, and the `resizable`,
+`closable`, and `modal` values are `true` or `false`. The flags default to `true`, `true`, and `false`.
 
 **Parity.** A loaded record holds the same data as the same record built in C#, and a set of loaded records gives the
 same mode diff as the same set in C#. `DefinitionParityTests` guards the rule, and `ModeDiffAllocationTests` measures
