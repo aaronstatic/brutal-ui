@@ -1,7 +1,7 @@
 # windows/window-manager - Task Checklist
 
-**Last Updated:** 2026-12-22 16:27
-**Progress:** 16/21 tasks complete (76%)
+**Last Updated:** 2026-12-22 17:17
+**Progress:** 21/21 tasks complete (100%) — four phases built and gate-verified, the cross-phase review closed (5 findings, 5 fixed), and the review fixes verified
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`.
 
@@ -142,13 +142,17 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
+**Review-fix run (2026-12-22, cross-phase review, groups 1 to 3, one verifier PASS, not counted in the 21 tasks):** CR-1 to CR-5 of `code-review.md` closed. Group 1 (CR-1, CR-2, CR-5): `WindowManager.cs` gained the private `IsRootOfContext` check with `ChromeIsRootMessage`, thrown before `EnsureRoot`, and `Open` now adds the chrome to the layer before it writes the stack; two new tests pin the paths (`AnOpenOfAWindowWhoseElementIsARootThrowsAndChangesNothing`, `AnUnlimitedViewportGivesNoLayerSizeAndPutsEachWindowAtTheOrigin`); CR-1 took the finding's docs choice (a finite `ViewportSize` rule in the class remarks and section 10), because I1 of the Definition of Done limits the Core diff; CR-5 added the `RefreshLocalizedText` rule to the keep rule. Group 2 (CR-3): the class remarks, the `RegisterTo` remarks, and the `ArgumentException` doc of `DefinitionLoadResult.cs` name the three clash causes. Group 3 (CR-4): seven comment places in `HitWalk.cs`, `FocusWalk.cs`, `PaintWalk.cs`, and `docs/technical-design.md` now name the order of `UiContext.Roots`. Verifier: PASS, Demo none. Suite 3678 → 3680 (0 failed, 4 skipped); solo, 0 failed: `WindowManagerTests` 44, `WindowOpenCloseTests` 27, `WindowModeTests` 15, `WindowConflictTests` 5, `WindowManagerAllocationTests` 2 (0 bytes), `DefinitionWindowTests` 9, `RootOrderTests` 17. All five findings ticked in `code-review.md`; the file reads Resolved. See Decisions 13 to 15 in `context.md`.
+
+---
+
 ## Bugs & Issues
 
-- None.
+- None. The five cross-phase review findings (CR-1 to CR-5) are fixed, ticked in `code-review.md`, and verified.
 
 ## Technical Debt
 
-- None.
+- `README.md` (the status paragraph) still reads "the suite runs 2921 tests" and calls the XML markup loader unwritten. Decision 12 of `context.md` records that the line sits outside the task 4.5 file list. A later docs pass can update it with the current total.
 
 ---
 

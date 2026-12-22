@@ -1,8 +1,8 @@
 # windows/window-manager - Context & Decisions
 
-**Last Updated:** 2026-12-22 17:04
-**Current Phase:** Phase 4 verified (PASS, Demo PASS). All 21 tasks are done; the end-of-feature cross-phase review and the docs step come next.
-**Status:** 🟡 In Progress
+**Last Updated:** 2026-12-22 17:17
+**Current Phase:** Complete (phases 1 to 4, the cross-phase review, and the review fixes are done, committed through `e9441f9`)
+**Status:** ✅ Ready for Review. The docs step ran: 21/21 tasks, five review findings closed, one review-fix verifier PASS, suite 3680. The merge and the person checks stay for the coordinator and a person.
 
 ---
 
@@ -27,7 +27,8 @@
 - Phase 4 check: PASS, Demo PASS
 
 **What's Next:**
-- 📋 The end-of-feature cross-phase review and the docs step (`/update-feature`, `/update-master`), then the coordinator merge. All 21 tasks of the plan are done.
+- 📋 Nothing in this feature. The docs step ran: `tasks.md`, this file, and the `implementation.md` header now hold the close state with the cross-phase review folded in. The coordinator merges `feat/windows/window-manager` into `epic/windows` and copies the five open `Needs Human Verification` lines here to `docs/features/windows/human-testing.md` as a `## window-manager` section. `/update-epic windows` owns the still-Planned row 4 of `epic-overview.md`, and `/update-master` owns the epic's rollup row.
+- 📋 One stale docs line left outside the review: `README.md` (the status paragraph) reads "the suite runs 2921 tests" and calls the XML markup loader unwritten (Decision 12). A later docs pass can update it with the current total. It blocks nothing.
 
 **Blockers:**
 - None.
@@ -323,3 +324,9 @@ The technical decisions 1 to 6 are in `implementation.md`, under "Key Technical 
 - Build: 0 warnings, 0 errors, also on a full `--no-incremental` rebuild of Core, which proves the three new crefs resolve. Tests: total 3680, failed 0, skipped 4 — the same total as group 2 (this group adds no test).
 - Grep proof: `grep -n "order of add"` over the four files leaves one hit (`StyleSheet.Rules`, style rules, not roots). `git diff` over the three source files holds comment lines only.
 - Group gate: PASS. No git write, no `tasks.md` edit, no `code-review.md` edit. CR-1 to CR-5 now all have their fix groups run.
+
+### 2026-12-22 17:17 (Docs step)
+- Ran `/update-feature windows/window-manager` as the docs worker of the Orca run. No source file and no plan text changed. The pass folded the cross-phase review and the review fixes into `tasks.md` (header progress 21/21, one review-fix run paragraph, Bugs & Issues, one Technical Debt line), this file (header status, What's Next), and the `implementation.md` header (`Ready for Review`, `Last Updated`). The branch `feat/windows/window-manager` holds the phase and fix commits through `e9441f9`; this pass made no git write, so the doc edits stand uncommitted for the coordinator.
+- Inbox: `inbox.md` exists and holds no open line and no done line. All 21 tasks are done, so rule 7 of section 12 found no `bug` line to promote; `docs/bugs/` does not exist and this pass created nothing there.
+- Decisions: none new. Open questions O1 to O4 in `implementation.md` stand with the first choice of each; no person answer reached this worker. The header status follows the close convention of the sibling features: `Ready for Review`, merge and person checks with the coordinator.
+- Focus of the next session: none for this feature. The coordinator merges `feat/windows/window-manager` into `epic/windows`, copies the five `Needs Human Verification` lines here to `docs/features/windows/human-testing.md` as a `## window-manager` section, then runs `/update-epic windows` and `/update-master`. A person with a display runs the five demo checks of the two runbooks and the `DefinitionWindowTests` class.
