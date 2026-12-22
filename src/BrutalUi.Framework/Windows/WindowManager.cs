@@ -5,8 +5,8 @@ using BrutalUi.Core;
 namespace BrutalUi.Framework;
 
 /// <summary>
-/// The owner of the windows: it registers a <see cref="WindowDefinition"/>, opens the window above the panels, and
-/// brings a window to the front on a press.
+/// The owner of the windows: it registers a <see cref="WindowDefinition"/>, opens and closes the window above the
+/// panels, and brings a window to the front on a press.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -31,10 +31,16 @@ namespace BrutalUi.Framework;
 /// one time, at register.
 /// </para>
 /// <para>
-/// The guard rule: a binding handler must not create a window manager and must not open a window, because the binding
-/// pass holds a span over the child lists. A panel factory or an action map that runs inside the mode diff must not
-/// do this and must not register a window. Each such call throws <see cref="InvalidOperationException"/> before a
-/// change, also when the call would change nothing. Open the window from a command, an input handler, or the game loop.
+/// The report rule: the manager reports each change of the open state through <see cref="OpenChanged"/>. A call that
+/// changes nothing reports nothing. The manager changes the state and the tree before the call, so a handler can
+/// open, close, or toggle every window, also the reported one. Add a handler with <c>+=</c> at build time.
+/// </para>
+/// <para>
+/// The guard rule: a binding handler must not create a window manager and must not open, close, or toggle a
+/// window, because the binding pass holds a span over the child lists. A panel factory or an action map that runs
+/// inside the mode diff must not do this and must not register a window. Each such call throws
+/// <see cref="InvalidOperationException"/> before a change, also when the call would change nothing. Open the
+/// window from a command, an input handler, or the game loop.
 /// </para>
 /// <para>
 /// The build-time rule: the first <see cref="Open(ReadOnlySpan{byte})"/> of a window runs the factory of its panel, and
@@ -67,11 +73,36 @@ public sealed class WindowManager
     /// <summary>The message of a panel name of a window that the <see cref="UiManager"/> cannot resolve.</summary>
     private const string UnknownPanelMessage = "A window names a panel that the UiManager has not registered.";
 
+    /// <summary>The message of a command name of a window that the <see cref="CommandRegistry"/> holds.</summary>
+    private const string CommandClashMessage =
+        "The command registry already holds an open, close, or toggle command for this window name.";
+
     /// <summary>The message of a window name that the manager cannot resolve.</summary>
     private const string UnknownWindowMessage = "No registered window holds the name.";
 
     /// <summary>The class of the window layer.</summary>
     private static readonly ClassId s_layerClass = ClassName.Intern("window-layer");
+
+    /// <summary>The handler of the open command of a window. The target is the entry of the window.</summary>
+    private static readonly CommandHandler s_open = static target =>
+    {
+        WindowEntry entry = (WindowEntry)target!;
+        entry.Owner.Open(entry);
+    };
+
+    /// <summary>The handler of the close command of a window. The target is the entry of the window.</summary>
+    private static readonly CommandHandler s_close = static target =>
+    {
+        WindowEntry entry = (WindowEntry)target!;
+        entry.Owner.Close(entry);
+    };
+
+    /// <summary>The handler of the toggle command of a window. The target is the entry of the window.</summary>
+    private static readonly CommandHandler s_toggle = static target =>
+    {
+        WindowEntry entry = (WindowEntry)target!;
+        entry.Owner.Toggle(entry);
+    };
 
     /// <summary>One registered window. It is a class, so an entry stays valid when an array grows.</summary>
     private sealed class WindowEntry
@@ -96,6 +127,11 @@ public sealed class WindowManager
     /// The one root of the manager. Its children are the shown windows of <see cref="_open"/>, in the same order.
     /// </summary>
     private readonly Element _layer;
+
+    /// <summary>
+    /// The close handler of each chrome of this manager. The constructor creates the delegate one time.
+    /// </summary>
+    private readonly Action<WindowChrome> _closeRequested;
 
     /// <summary>The windows in the order of register.</summary>
     private WindowEntry[] _entries = [];
@@ -134,6 +170,7 @@ public sealed class WindowManager
         Ui = info.Ui;
         ThrowIfBlocked();
 
+        _closeRequested = OnCloseRequested;
         _layer = new Element { IsPickable = false };
         _layer.Classes.Add(s_layerClass);
         _layer.OnPointerDownCapture = OnLayerPointerDown;
@@ -144,6 +181,23 @@ public sealed class WindowManager
 
     /// <summary>Gets the manager of the panels, the layouts, and the modes.</summary>
     public UiManager Ui { get; }
+
+    /// <summary>Gets or sets the report slot for a window that opened or closed.</summary>
+    /// <remarks>
+    /// <para>
+    /// The manager calls the handler after it changes the state and the tree of the window. A call that changes
+    /// nothing reports nothing. The handler can call <see cref="Open(ReadOnlySpan{byte})"/>,
+    /// <see cref="Close(ReadOnlySpan{byte})"/>, and <see cref="Toggle(ReadOnlySpan{byte})"/> for every window, also
+    /// for the reported one. The inner call finishes, with its own report, before the outer call returns. With two
+    /// handlers in the slot, the second one can get the older report last, so a handler reads
+    /// <see cref="IsOpen(ReadOnlySpan{byte})"/> for the newest state. An exception of a handler leaves the manager
+    /// call with no wrap, and the new state stays. The name is valid during the call only.
+    /// </para>
+    /// <para>
+    /// Add a handler of your own with <c>+=</c> at build time, because <c>=</c> removes the handlers of the others.
+    /// </para>
+    /// </remarks>
+    public WindowOpenChangedHandler? OpenChanged { get; set; }
 
     /// <summary>Gets the window layer. <see cref="UiManager"/> keeps its layout root below it.</summary>
     internal Element Layer => _layer;
@@ -160,15 +214,23 @@ public sealed class WindowManager
     /// The check rule: each check comes before a change. A rejected call leaves the name free, so the game can fix the
     /// definition and call <c>Register</c> again.
     /// </para>
+    /// <para>
+    /// The command rule: the call registers three commands in <see cref="PanelContext.Commands"/>: <c>window.open.</c>,
+    /// <c>window.close.</c>, and <c>window.toggle.</c> plus the window name. Invoke them with
+    /// <see cref="CommandRegistry.Invoke(ReadOnlySpan{byte})"/>, or bind them with
+    /// <see cref="CommandBindings.BindCommand"/>. A command ignores <see cref="WindowDefinition.Closable"/>, which
+    /// only hides the close button. When the registry already holds one of the three names, the call throws before a
+    /// change, and the registry, the tables, and the tree stay as they were.
+    /// </para>
     /// <para>The call allocates. Use it at build time.</para>
     /// </remarks>
     /// <param name="window">The definition of the window. It must not be <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The mode diff runs.</exception>
     /// <exception cref="ArgumentException">
-    /// The manager holds a window with the name of <paramref name="window"/>, or the <see cref="UiManager"/> holds no
-    /// panel with the panel name of <paramref name="window"/>. The <see cref="ArgumentException.ParamName"/> is
-    /// <c>window</c>.
+    /// The manager holds a window with the name of <paramref name="window"/>, the <see cref="UiManager"/> holds no
+    /// panel with the panel name of <paramref name="window"/>, or the <see cref="CommandRegistry"/> holds one of the
+    /// three command names of the window. The <see cref="ArgumentException.ParamName"/> is <c>window</c>.
     /// </exception>
     public void Register(WindowDefinition window)
     {
@@ -193,6 +255,15 @@ public sealed class WindowManager
             throw new ArgumentException(UnknownPanelMessage, nameof(window));
         }
 
+        CommandRegistry commands = Ui.Panels.Commands;
+        byte[] open = [.. "window.open."u8, .. window.Name];
+        byte[] close = [.. "window.close."u8, .. window.Name];
+        byte[] toggle = [.. "window.toggle."u8, .. window.Name];
+        if (commands.Contains(open) || commands.Contains(close) || commands.Contains(toggle))
+        {
+            throw new ArgumentException(CommandClashMessage, nameof(window));
+        }
+
         // Nothing holds the element yet, so an exception of the build still changes nothing.
         WindowChrome chrome = CreateChrome(window);
 
@@ -203,13 +274,19 @@ public sealed class WindowManager
             Array.Resize(ref _open, length);
         }
 
-        _entries[_count] = new WindowEntry
+        WindowEntry entry = new()
         {
             Owner = this,
             Definition = window,
             Panel = Ui.GetPanel(panel),
             Chrome = chrome,
         };
+
+        // Check 8 ran for all three names, so no add throws in the middle.
+        commands.Register(open, s_open, entry);
+        commands.Register(close, s_close, entry);
+        commands.Register(toggle, s_toggle, entry);
+        _entries[_count] = entry;
         _count++;
     }
 
@@ -224,6 +301,10 @@ public sealed class WindowManager
     /// The window joins the layer, so it starts no tween. The next <see cref="UiContext.Update(float)"/> gives it a
     /// style and a layout. The call keeps <see cref="UiContext.FocusedElement"/>.
     /// </para>
+    /// <para>
+    /// The manager reports the open through <see cref="OpenChanged"/> after the state and the tree change. A re-open
+    /// of an open window only brings it to the front, and reports nothing.
+    /// </para>
     /// </remarks>
     /// <param name="name">The UTF-8 name of a registered window.</param>
     /// <exception cref="ArgumentException">
@@ -237,6 +318,52 @@ public sealed class WindowManager
     public void Open(ReadOnlySpan<byte> name)
     {
         Open(GetEntry(name));
+    }
+
+    /// <summary>Closes a window. The window keeps its content, its position, and its size.</summary>
+    /// <remarks>
+    /// <para>
+    /// The call removes the element from the layer and the entry from the stack, then reports the close through
+    /// <see cref="OpenChanged"/>. The element holds the content, the position, and the size, so the next open shows
+    /// the window as it was. A close of a closed window changes nothing and reports nothing.
+    /// </para>
+    /// <para>
+    /// A focused element of the window, a hover, and a running press lose their state in the stale rules of the next
+    /// <see cref="UiContext.Update(float)"/>. The call allocates nothing.
+    /// </para>
+    /// </remarks>
+    /// <param name="name">The UTF-8 name of a registered window.</param>
+    /// <exception cref="ArgumentException">
+    /// No registered window holds <paramref name="name"/>. The <see cref="ArgumentException.ParamName"/> is
+    /// <c>name</c>.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">A binding handler or the mode diff runs.</exception>
+    public void Close(ReadOnlySpan<byte> name)
+    {
+        Close(GetEntry(name));
+    }
+
+    /// <summary>Closes an open window and opens a closed one.</summary>
+    /// <remarks>
+    /// <para>
+    /// The call runs one guard, then <see cref="Close(ReadOnlySpan{byte})"/> or
+    /// <see cref="Open(ReadOnlySpan{byte})"/>, with the same reports. An open window closes also when another window
+    /// is in front of it.
+    /// </para>
+    /// <para>A toggle of a window in the stack allocates nothing.</para>
+    /// </remarks>
+    /// <param name="name">The UTF-8 name of a registered window.</param>
+    /// <exception cref="ArgumentException">
+    /// No registered window holds <paramref name="name"/>. The <see cref="ArgumentException.ParamName"/> is
+    /// <c>name</c>.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// A binding handler or the mode diff runs, or the guard of the inner open or close throws. See
+    /// <see cref="Open(ReadOnlySpan{byte})"/>.
+    /// </exception>
+    public void Toggle(ReadOnlySpan<byte> name)
+    {
+        Toggle(GetEntry(name));
     }
 
     /// <summary>Tells whether a window is open.</summary>
@@ -283,7 +410,7 @@ public sealed class WindowManager
     /// <summary>Builds the element of a window from its definition.</summary>
     /// <param name="window">The definition.</param>
     /// <returns>The element, with no content and no parent.</returns>
-    private static WindowChrome CreateChrome(WindowDefinition window)
+    private WindowChrome CreateChrome(WindowDefinition window)
     {
         WindowChrome chrome = new(new WindowChrome.CreateInfo
         {
@@ -298,6 +425,9 @@ public sealed class WindowManager
             Name = Encoding.UTF8.GetString(window.Name),
             Resizable = window.Resizable,
             Closable = window.Closable,
+
+            // The slot is a single assignment, so a game that wants to ask first writes it with =.
+            CloseRequested = _closeRequested,
         };
 
         // SetTitle clears the localized title, so an empty text must not reach it.
@@ -324,7 +454,9 @@ public sealed class WindowManager
         }
     }
 
-    /// <summary>Opens the window of an entry, or brings the open window to the front.</summary>
+    /// <summary>
+    /// Opens the window of an entry at the front, or brings the open window to the front, and reports the open.
+    /// </summary>
     /// <param name="entry">The entry.</param>
     private void Open(WindowEntry entry)
     {
@@ -342,6 +474,7 @@ public sealed class WindowManager
         _openCount++;
         entry.IsOpen = true;
         _layer.Children.Add(entry.Chrome);
+        OpenChanged?.Invoke(this, entry.Definition.Name, true);
     }
 
     /// <summary>
@@ -373,6 +506,78 @@ public sealed class WindowManager
         if (child >= 0)
         {
             _layer.Children.Move(child, _layer.Children.Count - 1);
+        }
+    }
+
+    /// <summary>Closes the window of an entry and reports the close. A closed entry changes nothing.</summary>
+    /// <param name="entry">The entry.</param>
+    private void Close(WindowEntry entry)
+    {
+        ThrowIfBlocked();
+        if (!entry.IsOpen)
+        {
+            return;
+        }
+
+        RemoveFromStack(entry);
+        entry.IsOpen = false;
+
+        // The remove detaches the element only. The chrome keeps its content, position, and size for the next open.
+        _layer.Children.Remove(entry.Chrome);
+        OpenChanged?.Invoke(this, entry.Definition.Name, false);
+    }
+
+    /// <summary>Closes an open entry and opens a closed one.</summary>
+    /// <param name="entry">The entry.</param>
+    private void Toggle(WindowEntry entry)
+    {
+        ThrowIfBlocked();
+        if (entry.IsOpen)
+        {
+            Close(entry);
+            return;
+        }
+
+        Open(entry);
+    }
+
+    /// <summary>
+    /// Removes an entry from the stack. The call shifts the later entries down by one and writes <see langword="null"/>
+    /// into the free slot. An entry that is not in the stack changes nothing.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    private void RemoveFromStack(WindowEntry entry)
+    {
+        int index = 0;
+        while (index < _openCount && !ReferenceEquals(_open[index], entry))
+        {
+            index++;
+        }
+
+        if (index == _openCount)
+        {
+            return;
+        }
+
+        for (int i = index; i < _openCount - 1; i++)
+        {
+            _open[i] = _open[i + 1];
+        }
+
+        _openCount--;
+        _open[_openCount] = null!;
+    }
+
+    /// <summary>
+    /// Closes the window of a click on the close button. A game that wants to ask first writes the
+    /// <see cref="WindowChrome.CloseRequested"/> slot of the chrome with <c>=</c>.
+    /// </summary>
+    /// <param name="chrome">The element of the window.</param>
+    private void OnCloseRequested(WindowChrome chrome)
+    {
+        if (Find(chrome) is { } entry)
+        {
+            Close(entry);
         }
     }
 

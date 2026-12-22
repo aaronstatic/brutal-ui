@@ -41,7 +41,9 @@ namespace HelloPanel;
 /// synthetic input did not reach the UI, the gate read the pointer over the UI in each measured frame, a widget got no
 /// change, the state row got no command, no action, or no store change, a mode count is 0, or a markup count is 0,
 /// and 2 for a usage error. A run with <c>--window</c> opens two styled demo windows above the panels. A person
-/// drags them by the title bar, and a press brings a window to the front. A run with both <c>--frames</c> and <c>--window</c> is a usage error.
+/// drags them by the title bar, and a press brings a window to the front. The <c>X</c> button in a title bar closes
+/// that window, and F3 brings <c>Demo Window</c> back in front at the same place and size. A run with both
+/// <c>--frames</c> and <c>--window</c> is a usage error.
 /// The command line contract is in <c>docs/features/dev-ops/solution-skeleton/context.md</c>.
 /// </para>
 /// <para>
@@ -837,10 +839,11 @@ internal static class Program
     /// </para>
     /// <para>
     /// The demo windows (<see cref="HelloWindow"/>, the <c>--window</c> flag): when <paramref name="showWindow"/> is
-    /// <see langword="true"/>, the method builds them before the loop. <see cref="WindowManager"/> adds its layer to the
-    /// context at once, and <c>UiManager</c> puts its layout root below that layer in the first update, so each window
-    /// shows above each panel. The first layout of the windows runs in the warm-up frames, so no measured frame pays
-    /// for it. A run without the flag creates no window manager.
+    /// <see langword="true"/>, the method builds them before the loop, with the map of <paramref name="state"/>.
+    /// <see cref="WindowManager"/> adds its layer to the context at once, and <c>UiManager</c> puts its layout root
+    /// below that layer in the first update, so each window shows above each panel. The first layout of the windows
+    /// runs in the warm-up frames, so no measured frame pays for it. The build also adds the <c>hello.window</c>
+    /// action, so F3 toggles <c>Demo Window</c>. A run without the flag creates no window manager and adds no action.
     /// </para>
     /// <para>
     /// The UI region runs between <c>ImGui.NewFrame</c> and <c>ImGui.Render</c>, because the renderer draws on the
@@ -968,11 +971,12 @@ internal static class Program
         long releasedBytes = -1;
 
         // The demo windows of the --window flag. The constructor registers and opens them before the first frame, so
-        // no factory runs in a frame. UiManager keeps its layout root below the window layer, so the order of the two
-        // adds does not matter. The UiManager holds the window manager, so the loop keeps no reference.
+        // no factory runs in a frame, and adds the hello.window action, so F3 toggles Demo Window. UiManager keeps its
+        // layout root below the window layer, so the order of the two adds does not matter. The UiManager holds the
+        // window manager, so the loop keeps no reference.
         if (showWindow)
         {
-            _ = new HelloWindow(modes.Manager);
+            _ = new HelloWindow(modes.Manager, state.Map);
         }
 
         while (frameLimit == NoFrameLimit || framesRendered < frameLimit)

@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using Brutal.GlfwApi;
 using Brutal.Numerics;
 using BrutalUi.Core;
 using BrutalUi.Framework;
@@ -24,6 +25,14 @@ namespace HelloPanel;
 /// move a window, and drags an edge or a corner to resize it. <see cref="WindowChrome"/> holds the drag and resize
 /// rules. The class sets <see cref="WindowChrome.Resized"/> of <c>hello.size</c> to <see cref="ShowSize"/>, which writes
 /// the new size into the content label.
+/// </para>
+/// <para>
+/// Each title bar holds an <c>X</c> close button. <see cref="WindowManager"/> holds one close handler, so a click
+/// closes the window and the chrome keeps its content, its place, and its size. The constructor also adds the action
+/// <c>hello.window</c> to the map for the command <c>window.toggle.hello.size</c> and binds it to <c>F3</c>. F3
+/// closes <c>hello.size</c> when it is open, and brings it back in front at the same place and size when it is closed.
+/// A run without <c>--window</c> builds no <see cref="HelloWindow"/>, so it adds no action and no bind. The bind
+/// lands in the default scheme, as the <c>F1</c> and <c>F2</c> binds of <see cref="HelloModes"/> do.
 /// </para>
 /// </remarks>
 internal sealed class HelloWindow
@@ -55,11 +64,13 @@ internal sealed class HelloWindow
     private static readonly byte[] SizeScratch = new byte[32];
 
     /// <summary>
-    /// Registers the two content panels, creates the window manager, and registers and opens the two windows. Call this
-    /// at build time, before the frame loop, because each open runs a panel factory.
+    /// Registers the two content panels, creates the window manager, registers and opens the two windows, and binds F3
+    /// of the <c>hello.size</c> toggle. Call this at build time, before the frame loop, because each open runs a panel
+    /// factory.
     /// </summary>
     /// <param name="ui">The manager of the panels. It must have no window manager.</param>
-    internal HelloWindow(UiManager ui)
+    /// <param name="map">The action map of the sample. The method adds the <c>hello.window</c> action to it.</param>
+    internal HelloWindow(UiManager ui, UiActionMap map)
     {
         // No mode mounts these panels, so the default slot names no slot.
         ui.Register(new PanelDefinition("hello.size.panel"u8, "none"u8, static _ => NewLabel(SizeText)));
@@ -82,6 +93,12 @@ internal sealed class HelloWindow
             DefaultPosition = NotesPosition,
         }));
         windows.GetChrome("hello.size"u8).Resized = ShowSize;
+
+        // The F3 toggle. Register gave the command registry of the panel context the three commands of
+        // hello.size, and the panel context shares the registry of the map. F3 closes the window and opens it again
+        // in front, at the place and with the size it had.
+        map.AddAction("hello.window"u8, "window.toggle.hello.size"u8);
+        map.BindKey("hello.window"u8, (int)GlfwKey.F3);
 
         windows.Open("hello.size"u8);
         windows.Open("hello.notes"u8);

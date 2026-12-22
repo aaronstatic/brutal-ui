@@ -1,7 +1,7 @@
 # windows/window-manager - Task Checklist
 
-**Last Updated:** 2026-12-22 13:56
-**Progress:** 8/21 tasks complete (38%)
+**Last Updated:** 2026-12-22 14:44
+**Progress:** 10/21 tasks complete (48%)
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`.
 
@@ -56,27 +56,27 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
-## Phase 2: Close, Toggle, Commands, and the Report (0/4 complete)
+## Phase 2: Close, Toggle, Commands, and the Report (4/4 complete)
 
 **Demo:** a person runs HelloPanel with `--window`, moves the window `Demo Window`, clicks its close button, and sees it go. The person presses F3 and sees it come back in front, at the same place and with the same size.
 **Needs:** Phase 1
 
-- [ ] **2.1 Add close, toggle, and the report**
+- [x] **2.1 Add close, toggle, and the report**
   - Description: Write `WindowOpenChangedHandler.cs`. Add `OpenChanged`, `Close`, `Toggle`, `RemoveFromStack`, and the close handler to `WindowManager.cs`, by "Open, Close, Toggle, and Raise" and "Re-entry of OpenChanged". The remarks tell the game to add a handler with `+=` at build time.
   - File(s): `src/BrutalUi.Framework/Windows/WindowOpenChangedHandler.cs`, `src/BrutalUi.Framework/Windows/WindowManager.cs`
   - Estimate: 9 steps
 
-- [ ] **2.2 Add the three commands of a window**
+- [x] **2.2 Add the three commands of a window**
   - Description: Add check 8 and the three commands to `Register`. The remarks give the three names and state that a command ignores `Closable`, which only hides the button.
   - File(s): `src/BrutalUi.Framework/Windows/WindowManager.cs`
   - Estimate: 5 steps
 
-- [ ] **2.3 Write the open and close tests**
+- [x] **2.3 Write the open and close tests**
   - Description: Write `WindowOpenCloseTests.cs`. Tests: a close that keeps the content root, a new `Position`, and a new `Size`, a second open in front with one factory call, a toggle of a closed window, of the front window, and of a rear window, and a close of a closed window. The three commands and `Button.BindCommand`. A clash of each of the three names, which leaves `CommandRegistry.Count`, the window name, and `IsOpen` faults as before. A click on the close button, a replaced `CloseRequested` that keeps the window open, and a window with `Closable` false that a command closes. The report: one call with the manager, the name, and the state for each of the five paths, no call for an open of an open window, a close of a closed window, and a raise, a handler that calls `Close` for the reported window, a handler that opens another window, and a handler that throws with the new state in place. A close with a focused text field and with a running drag, which leaves no focus, no hover, and no `Active` after the next `Update`. `Close` and `Toggle` from a binding handler.
   - File(s): `tests/BrutalUi.Framework.Tests/Windows/WindowOpenCloseTests.cs`
   - Estimate: 13 steps
 
-- [ ] **2.4 Add the F3 key to the sample and edit the docs**
+- [x] **2.4 Add the F3 key to the sample and edit the docs**
   - Description: In the sample, give `HelloWindow` the `UiActionMap` of `HelloState` as a second argument, add the action `hello.window` for the command `window.toggle.hello.size`, and bind it to F3. A run without `--window` adds no action. Extend the two runbooks with the close and F3. Extend "Window manager" in `docs/technical-design.md`.
   - File(s): `samples/HelloPanel/HelloWindow.cs`, `samples/HelloPanel/Program.cs`, `docs/testing-linux.md`, `docs/testing-windows.md`, `docs/technical-design.md`
   - Estimate: 8 steps
