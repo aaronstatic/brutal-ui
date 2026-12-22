@@ -225,6 +225,34 @@ public sealed partial class DefinitionErrorTests
         Assert.Equal("'de.bag' names a window already. Give each window one name.", error.Message);
     }
 
+    /// <summary>"A window name that repeats" of the conflict rule with three windows on one panel: a copy of a window
+    /// that does not claim the panel is still one fault. The second window gives one <c>PanelConflict</c> at its
+    /// <c>panel</c> attribute, and the third window, a copy of the second, gives one <c>DuplicateName</c> and no
+    /// <c>PanelConflict</c>.</summary>
+    [Fact]
+    public void ACopyOfAWindowThatDoesNotClaimItsPanelGivesTheDuplicateNameErrorOnly()
+    {
+        const string Text = """
+            <ui:Definitions xmlns:ui="brutal-ui">
+            <ui:Panel name="p" slot="top" template="de.panel" />
+            <ui:Window name="a" panel="p" />
+            <ui:Window name="b" panel="p" />
+            <ui:Window name="b" panel="p" />
+            </ui:Definitions>
+            """;
+        IReadOnlyList<DefinitionError> errors = LoadErrors(CreateLoader(), Text);
+
+        Assert.Equal(2, errors.Count);
+        Assert.Equal(DefinitionErrorKind.PanelConflict, errors[0].Kind);
+        AssertAt(errors[0], Text, "panel=\"p\"", 2);
+        Assert.Equal(
+            "The panel 'p' is in the window at line 3 already. Give each window its own panel.",
+            errors[0].Message);
+        Assert.Equal(DefinitionErrorKind.DuplicateName, errors[1].Kind);
+        AssertAt(errors[1], Text, "name=\"b\"", 2);
+        Assert.Equal("'b' names a window already. Give each window one name.", errors[1].Message);
+    }
+
     /// <summary>Point 7 of "The Follow-On Rule for Windows" with the conflict rule: an unknown panel claims
     /// nothing, so two windows on one unknown panel give two <c>UnknownPanel</c> errors and no
     /// <c>PanelConflict</c>.</summary>

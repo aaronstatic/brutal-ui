@@ -1,8 +1,8 @@
 # windows/window-definition - Context & Decisions
 
-**Last Updated:** 2026-12-22 11:51
-**Current Phase:** Complete - all 3 phases built
-**Status:** 🟢 Built - awaiting coordinator merge and review
+**Last Updated:** 2026-12-22 12:15
+**Current Phase:** Complete - all 3 phases built, code review resolved
+**Status:** 🟢 Built - code review CR-1 to CR-3 fixed, awaiting coordinator merge and review
 
 ---
 
@@ -112,3 +112,11 @@ The technical decisions 1 to 9 are in `implementation.md`, under "Key Technical 
 - Demo check: the four conflict-order methods pass alone; a panel in a window and in a mode slot gives one `PanelConflict` at the window `panel` attribute in both entry orders.
 - Inbox: no open line; no builder or verifier reported an `Inbox:` message. No fix round ran; the first verification passed.
 - The Phase 3 demo line went to Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.
+
+### 2026-12-22 12:15 (Code review fixes)
+- Ran the 3 open findings of `code-review.md` in two review-fix groups (briefs `.beast-mode/briefs/windows/window-definition/review-fix-g1.md` and `-g2.md`), one `game-dev` builder agent at a time. Group 1: CR-1. Group 2: CR-2 and CR-3 (both name `DefinitionErrorTests.Windows.cs`).
+- Group 1 (`DefinitionReader.Resolve.Windows.cs`, `DefinitionErrorTests.WindowPanels.cs`, `implementation.md`): a copy is now decided by the (name, panel) pairs the loop saw (`seenWindows`), in place of the panel-owner name test; new test `ACopyOfAWindowThatDoesNotClaimItsPanelGivesTheDuplicateNameErrorOnly` (`a`, `b`, `b` on one panel: one `PanelConflict` at window 2, one `DuplicateName` only at window 3); the Conflict Rule sketch and the "A window name that repeats." sentence now match the code. Suite 3378 → 3379.
+- Group 2 (`DefinitionErrorTests.Windows.cs`, `DefinitionWindowTests.cs`, `technical-design.md`): CR-2 theories - `ANegativeSizeNumberIsAnInvalidValueError` 4 rows (both axes, `size` and `min-size`), `ASizeBelowTheMinimumIsAnInvalidValueError` 2 rows (X `400 120`, Y `160 400`), new `ANonFiniteSizeNumberIsAnInvalidValueError`; CR-3 - all stale phase-number remarks retired from the two test files (zero "phase" hits), the two `PanelConflict` rows joined into one row with both messages verbatim. Suite rose to 3384.
+- Code review check: PASS, Demo PASS (verifier brief `review-fix-verify.md`, one round, no file changed). Suite 3384 total, 0 failed, 3 skipped; solo classes `*DefinitionErrorTests` 61/61, `*DefinitionWindowTests` 8/8, `*WindowRecordTests` 23/23. Guards passed: no diff outside the six files plus `code-review.md`; Core, Glfw, Markup, samples, `CHANGELOG.md`, `tasks.md`, `Directory.Packages.props` untouched. All three findings ticked in `code-review.md`; the file is Resolved.
+- Verifier note (outside the findings): `DefinitionErrorTests.WindowPanels.cs:58` says "the demo of the phase"; it names no numbered phase and denies no shipped check, so it stayed. A later pass can retire it with the same wording as CR-3.
+- Inbox: no open line; no builder or verifier reported an `Inbox:` message.

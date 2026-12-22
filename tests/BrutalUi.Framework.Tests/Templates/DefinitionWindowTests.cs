@@ -10,16 +10,17 @@ using Xunit;
 namespace BrutalUi.Framework.Tests;
 
 /// <summary>
-/// The phase 1 demo: one <c>ui:Window</c> loads into the record the C# form gives. Each test compares the loaded
+/// One <c>ui:Window</c> loads into the record the C# form gives. Each test compares the loaded
 /// record with the C# record getter by getter, never with <c>==</c>, because the generated equality compares the
 /// name copies by reference (A1).
 /// </summary>
 /// <remarks>
 /// <para>
 /// The texts use the XML of "The XML Form" of the plan, with <c>resizable="false"</c>, <c>closable="false"</c>,
-/// and <c>modal="true"</c>: each value differs from its default. Phase 1 checks no reference, no repeat, no
-/// negative size, and no conflict, so each text that names a panel, a layout, or a mode carries those entries in
-/// the same text. The window panel sits in no mode of the text, because phase 3 rejects that.
+/// and <c>modal="true"</c>: each value differs from its default. The loader checks each reference, each repeat,
+/// each size, and each conflict, so each text that names a panel, a layout, or a mode carries those entries in
+/// the same text. The window panel sits in no mode of the text, because a panel that stands in a window and in a
+/// mode slot gives <c>PanelConflict</c>.
 /// </para>
 /// <para>
 /// One <see cref="DefinitionLoader"/> serves one <see cref="TemplateLoader"/>, so each load makes its own pair.
@@ -171,8 +172,8 @@ public sealed class DefinitionWindowTests
     }
 
     /// <summary>
-    /// A window before its panel, its layout, and its mode loads with the same data: phase 1 checks no reference,
-    /// so the text order of the entries changes nothing.
+    /// A window before its panel, its layout, and its mode loads with the same data, because the resolve pass checks the
+    /// names after the read pass has each entry.
     /// </summary>
     [Fact]
     public void AWindowBeforeItsPanelAndModeLoads()

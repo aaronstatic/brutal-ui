@@ -63,6 +63,9 @@ internal sealed partial class DefinitionReader
         // The index of the window that claims each panel. The first window in the order of the text claims.
         Dictionary<string, int> windowPanels = new(StringComparer.Ordinal);
 
+        // The (name, panel) pair of each window that the loop saw. A repeated pair is a copy of an earlier window.
+        HashSet<(string Name, string Panel)> seenWindows = [];
+
         for (int i = 0; i < _windowEntries.Count; i++)
         {
             WindowEntry entry = _windowEntries[i];
@@ -83,14 +86,15 @@ internal sealed partial class DefinitionReader
                 // nothing. One window gives one conflict error at most. The error sits at the panel attribute of the
                 // window, never at a PanelRef.
                 string panel = entry.Panel.Text!;
+
+                // A copy of a window is one fault: it gives DuplicateName from the name check, so it gives no
+                // conflict. The pair of each earlier window decides a copy, not the owner of the panel. A window
+                // with no name cannot be a copy, so it can claim and can conflict.
+                bool isCopy = entry.Name.HasName && !seenWindows.Add((entry.Name.Text!, panel));
                 if (!windowPanels.TryAdd(panel, i))
                 {
                     WindowEntry owner = _windowEntries[windowPanels[panel]];
-
-                    // A copy of a window is one fault: it gives DuplicateName only, so no conflict when the claiming
-                    // window holds the same name. A window with no name can claim and can conflict.
-                    bool sameWindow = entry.Name.HasName && owner.Name.Text == entry.Name.Text;
-                    if (!sameWindow)
+                    if (!isCopy)
                     {
                         AddError(
                             DefinitionErrorKind.PanelConflict,

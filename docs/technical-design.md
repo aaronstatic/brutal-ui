@@ -1827,8 +1827,7 @@ public enum DefinitionErrorKind : byte
 | `UnknownSlot` | The slot of a placement that the mode layout does not hold. |
 | `TemplateFault` | The check load of a layout template failed. The message holds one line for each `TemplateError`. |
 | `UnknownMode` | A `ModeRef` value of a `Window` that names no `Mode` entry of the same text. |
-| `PanelConflict` | Two windows name one panel. The error sits at the `panel` attribute of the later window, and the message reads `The panel '<v>' is in the window at line <n> already. Give each window its own panel.` |
-| `PanelConflict` | A `Window` and a mode slot place one panel. The error sits at the `panel` attribute of the window that claims the panel, and the message reads `The panel '<v>' is also in the mode slot at line <n>. Put the panel in one window or in one mode slot.` |
+| `PanelConflict` | Two windows name one panel, or a `Window` and a mode slot place one panel. For two windows, the error sits at the `panel` attribute of the later window, and the message reads `The panel '<v>' is in the window at line <n> already. Give each window its own panel.` For the mode slot, the error sits at the `panel` attribute of the window that claims the panel, and the message reads `The panel '<v>' is also in the mode slot at line <n>. Put the panel in one window or in one mode slot.` |
 
 **The position rule.** An error at an element points at the first character of the element name. An error at a value
 points at the first character of its attribute name; a value has no position of its own. `MissingAttribute`,

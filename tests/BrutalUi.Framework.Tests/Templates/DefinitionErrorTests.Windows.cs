@@ -4,17 +4,18 @@ using Xunit;
 namespace BrutalUi.Framework.Tests;
 
 /// <summary>
-/// The phase 1 and 2 rows of the error table of the window-definition plan, and "The Follow-On Rule for Windows".
+/// The window rows of the error table of the window-definition plan, and "The Follow-On Rule for Windows".
 /// Each test starts from <see cref="SoundText"/>, a sound window text, and changes one value. Each test checks the
 /// kind, the position with <see cref="AssertAt"/>, and the full message. No text here makes <c>Load</c> throw,
-/// because the record build waits for an error-free load (Decision 6). The two <c>PanelConflict</c> rows come in
-/// phase 3. The two kinds after <c>UnknownSlot</c> keep their byte values.
+/// because the record build waits for an error-free load (Decision 6). The two <c>PanelConflict</c> rows of the
+/// table stand in <c>DefinitionErrorTests.WindowPanels.cs</c>. The two kinds after <c>UnknownSlot</c> keep their
+/// byte values.
 /// </summary>
 public sealed partial class DefinitionErrorTests
 {
     /// <summary>Gets the sound base text: a panel for the window, a layout, a mode that places another panel, and
     /// a window with every attribute and one <c>ModeRef</c>. The window panel sits in no mode of the text, because
-    /// phase 3 rejects that.</summary>
+    /// a panel that stands in a window and in a mode slot gives <c>PanelConflict</c>.</summary>
     private const string SoundText = """
         <ui:Definitions xmlns:ui="brutal-ui">
         <ui:Panel name="de.hud" slot="top" template="de.panel" />
@@ -176,37 +177,57 @@ public sealed partial class DefinitionErrorTests
         Assert.Equal("Text is not valid in a definition text. Remove the text.", error.Message);
     }
 
-    /// <summary>Row 16 of the error table: a negative number in <c>size</c>, and one in <c>min-size</c>, each give
-    /// one <c>InvalidValue</c> error at the attribute. The faulty size skips the size-against-minimum compare
-    /// (the follow-on rule), so the load holds exactly one error.</summary>
-    [Fact]
-    public void ANegativeSizeNumberIsAnInvalidValueError()
+    /// <summary>Row 16 of the error table: a negative number in <c>size</c>, and one in <c>min-size</c>, on each
+    /// axis, each give one <c>InvalidValue</c> error at the attribute. The faulty size skips the size-against-minimum
+    /// compare (the follow-on rule), so the load holds exactly one error.</summary>
+    [Theory]
+    [InlineData("size", "320 200", "-5 200")]
+    [InlineData("size", "320 200", "320 -5")]
+    [InlineData("min-size", "160 120", "-160 120")]
+    [InlineData("min-size", "160 120", "160 -120")]
+    public void ANegativeSizeNumberIsAnInvalidValueError(string attribute, string value, string badValue)
     {
-        string sizeText = SoundText.Replace("size=\"320 200\"", "size=\"-5 200\"");
-        DefinitionError size = Assert.Single(LoadErrors(CreateLoader(), sizeText));
-        Assert.Equal(DefinitionErrorKind.InvalidValue, size.Kind);
-        AssertAt(size, sizeText, "size=\"-5 200\"");
-        Assert.Equal("'-5 200' holds a negative number. Write numbers of 0 or more for 'size'.", size.Message);
-
-        string minText = SoundText.Replace("min-size=\"160 120\"", "min-size=\"-160 120\"");
-        DefinitionError min = Assert.Single(LoadErrors(CreateLoader(), minText));
-        Assert.Equal(DefinitionErrorKind.InvalidValue, min.Kind);
-        AssertAt(min, minText, "min-size=\"-160 120\"");
-        Assert.Equal("'-160 120' holds a negative number. Write numbers of 0 or more for 'min-size'.", min.Message);
+        string text = SoundText.Replace($"{attribute}=\"{value}\"", $"{attribute}=\"{badValue}\"");
+        DefinitionError error = Assert.Single(LoadErrors(CreateLoader(), text));
+        Assert.Equal(DefinitionErrorKind.InvalidValue, error.Kind);
+        AssertAt(error, text, $"{attribute}=\"{badValue}\"");
+        Assert.Equal(
+            $"'{badValue}' holds a negative number. Write numbers of 0 or more for '{attribute}'.",
+            error.Message);
     }
 
-    /// <summary>Row 17 of the error table: a <c>size</c> below the <c>min-size</c> on one axis gives one
-    /// <c>InvalidValue</c> error at the <c>size</c> attribute, also when the <c>min-size</c> holds the fault.</summary>
-    [Fact]
-    public void ASizeBelowTheMinimumIsAnInvalidValueError()
+    /// <summary>Row 17 of the error table: a <c>size</c> below the <c>min-size</c> on the X axis, and one on the
+    /// Y axis, each give one <c>InvalidValue</c> error at the <c>size</c> attribute. The <c>min-size</c> holds the
+    /// fault.</summary>
+    [Theory]
+    [InlineData("400 120")]
+    [InlineData("160 400")]
+    public void ASizeBelowTheMinimumIsAnInvalidValueError(string minSize)
     {
-        string text = SoundText.Replace("min-size=\"160 120\"", "min-size=\"160 400\"");
+        string text = SoundText.Replace("min-size=\"160 120\"", $"min-size=\"{minSize}\"");
         DefinitionError error = Assert.Single(LoadErrors(CreateLoader(), text));
 
         Assert.Equal(DefinitionErrorKind.InvalidValue, error.Kind);
         AssertAt(error, text, "size=\"320 200\"");
         Assert.Equal(
-            "The size '320 200' is smaller than the min-size '160 400'. Write a size of min-size or more on each axis.",
+            $"The size '320 200' is smaller than the min-size '{minSize}'. Write a size of min-size or more on each axis.",
+            error.Message);
+    }
+
+    /// <summary>Row 13 of the error table, the number form at load: a number above the <c>float</c> limit parses to
+    /// a value that is not finite, and the value read rejects it. The load holds one <c>InvalidValue</c> error at
+    /// the attribute with the wrong-form message.</summary>
+    [Fact]
+    public void ANonFiniteSizeNumberIsAnInvalidValueError()
+    {
+        const string Huge = "40000000000000000000000000000000000000000";
+        string text = SoundText.Replace("size=\"320 200\"", $"size=\"{Huge} 200\"");
+        DefinitionError error = Assert.Single(LoadErrors(CreateLoader(), text));
+
+        Assert.Equal(DefinitionErrorKind.InvalidValue, error.Kind);
+        AssertAt(error, text, $"size=\"{Huge} 200\"");
+        Assert.Equal(
+            $"'{Huge} 200' is not two numbers. Write two numbers with a space between them, for example '320 200'.",
             error.Message);
     }
 
@@ -239,7 +260,7 @@ public sealed partial class DefinitionErrorTests
         Assert.Equal("'no.such' is not a panel of this text. Add a Panel entry with this name.", error.Message);
     }
 
-    /// <summary>Row 20 of the error table, the demo of the phase: a <c>&lt;ui:ModeRef name="ply" /&gt;</c> gives
+    /// <summary>Row 20 of the error table: a <c>&lt;ui:ModeRef name="ply" /&gt;</c> gives
     /// one <c>UnknownMode</c> error at the line and the column of its <c>name</c>, and the result holds no
     /// record.</summary>
     [Fact]

@@ -281,14 +281,18 @@ One fault gives one error. The rule applies to a window in this way:
 - **A window and a mode.** The window that claims the panel gives the error, also when the mode comes later in the text. `<n>` is the line of the `name` attribute of the first `PanelRef` with that panel in the order of the text. More modes with the same panel give no second error.
 - **Both faults.** The first window gives the mode conflict, and each later window gives the window conflict. One load thus shows both faults.
 - **Faulty entries take part.** A faulty window claims its panel. A `PanelRef` of a faulty mode, or one in an unknown slot, counts. A faulty panel entry also counts. The conflict is a fault of its own.
-- **A window name that repeats.** A copy of a window with the same name and the same panel is one fault. It gives `DuplicateName` only. The step gives no conflict when the claiming window has the same name.
+- **A window name that repeats.** A copy of a window with the same name and the same panel is one fault. It gives `DuplicateName` only. A repeated (name, panel) pair among the windows that the loop saw is a copy, so the step gives it no conflict.
 
 ```csharp
+// Before the window loop: the pair of each window that the loop saw.
+HashSet<(string Name, string Panel)> seenWindows = [];
+
+// In the branch of a known panel.
+bool isCopy = entry.Name.HasName && !seenWindows.Add((entry.Name.Text!, panel));
 if (!windowPanels.TryAdd(panel, i))
 {
     WindowEntry owner = _windowEntries[windowPanels[panel]];
-    bool sameWindow = entry.Name.HasName && owner.Name.Text == entry.Name.Text;
-    if (!sameWindow) { /* PanelConflict at entry.Panel, line owner.Panel.Line */ }
+    if (!isCopy) { /* PanelConflict at entry.Panel, line owner.Panel.Line */ }
 }
 else if (modePanelLines.TryGetValue(panel, out int line))
 {
