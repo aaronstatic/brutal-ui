@@ -54,7 +54,8 @@ internal static class ElementSourceWriter
         return text.ToString();
     }
 
-    /// <summary>Writes the register method with one <c>loader.Register</c> call per model.</summary>
+    /// <summary>Writes the register method with one <c>loader.Register</c> call per model. A model with a content
+    /// property gets one more <c>SetContent</c> line in its entry.</summary>
     /// <param name="text">The builder to fill.</param>
     /// <param name="assemblyId">The assembly id.</param>
     /// <param name="models">The element models.</param>
@@ -104,6 +105,15 @@ internal static class ElementSourceWriter
             }
 
             AppendLine(text, 4, "IsLeaf = " + (model.IsLeaf ? "true" : "false") + ",");
+            if (model.ContentProperty is string contentProperty)
+            {
+                AppendLine(
+                    text,
+                    4,
+                    "SetContent = static (" + ElementType + " element, " + ElementType + " content) => (("
+                    + model.TargetType + ")element)." + contentProperty + " = content,");
+            }
+
             AppendLine(text, 3, "});");
         }
 

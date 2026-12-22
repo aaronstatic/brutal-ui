@@ -144,6 +144,38 @@ public static partial class ElementBuilder
         return view;
     }
 
+    /// <summary>Sets the position of the window and returns the window.</summary>
+    /// <remarks>
+    /// The property holds the rules: each component that is not finite gives 0, and a set calls no
+    /// <see cref="WindowChrome.Moved"/>. The method calls that setter and returns the window.
+    /// </remarks>
+    /// <param name="window">The window to place.</param>
+    /// <param name="position">The position in pixels, from the leading border of the parent.</param>
+    /// <returns>The same window.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
+    public static WindowChrome Position(this WindowChrome window, float2 position)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        window.Position = position;
+        return window;
+    }
+
+    /// <summary>Sets the content root of the window and returns the window.</summary>
+    /// <remarks>
+    /// The property holds the rules: a set to the same reference changes nothing, and a set of
+    /// <see langword="null"/> removes the old root.
+    /// </remarks>
+    /// <param name="window">The window to change.</param>
+    /// <param name="content">The content root, or <see langword="null"/> to show no content.</param>
+    /// <returns>The same window.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
+    public static WindowChrome Content(this WindowChrome window, Element? content)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        window.Content = content;
+        return window;
+    }
+
     /// <summary>Adds a click handler to the button and returns the button.</summary>
     /// <remarks>
     /// The method adds the handler to <see cref="Button.Clicked"/> with <c>+=</c>, so a handler that the game set
@@ -244,5 +276,41 @@ public static partial class ElementBuilder
         ArgumentNullException.ThrowIfNull(handler);
         view.ScrollChanged += handler;
         return view;
+    }
+
+    /// <summary>Adds a moved handler to the window and returns the window.</summary>
+    /// <remarks>
+    /// The method adds the handler to <see cref="WindowChrome.Moved"/> with <c>+=</c>, so a handler that the game set
+    /// before stays. Only a player drag calls the handler.
+    /// </remarks>
+    /// <param name="window">The window to change.</param>
+    /// <param name="handler">The handler. The window calls it when a drag moves it.</param>
+    /// <returns>The same window.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> or <paramref name="handler"/> is <see langword="null"/>.</exception>
+    public static WindowChrome OnMoved(this WindowChrome window, Action<WindowChrome> handler)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        ArgumentNullException.ThrowIfNull(handler);
+        window.Moved += handler;
+        return window;
+    }
+
+    /// <summary>Adds a close-requested handler to the window and returns the window.</summary>
+    /// <remarks>
+    /// The method adds the handler to <see cref="WindowChrome.CloseRequested"/> with <c>+=</c>, so a handler that the
+    /// game set before stays. The window never closes itself.
+    /// </remarks>
+    /// <param name="window">The window to change.</param>
+    /// <param name="handler">
+    /// The handler. The window calls it when the player clicks the close button, or presses Enter or Space on it.
+    /// </param>
+    /// <returns>The same window.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> or <paramref name="handler"/> is <see langword="null"/>.</exception>
+    public static WindowChrome OnCloseRequested(this WindowChrome window, Action<WindowChrome> handler)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        ArgumentNullException.ThrowIfNull(handler);
+        window.CloseRequested += handler;
+        return window;
     }
 }

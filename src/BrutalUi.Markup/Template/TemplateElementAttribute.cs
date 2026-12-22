@@ -83,4 +83,32 @@ public sealed class TemplateElementAttribute : Attribute
     /// The template then uses <c>&lt;ui:Dial angle="90" /&gt;</c> for the <c>Dial</c> type.
     /// </example>
     public Type? Target { get; set; }
+
+    /// <summary>
+    /// Gets or sets the CLR name of the content property of the element type. The default is
+    /// <see langword="null"/>, which means the element takes its children in
+    /// <see cref="global::BrutalUi.Core.Element.Children"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Give the name of a public, settable property of type <see cref="global::BrutalUi.Core.Element"/>, for
+    /// example <c>nameof(WindowChrome.Content)</c>. The generated table entry then carries a
+    /// <c>SetContent</c> setter for the property, and the loader calls it for the first child of the element. A
+    /// second child gives a <c>UnexpectedChild</c> error at load time.
+    /// </para>
+    /// <para>
+    /// The generator reports BRUTALUI0006 on the class name when the type has no such property, and also when the
+    /// type has this property together with <see cref="IsLeaf"/>.
+    /// </para>
+    /// </remarks>
+    /// <example>
+    /// <code>
+    /// [TemplateElement("WindowChrome", Target = typeof(WindowChrome), ContentProperty = nameof(WindowChrome.Content))]
+    /// internal static class WindowChromeDeclaration
+    /// {
+    /// }
+    /// </code>
+    /// A template then writes one child into the content of the window.
+    /// </example>
+    public string? ContentProperty { get; set; }
 }

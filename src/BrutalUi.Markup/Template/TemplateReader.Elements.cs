@@ -7,8 +7,8 @@ namespace BrutalUi.Markup;
 
 internal sealed partial class TemplateReader
 {
-    /// <summary>Reads one element node: the namespace, the leaf rule, the type, the attributes, the factory, the
-    /// set rows, the hook, and the attach.</summary>
+    /// <summary>Reads one element node: the namespace, the leaf and content rule, the type, the attributes, the
+    /// factory, the set rows, the hook, and the attach.</summary>
     /// <param name="xml">The reader, on the element node.</param>
     private void ReadElement(XmlReader xml)
     {
@@ -37,17 +37,42 @@ internal sealed partial class TemplateReader
             return;
         }
 
-        // Step 2. A child of a leaf type is an error. Read the subtree with a null parent.
-        if (_frames.Count > 0 && _frames.Peek().IsLeaf)
+        // Step 2. A child of a leaf type is an error, and so is a second child of a type with a content setter.
+        // Read the subtree with a null parent.
+        if (_frames.Count > 0)
         {
-            string parentName = _frames.Peek().TypeName;
-            AddError(
-                TemplateErrorKind.UnexpectedChild,
-                $"'{ElementName}' cannot be a child of {parentName}. Remove it, or move it outside the {parentName}.",
-                ElementLine,
-                ElementColumn);
-            PushFailedFrame(isEmpty);
-            return;
+            (Element? Parent, RegisteredType? Type, bool HasChild) parentFrame = _frames.Peek();
+            if (parentFrame.Type is { IsLeaf: true })
+            {
+                string parentName = parentFrame.Type.Name;
+                AddError(
+                    TemplateErrorKind.UnexpectedChild,
+                    $"'{ElementName}' cannot be a child of {parentName}. Remove it, or move it outside the {parentName}.",
+                    ElementLine,
+                    ElementColumn);
+                PushFailedFrame(isEmpty);
+                return;
+            }
+
+            if (parentFrame.Type is { SetContent: not null })
+            {
+                if (parentFrame.HasChild)
+                {
+                    string parentName = parentFrame.Type.Name;
+                    AddError(
+                        TemplateErrorKind.UnexpectedChild,
+                        $"'{ElementName}' is a second child of {parentName}, and {parentName} takes one child. "
+                            + "Remove it, or put both children into one Element.",
+                        ElementLine,
+                        ElementColumn);
+                    PushFailedFrame(isEmpty);
+                    return;
+                }
+
+                // The first child takes the slot, also when this child faults below.
+                _frames.Pop();
+                _frames.Push((parentFrame.Parent, parentFrame.Type, true));
+            }
         }
 
         // Step 3. No registered type for the local name is an error. Read the subtree with a null parent.
@@ -78,7 +103,7 @@ internal sealed partial class TemplateReader
 
         if (!isEmpty)
         {
-            _frames.Push((element, type.Name, type.IsLeaf));
+            _frames.Push((element, type, false));
         }
     }
 
@@ -219,7 +244,8 @@ internal sealed partial class TemplateReader
         }
     }
 
-    /// <summary>Adds the element to the parent of the frame, or keeps it as the root.</summary>
+    /// <summary>Sets the element as the content of the parent, or adds it to the parent's children. Keeps the
+    /// first element as the root when the frame is empty.</summary>
     /// <param name="element">The element to attach.</param>
     private void Attach(Element element)
     {
@@ -229,10 +255,19 @@ internal sealed partial class TemplateReader
             return;
         }
 
-        if (_frames.Peek().Parent is Element parent)
+        (Element? Parent, RegisteredType? Type, bool HasChild) parentFrame = _frames.Peek();
+        if (parentFrame.Parent is not Element parent)
         {
-            parent.Children.Add(element);
+            return;
         }
+
+        if (parentFrame.Type?.SetContent is ContentSetter setContent)
+        {
+            setContent(parent, element);
+            return;
+        }
+
+        parent.Children.Add(element);
     }
 
     /// <summary>Pushes the frame of an element that gave an error, so its children report their own errors.</summary>
@@ -241,7 +276,7 @@ internal sealed partial class TemplateReader
     {
         if (!isEmpty)
         {
-            _frames.Push((null, string.Empty, false));
+            _frames.Push((null, null, false));
         }
     }
 

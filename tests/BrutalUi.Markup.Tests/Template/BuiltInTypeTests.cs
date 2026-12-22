@@ -7,7 +7,7 @@ using Xunit;
 namespace BrutalUi.Markup.Tests.Template;
 
 /// <summary>
-/// The row tests of the eight built-in types: each test reads one row back from the element that the loader made.
+/// The row tests of the nine built-in types: each test reads one row back from the element that the loader made.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -93,6 +93,27 @@ public sealed class BuiltInTypeTests
     private static ReadOnlySpan<byte> ImageTemplate => """
         <ui:Element xmlns:ui="brutal-ui">
           <ui:Image texture="icon" uv="0 0 0.5 0.5" tint="#ff000080" scale-mode="scale-to-fit" />
+        </ui:Element>
+        """u8;
+
+    /// <summary>Gets a template with a <c>WindowChrome</c> that holds a title and two set rows.</summary>
+    private static ReadOnlySpan<byte> WindowTemplate => """
+        <ui:Element xmlns:ui="brutal-ui">
+          <ui:WindowChrome title="Bag" position="40 60" closable="false" />
+        </ui:Element>
+        """u8;
+
+    /// <summary>Gets a template with a plain <c>WindowChrome</c> that holds no attribute of its own.</summary>
+    private static ReadOnlySpan<byte> WindowPlainTemplate => """
+        <ui:Element xmlns:ui="brutal-ui">
+          <ui:WindowChrome />
+        </ui:Element>
+        """u8;
+
+    /// <summary>Gets a template with a <c>WindowChrome</c> that holds a <c>title-key</c>.</summary>
+    private static ReadOnlySpan<byte> WindowTitleKeyTemplate => """
+        <ui:Element xmlns:ui="brutal-ui">
+          <ui:WindowChrome title="Bag" title-key="bag.title" />
         </ui:Element>
         """u8;
 
@@ -220,6 +241,51 @@ public sealed class BuiltInTypeTests
         Assert.Equal(new float4(0f, 0f, 0.5f, 0.5f), image.Uv);
         Assert.Equal(new Rgba8(0xff, 0x00, 0x00, 0x80), image.Tint);
         Assert.Equal(ImageScaleMode.ScaleToFit, image.ScaleMode);
+    }
+
+    /// <summary>The <c>title</c> row gives the title bytes of the window.</summary>
+    [Fact]
+    public void AWindowTakesTitle()
+    {
+        Element root = new TemplateLoader().Load(WindowTemplate, "types.xml").GetRootOrThrow();
+        WindowChrome window = Assert.IsType<WindowChrome>(root.Children[0]);
+
+        Assert.True(window.Title.SequenceEqual("Bag"u8));
+        Assert.Null(window.LocalizedTitle);
+    }
+
+    /// <summary>The <c>title-key</c> row gives a <see cref="WindowChrome.LocalizedTitle"/> with the key and the default text.</summary>
+    [Fact]
+    public void AWindowTakesTitleKey()
+    {
+        Element root = new TemplateLoader().Load(WindowTitleKeyTemplate, "types.xml").GetRootOrThrow();
+        WindowChrome window = Assert.IsType<WindowChrome>(root.Children[0]);
+
+        Assert.NotNull(window.LocalizedTitle);
+        Assert.Equal("bag.title", window.LocalizedTitle.Id.ToString());
+        Assert.Equal("Bag", window.LocalizedTitle.Template);
+    }
+
+    /// <summary>The <c>closable</c> row gives <see langword="false"/>. Without the row the window stays closable.</summary>
+    [Fact]
+    public void AWindowTakesClosable()
+    {
+        Element root = new TemplateLoader().Load(WindowTemplate, "types.xml").GetRootOrThrow();
+        Assert.False(Assert.IsType<WindowChrome>(root.Children[0]).Closable);
+
+        Element plain = new TemplateLoader().Load(WindowPlainTemplate, "types.xml").GetRootOrThrow();
+        Assert.True(Assert.IsType<WindowChrome>(plain.Children[0]).Closable);
+    }
+
+    /// <summary>The <c>position</c> row writes <see cref="WindowChrome.Position"/>. Without the row the position is (0, 0).</summary>
+    [Fact]
+    public void AWindowTakesPosition()
+    {
+        Element root = new TemplateLoader().Load(WindowTemplate, "types.xml").GetRootOrThrow();
+        Assert.Equal(new float2(40f, 60f), Assert.IsType<WindowChrome>(root.Children[0]).Position);
+
+        Element plain = new TemplateLoader().Load(WindowPlainTemplate, "types.xml").GetRootOrThrow();
+        Assert.Equal(new float2(0f, 0f), Assert.IsType<WindowChrome>(plain.Children[0]).Position);
     }
 
     /// <summary>The constructor copies the texture map, so a later change of the map changes no load.</summary>

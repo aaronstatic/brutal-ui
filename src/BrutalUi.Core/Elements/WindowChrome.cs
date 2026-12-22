@@ -1,0 +1,628 @@
+using System;
+using Brutal.Localization;
+using Brutal.Numerics;
+
+namespace BrutalUi.Core;
+
+/// <summary>
+/// A composite window element: a title bar with a title and a close button, and a content area. A press and a move on
+/// the title bar move the window.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The parts: the constructor builds a fixed tree. The title bar (a <see cref="WindowTitleBar"/>) is child 0 and the
+/// content area is child 1. The bar holds the title <see cref="Label"/> at index 0 and the close <see cref="Button"/>
+/// at index 1. The parts carry the classes <c>window-title-bar</c>, <c>window-title</c>, <c>window-close</c>, and
+/// <c>window-content</c>, so a sheet reaches each part. The title and the content area get <c>flex-grow: 1</c> from
+/// the sheet, so the title fills the bar and the content fills the window.
+/// </para>
+/// <para>
+/// The game adds no child to the window, the title bar, or the content area directly. Write <see cref="Content"/> to
+/// place one root in the content area. A pickable child in the title bar takes the press, so it stops the drag.
+/// </para>
+/// <para>
+/// The inline values: the constructor sets <see cref="PositionType.Absolute"/> with the inline <c>Left</c>, <c>Top</c>,
+/// <see cref="Length.Auto"/> <c>Right</c>, and <see cref="Length.Auto"/> <c>Bottom</c>, plus
+/// <see cref="FlexDirection.Column"/>. The two <c>Auto</c> values matter: without them, a sheet rule such as
+/// <c>right: 0</c> makes the engine compute the width from <c>Left</c> and <c>Right</c>, so a drag then resizes the
+/// window instead of moving it.
+/// </para>
+/// <para>
+/// The drag: a left press on the title bar and a pointer move move the window, as long as no other button is down.
+/// <see cref="WindowTitleBar"/> holds the drag rule. A <see cref="PseudoStates.Disabled"/> title bar takes no press and
+/// captures no move, so it stops the drag. A <see cref="PseudoStates.Disabled"/> window does the same: it starts no
+/// drag, continues no drag, and captures no move.
+/// </para>
+/// <para>
+/// The clamp: the layout shows the window at a place that keeps the title bar reachable. The full height of the bar
+/// and a part of its drag area stay in the containing block. The part is 48 pixels wide, or the full drag area when it
+/// is narrower. The drag area is the larger part of the bar next to the close button. The clamp changes the shown place
+/// and never <see cref="Position"/>, so a window goes back to its place when a small viewport grows again. A drag
+/// stores the clamped place. <see cref="Place"/> holds the formula.
+/// </para>
+/// <para>
+/// The close button: a click on it, or Enter or Space on it, calls <see cref="CloseRequested"/>. The window never
+/// closes itself. The constructor writes one handler into <see cref="Button.Clicked"/> of the button, so add a
+/// handler of your own with <c>+=</c>: a set with <c>=</c> removes the report. Set <see cref="Closable"/> to
+/// <see langword="false"/> to hide the button, so the full bar drags and no close reports come. The handler reads
+/// that property, so a report never comes after a set to <see langword="false"/>. A sheet rule that hides the button
+/// keeps its hold: a set of <see cref="Closable"/> to <see langword="true"/> clears only the inline value.
+/// </para>
+/// <para>
+/// The reports: <see cref="Moved"/> runs after a drag writes a new position, and <see cref="CloseRequested"/> runs
+/// after a click or a key on the close button. Only user input calls them. A set from code calls nothing.
+/// </para>
+/// <para>
+/// The window takes no focus and no key. The game adds it to a layer that covers the viewport, or to the context as a
+/// root. The window has no own size, so a sheet or the inline values give it one.
+/// </para>
+/// </remarks>
+public sealed class WindowChrome : Element
+{
+    /// <summary>The type id of each window.</summary>
+    private static readonly ElementTypeId s_typeId = ElementType.Intern("WindowChrome");
+
+    /// <summary>The class of the title bar part.</summary>
+    private static readonly ClassId s_classTitleBar = ClassName.Intern("window-title-bar");
+
+    /// <summary>The class of the title part.</summary>
+    private static readonly ClassId s_classTitle = ClassName.Intern("window-title");
+
+    /// <summary>The class of the close button part.</summary>
+    private static readonly ClassId s_classClose = ClassName.Intern("window-close");
+
+    /// <summary>The class of the content area part.</summary>
+    private static readonly ClassId s_classContent = ClassName.Intern("window-content");
+
+    /// <summary>
+    /// The close handler of each window. The delegate has no target, so each window shares it, and the constructor
+    /// allocates no delegate.
+    /// </summary>
+    private static readonly Action<Button> s_closeClicked = ReportClose;
+
+    /// <summary>The default text of the close button.</summary>
+    private const string CloseText = "X";
+
+    /// <summary>The width of the drag area that stays in the containing block, in pixels.</summary>
+    /// <remarks>A narrower drag area or a narrower containing block gives a smaller width. See <see cref="Place"/>.</remarks>
+    internal const float MinimumVisibleWidth = 48f;
+
+    /// <summary>The title bar part, and the drag area of the window.</summary>
+    private readonly WindowTitleBar _titleBar;
+
+    /// <summary>The title label part.</summary>
+    private readonly Label _titleLabel;
+
+    /// <summary>The close button part.</summary>
+    private readonly Button _closeButton;
+
+    /// <summary>The content area part. It holds at most one child.</summary>
+    private readonly Element _contentArea;
+
+    /// <summary>
+    /// The smallest applied position, from the last <see cref="Place"/> call. It is minus infinity before the first
+    /// layout.
+    /// </summary>
+    private float2 _minimumPosition = new(float.NegativeInfinity, float.NegativeInfinity);
+
+    /// <summary>
+    /// The largest applied position, from the last <see cref="Place"/> call. It is infinity before the first layout.
+    /// </summary>
+    private float2 _maximumPosition = new(float.PositiveInfinity, float.PositiveInfinity);
+
+    /// <summary>Creates a window with its four parts.</summary>
+    /// <remarks>
+    /// The constructor checks the two titles of the create-info first, so the message names the create-info before any
+    /// part exists. It then writes the inline values of the window, builds the parts with their classes, writes the
+    /// cached close handler into the button, and joins the tree: the bar at index 0 with the title and the close
+    /// button, and the content area at index 1.
+    /// </remarks>
+    /// <param name="info">The create-info.</param>
+    /// <exception cref="ArgumentException"><see cref="CreateInfo.Title"/> and <see cref="CreateInfo.LocalizedTitle"/> are both set.</exception>
+    public WindowChrome(in CreateInfo info)
+    {
+        if (info.Title is not null && info.LocalizedTitle is not null)
+        {
+            throw new ArgumentException(
+                "Set Title or LocalizedTitle of the WindowChrome.CreateInfo, not both.",
+                nameof(info));
+        }
+
+        Inline.Position = PositionType.Absolute;
+        Position = info.Position;
+        Inline.Right = Length.Auto;
+        Inline.Bottom = Length.Auto;
+        Inline.FlexDirection = FlexDirection.Column;
+
+        _titleBar = new WindowTitleBar(this);
+        _titleBar.Classes.Add(s_classTitleBar);
+        _titleBar.Inline.FlexDirection = FlexDirection.Row;
+
+        _titleLabel = new Label(new Label.CreateInfo { Text = info.Title, LocalizedText = info.LocalizedTitle });
+        _titleLabel.Classes.Add(s_classTitle);
+        _titleLabel.IsPickable = false;
+
+        _closeButton = new Button(new Button.CreateInfo { Text = CloseText });
+        _closeButton.Classes.Add(s_classClose);
+        _closeButton.Clicked = s_closeClicked;
+
+        _contentArea = new Element();
+        _contentArea.Classes.Add(s_classContent);
+
+        _titleBar.Children.Add(_titleLabel);
+        _titleBar.Children.Add(_closeButton);
+        Children.Add(_titleBar);
+        Children.Add(_contentArea);
+    }
+
+    /// <summary>Gets the type id of the window: <c>WindowChrome</c>.</summary>
+    public override ElementTypeId TypeId => s_typeId;
+
+    /// <summary>Gets the title bar: the drag area of the window.</summary>
+    /// <remarks>
+    /// The bar holds the title and the close button. The game adds no child to it. Set
+    /// <see cref="PseudoStates.Disabled"/> on the bar or on the window to stop the drag.
+    /// </remarks>
+    public Element TitleBar => _titleBar;
+
+    /// <summary>Gets the close button. Its default text is <c>X</c>.</summary>
+    /// <remarks>
+    /// <para>
+    /// The constructor writes one cached handler into <see cref="Button.Clicked"/>, so a click or a key on the button
+    /// calls <see cref="CloseRequested"/>. Add a handler of your own to the slot with <c>+=</c>, because <c>=</c>
+    /// removes the report. Do not add a child to the button.
+    /// </para>
+    /// <para>
+    /// A disabled window keeps its close button enabled: the <see cref="PseudoStates.Disabled"/> bit blocks user input
+    /// on the element that holds it, and a set on the window is not a set on the button.
+    /// </para>
+    /// </remarks>
+    public Button CloseButton => _closeButton;
+
+    /// <summary>Gets or sets a value that says whether the window shows its close button. The default is <see langword="true"/>.</summary>
+    /// <remarks>
+    /// <para>
+    /// <see langword="false"/> writes <see cref="Display.None"/> into the inline <see cref="InlineStyle.Display"/> of
+    /// the button, and <see langword="true"/> clears that inline value. A member with no inline value reads as
+    /// <see cref="Display.Flex"/>, so the button shows again. A hidden button takes no space and has a rect of 0, so
+    /// the clamp gives the full bar as the drag area, and no press hits the button. A display change marks the layout
+    /// dirty, so the next update lays out again.
+    /// </para>
+    /// <para>
+    /// The getter reads the inline value. A sheet rule that hides the button does not change the value, and a set to
+    /// <see langword="true"/> does not clear such a rule: it removes only the inline value, so the rule keeps its
+    /// hold. The close handler reads this property, so a set to <see langword="false"/> stops every report at once.
+    /// The next update handles the input before it computes the new style. The create-info has no member for this,
+    /// and the builder has no method.
+    /// </para>
+    /// </remarks>
+    public bool Closable
+    {
+        get => _closeButton.Inline.Display != Display.None;
+
+        set
+        {
+            if (value)
+            {
+                _closeButton.Inline.Clear(StyleProperty.Display);
+            }
+            else
+            {
+                _closeButton.Inline.Display = Display.None;
+            }
+        }
+    }
+
+    /// <summary>Gets or sets the content root, or <see langword="null"/> when the window shows no content.</summary>
+    /// <remarks>
+    /// <para>
+    /// The get reads the first child of the content area. A set to the same reference returns with no change. A set
+    /// else adds the new root first and removes the old root last, so a root that cannot join throws from
+    /// <see cref="ElementList.Add(Element)"/> and changes nothing. A set of <see langword="null"/> removes the old
+    /// root.
+    /// </para>
+    /// <para>
+    /// The new root leaves its old parent first, as each add does. The game adds no other child to the window, the
+    /// title bar, or the content area.
+    /// </para>
+    /// </remarks>
+    public Element? Content
+    {
+        get
+        {
+            ElementList children = _contentArea.Children;
+            return children.Count == 0 ? null : children[0];
+        }
+
+        set
+        {
+            Element? old = Content;
+            if (ReferenceEquals(old, value))
+            {
+                return;
+            }
+
+            if (value is not null)
+            {
+                _contentArea.Children.Add(value);
+            }
+
+            if (old is not null)
+            {
+                _contentArea.Children.Remove(old);
+            }
+        }
+    }
+
+    /// <summary>Gets or sets the set position of the window in pixels, from the leading border of the parent.</summary>
+    /// <remarks>
+    /// <para>
+    /// The property reads and writes the pixel values of the inline <c>Left</c> and <c>Top</c>. The element holds no
+    /// second copy. A set component that is not finite gives 0. An inline <c>Left</c> or <c>Top</c> with another unit
+    /// reads as 0, so the game writes this property and never the two inline members. A set calls nothing.
+    /// </para>
+    /// <para>
+    /// The layout shows the window at this place, plus the leading margin of the window inside the leading border of
+    /// the parent. It clamps the shown place, so the title bar stays reachable. The clamp does not change this value.
+    /// <c>Layout.Rect</c> gives the shown place after each update.
+    /// </para>
+    /// <para>
+    /// The bounds of the clamp are the padding box of the parent, or the viewport for a window that is a root. Give the
+    /// window a parent that covers the viewport. With a smaller parent, the title bar stays reachable in that parent.
+    /// </para>
+    /// </remarks>
+    public float2 Position
+    {
+        get => new(PixelValue(Inline.Left), PixelValue(Inline.Top));
+
+        set
+        {
+            Inline.Left = Length.Px(FiniteOrZero(value.X));
+            Inline.Top = Length.Px(FiniteOrZero(value.Y));
+        }
+    }
+
+    /// <summary>Gets the owned UTF-8 text of the title.</summary>
+    /// <remarks>The span is valid until the next change of the title text.</remarks>
+    public ReadOnlySpan<byte> Title => _titleLabel.Text;
+
+    /// <summary>
+    /// Gets the localizable title, or <see langword="null"/> when the title comes from a string.
+    /// </summary>
+    public LString? LocalizedTitle => _titleLabel.LocalizedText;
+
+    /// <summary>Copies a UTF-8 text into the title and clears <see cref="LocalizedTitle"/>.</summary>
+    /// <remarks>
+    /// The method calls <see cref="Label.SetText(ReadOnlySpan{byte})"/> on the title label: the same bytes mark
+    /// nothing, other bytes mark layout and paint, and the buffer grows by doubling and never shrinks.
+    /// </remarks>
+    /// <param name="utf8">The UTF-8 text. An empty span gives an empty title.</param>
+    public void SetTitle(ReadOnlySpan<byte> utf8)
+    {
+        _titleLabel.SetText(utf8);
+    }
+
+    /// <summary>Encodes a text to UTF-8 into the title and clears <see cref="LocalizedTitle"/>.</summary>
+    /// <remarks>
+    /// The method calls <see cref="Label.SetText(string?)"/> on the title label: the same text marks nothing
+    /// (ordinal), and a text that fits the buffer allocates nothing.
+    /// </remarks>
+    /// <param name="text">The text. <see langword="null"/> gives an empty title.</param>
+    public void SetTitle(string? text)
+    {
+        _titleLabel.SetText(text);
+    }
+
+    /// <summary>Sets the localizable title. The window shows <see cref="LString.Localized"/> as it is.</summary>
+    /// <remarks>
+    /// <para>
+    /// The method calls <see cref="Label.SetText(LString?)"/> on the title label and keeps the
+    /// <see cref="LString"/> on it. The label reads it again at <see cref="UiContext.RefreshLocalizedText"/> only.
+    /// That walk reaches each label of each tree, so it reaches the title with no extra rule here. Call it after a
+    /// locale change.
+    /// </para>
+    /// <para>
+    /// An <see cref="LString"/> with replacement variables shows its localized template text. To show a formatted
+    /// title, format it and call <see cref="SetTitle(ReadOnlySpan{byte})"/>.
+    /// </para>
+    /// </remarks>
+    /// <param name="text">
+    /// The localizable text. <see langword="null"/> clears <see cref="LocalizedTitle"/> and gives an empty title.
+    /// </param>
+    public void SetTitle(LString? text)
+    {
+        _titleLabel.SetText(text);
+    }
+
+    /// <summary>Gets or sets the delegate that a drag move calls. The delegate gets the window as the sender.</summary>
+    /// <remarks>
+    /// <para>
+    /// Only the player calls the delegate, through a drag on the title bar. The window calls it after
+    /// <see cref="DragTo"/> writes a new clamped position, so the delegate reads the set <see cref="Position"/>, not
+    /// the shown place. After a viewport clamp, the first drag move can call the delegate while the shown window
+    /// stands still. A set from code, a clamp, and a move that changes nothing call nothing.
+    /// </para>
+    /// <para>
+    /// Register handlers at build time. <see cref="ElementBuilder.OnMoved(WindowChrome, Action{WindowChrome})"/> adds
+    /// with <c>+=</c>.
+    /// </para>
+    /// </remarks>
+    public Action<WindowChrome>? Moved { get; set; }
+
+    /// <summary>Gets or sets the delegate that a close request calls. The delegate gets the window as the sender.</summary>
+    /// <remarks>
+    /// <para>
+    /// A click on the close button, or Enter or Space on it, calls the delegate. The window never closes itself: the
+    /// game hides or removes it in the handler.
+    /// </para>
+    /// <para>
+    /// The constructor writes one cached <see cref="Action{Button}"/> into <see cref="Button.Clicked"/> of the close
+    /// button, and that handler calls this delegate. A game adds to the <see cref="Button.Clicked"/> slot of
+    /// <see cref="CloseButton"/> with <c>+=</c>, because <c>=</c> removes the report.
+    /// </para>
+    /// </remarks>
+    public Action<WindowChrome>? CloseRequested { get; set; }
+
+    /// <summary>Gets the title label part, for the tests.</summary>
+    internal Label TitleLabel => _titleLabel;
+
+    /// <summary>Gets the content area part, for the tests.</summary>
+    internal Element ContentArea => _contentArea;
+
+    /// <summary>Gives the position that the layout shows: <see cref="Position"/> after the clamp (Decision 2).</summary>
+    /// <remarks>
+    /// The method clamps with the range of the last <see cref="Place"/> call. On each axis the minimum wins over the
+    /// maximum. The drag and the layout hook read this one source, in the manner of <c>ScrollView.AppliedOffset</c>. It
+    /// reads the newest <see cref="Position"/>, so it is correct between two drags in one drain, when
+    /// <c>Layout.Rect</c> is stale.
+    /// </remarks>
+    /// <returns>The applied position in pixels.</returns>
+    internal float2 AppliedPosition()
+    {
+        return ClampToRange(Position);
+    }
+
+    /// <summary>
+    /// Stores the range that keeps the title bar reachable, and writes the shown place into X and Y of the layout rect.
+    /// The layout engine calls it after it gives the window and its parts their sizes.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The formula. <c>m</c> is <paramref name="margin"/>, <c>bar</c> is the rect of the title bar in the window, and
+    /// <c>close</c> is the rect of the close button in the bar. <c>W</c> and <c>H</c> are the width and the height.
+    /// </para>
+    /// <code>
+    /// closeStart = clamp(close.X, 0, bar.W)
+    /// closeEnd   = clamp(close.X + close.W, 0, bar.W)
+    /// left       = closeStart                            // the bar before the close button
+    /// right      = bar.W - closeEnd                      // the bar after the close button
+    /// start, width = left >= right ? (0, left) : (closeEnd, right)
+    /// if width == 0:  start, width = (0, bar.W)
+    ///
+    /// areaX = m.X + bar.X + start
+    /// need  = max(0, min(48, width, bounds.X))
+    /// min.X = need - areaX - width
+    /// max.X = bounds.X - need - areaX
+    ///
+    /// min.Y = -(m.Y + bar.Y)
+    /// max.Y = bounds.Y - (m.Y + bar.Y + bar.H)
+    ///
+    /// applied = max(min, min(max, Position))             // on each axis, the minimum wins
+    /// </code>
+    /// <para>The cases:</para>
+    /// <list type="table">
+    /// <listheader><term>Case</term><description>Result</description></listheader>
+    /// <item>
+    /// <term>The drag area is narrower than 48 pixels.</term>
+    /// <description><c>need</c> is the width of the drag area, so the full drag area stays inside.</description>
+    /// </item>
+    /// <item>
+    /// <term>The close button fills the bar.</term>
+    /// <description>No drag area exists. The rule uses the full bar.</description>
+    /// </item>
+    /// <item>
+    /// <term>The close button has <c>display: none</c>.</term>
+    /// <description>Its rect is 0, so <c>right</c> is the full bar. The full bar is the drag area.</description>
+    /// </item>
+    /// <item>
+    /// <term>The close button is at the start of the bar.</term>
+    /// <description><c>right</c> is the larger part, so the rule uses the bar after the button.</description>
+    /// </item>
+    /// <item>
+    /// <term>The viewport is narrower than 48 pixels.</term>
+    /// <description><c>need</c> is the viewport width. The drag area covers the viewport.</description>
+    /// </item>
+    /// <item>
+    /// <term>The viewport is lower than the title bar.</term>
+    /// <description><c>max.Y</c> is below <c>min.Y</c>. The minimum wins, so the top of the bar shows.</description>
+    /// </item>
+    /// <item>
+    /// <term>The title bar has <c>display: none</c>.</term>
+    /// <description>Its rect is 0. The top-left corner of the window stays in the containing block.</description>
+    /// </item>
+    /// <item>
+    /// <term>A bound is <c>NaN</c>.</term>
+    /// <description>The range of that axis is minus infinity to infinity, so there is no clamp.</description>
+    /// </item>
+    /// <item>
+    /// <term>The first layout did not run.</term>
+    /// <description>The range is infinite on both axes.</description>
+    /// </item>
+    /// </list>
+    /// <para>
+    /// Example: a viewport of 800 x 600, a window of 300 x 200, a bar of 300 x 24, and a close button of 24 x 24 at
+    /// x 276 of the bar. The range is x -228 to 752 and y 0 to 576.
+    /// </para>
+    /// <para>
+    /// The clamp protects the title bar only. A top border or a top padding of the window can go above the containing
+    /// block. The method marks no dirty bit and calls nothing.
+    /// </para>
+    /// </remarks>
+    /// <param name="bounds">
+    /// The size of the containing block: the padding box of the parent, or the available size for a root. <c>NaN</c>
+    /// means no limit.
+    /// </param>
+    /// <param name="parentBorder">The left and the top border of the parent, or 0 for a root.</param>
+    /// <param name="margin">The left and the top margin of the window, in pixels.</param>
+    internal void Place(float2 bounds, float2 parentBorder, float2 margin)
+    {
+        float4 bar = _titleBar.Layout.ComputedRect;
+        float4 close = _closeButton.Layout.ComputedRect;
+        float barWidth = bar.Z;
+        float barHeight = bar.W;
+
+        // The drag area: the larger part of the bar next to the close button.
+        float closeStart = Clamp(close.X, 0f, barWidth);
+        float closeEnd = Clamp(close.X + close.Z, 0f, barWidth);
+        float start = 0f;
+        float width = closeStart;
+        if (barWidth - closeEnd > closeStart)
+        {
+            start = closeEnd;
+            width = barWidth - closeEnd;
+        }
+
+        if (width == 0f)
+        {
+            start = 0f;
+            width = barWidth;
+        }
+
+        if (float.IsNaN(bounds.X))
+        {
+            _minimumPosition.X = float.NegativeInfinity;
+            _maximumPosition.X = float.PositiveInfinity;
+        }
+        else
+        {
+            float areaX = margin.X + bar.X + start;
+            float need = MathF.Max(0f, MathF.Min(MinimumVisibleWidth, MathF.Min(width, bounds.X)));
+            _minimumPosition.X = need - areaX - width;
+            _maximumPosition.X = bounds.X - need - areaX;
+        }
+
+        if (float.IsNaN(bounds.Y))
+        {
+            _minimumPosition.Y = float.NegativeInfinity;
+            _maximumPosition.Y = float.PositiveInfinity;
+        }
+        else
+        {
+            // The subtraction from 0 gives 0 and not the negative zero for a bar at the top of the window.
+            float barY = margin.Y + bar.Y;
+            _minimumPosition.Y = 0f - barY;
+            _maximumPosition.Y = bounds.Y - (barY + barHeight);
+        }
+
+        float2 applied = AppliedPosition();
+        ref LayoutNode layout = ref Layout;
+        layout.ComputedRect.X = applied.X + parentBorder.X + margin.X;
+        layout.ComputedRect.Y = applied.Y + parentBorder.Y + margin.Y;
+    }
+
+    /// <summary>
+    /// Writes a dragged position into <see cref="Position"/>, after the clamp with the stored range. A value that is not
+    /// finite gives nothing.
+    /// </summary>
+    /// <remarks>
+    /// The method writes only a new value, and the inline write marks <see cref="DirtyFlags.Style"/>. It stores the
+    /// clamped value, so a later growth of the viewport does not move a window that the player put at an edge. The
+    /// method then calls <see cref="Moved"/> once, after the one write. A value that changes nothing calls nothing.
+    /// </remarks>
+    /// <param name="value">The new position in pixels.</param>
+    internal void DragTo(float2 value)
+    {
+        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
+        {
+            return;
+        }
+
+        float2 clamped = ClampToRange(value);
+        float2 old = Position;
+        if (clamped.X == old.X && clamped.Y == old.Y)
+        {
+            return;
+        }
+
+        Position = clamped;
+        Moved?.Invoke(this);
+    }
+
+    /// <summary>
+    /// The close handler of each window. It finds the window through the parent of the button, which is the
+    /// <see cref="WindowTitleBar"/>, and calls that window's <see cref="CloseRequested"/> only while the window is
+    /// <see cref="Closable"/>.
+    /// </summary>
+    /// <remarks>
+    /// The button is a direct child of the bar, so the parent is always a bar of a window. The input pass runs before
+    /// the style pass and the layout pass, so the hit test and the focus check can still reach a button that a set of
+    /// <see cref="Closable"/> hid. The property test covers that case. It reads the inline value, so it has no delay.
+    /// The method allocates nothing on the call path.
+    /// </remarks>
+    /// <param name="button">The close button that was clicked.</param>
+    private static void ReportClose(Button button)
+    {
+        if (button.Parent is WindowTitleBar bar && bar.Window.Closable)
+        {
+            bar.Window.CloseRequested?.Invoke(bar.Window);
+        }
+    }
+
+    /// <summary>Clamps a position with the stored range. On each axis the minimum wins.</summary>
+    /// <param name="value">The position in pixels. Both components are finite.</param>
+    /// <returns>The clamped position.</returns>
+    private float2 ClampToRange(float2 value)
+    {
+        return new float2(
+            Clamp(value.X, _minimumPosition.X, _maximumPosition.X),
+            Clamp(value.Y, _minimumPosition.Y, _maximumPosition.Y));
+    }
+
+    /// <summary>Clamps a value. The minimum wins when it is above the maximum. <see cref="Math"/> throws there.</summary>
+    /// <param name="value">The value.</param>
+    /// <param name="minimum">The minimum.</param>
+    /// <param name="maximum">The maximum.</param>
+    /// <returns>The clamped value.</returns>
+    private static float Clamp(float value, float minimum, float maximum)
+    {
+        return MathF.Max(minimum, MathF.Min(maximum, value));
+    }
+
+    /// <summary>Gives the pixel value of a length, or 0 for another unit or a value that is not finite.</summary>
+    /// <param name="length">The inline length.</param>
+    /// <returns>The pixel value.</returns>
+    private static float PixelValue(Length length)
+    {
+        return length.Unit == LengthUnit.Pixel && float.IsFinite(length.Value) ? length.Value : 0f;
+    }
+
+    /// <summary>Gives the value, or 0 when the value is not finite.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The finite value, or 0.</returns>
+    private static float FiniteOrZero(float value)
+    {
+        return float.IsFinite(value) ? value : 0f;
+    }
+
+    /// <summary>The create-info of a <see cref="WindowChrome"/>.</summary>
+    /// <remarks>The create-info has no required member: each member has a safe default.</remarks>
+    public struct CreateInfo
+    {
+        /// <summary>The title text. The window encodes it to UTF-8 one time. <see langword="null"/> gives an empty title.</summary>
+        /// <remarks>Set <see cref="Title"/> or <see cref="LocalizedTitle"/>, not both.</remarks>
+        public string? Title;
+
+        /// <summary>
+        /// The localizable title. The window encodes <see cref="LString.Localized"/> to UTF-8 one time.
+        /// <see langword="null"/> gives no localizable title.
+        /// </summary>
+        /// <remarks>
+        /// Set <see cref="Title"/> or <see cref="LocalizedTitle"/>, not both. Call
+        /// <see cref="UiContext.RefreshLocalizedText"/> after a locale change.
+        /// </remarks>
+        public LString? LocalizedTitle;
+
+        /// <summary>The start position in pixels. The default is (0, 0).</summary>
+        public float2 Position;
+    }
+}

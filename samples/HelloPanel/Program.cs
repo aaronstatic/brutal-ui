@@ -40,7 +40,8 @@ namespace HelloPanel;
 /// 1 for a runtime failure, for an allocation of the UI region after warm-up, or for a smoke run in which the
 /// synthetic input did not reach the UI, the gate read the pointer over the UI in each measured frame, a widget got no
 /// change, the state row got no command, no action, or no store change, a mode count is 0, or a markup count is 0,
-/// and 2 for a usage error.
+/// and 2 for a usage error. A run with <c>--window</c> adds one styled demo window above the panels, which a person
+/// drags by the title bar. A run with both <c>--frames</c> and <c>--window</c> is a usage error.
 /// The command line contract is in <c>docs/features/dev-ops/solution-skeleton/context.md</c>.
 /// </para>
 /// <para>
@@ -79,7 +80,7 @@ internal static class Program
     private const int ExitUsage = 2;
 
     /// <summary>The usage line that the sample writes on a usage error.</summary>
-    private const string UsageLine = "Usage: HelloPanel [--frames <N>]";
+    private const string UsageLine = "Usage: HelloPanel [--frames <N> | --window]";
 
     /// <summary>The frame limit that means "run until the user closes the window".</summary>
     private const int NoFrameLimit = 0;
@@ -246,14 +247,14 @@ internal static class Program
         try
         {
             // Parse the arguments before any GLFW call, so a usage check needs no GPU and no display.
-            if (!TryParseArguments(args, out int frameLimit, out string? usageError))
+            if (!TryParseArguments(args, out int frameLimit, out bool showWindow, out string? usageError))
             {
                 Console.Error.WriteLine(UsageLine);
                 Console.Error.WriteLine($"HelloPanel: {usageError}");
                 return ExitUsage;
             }
 
-            return Run(frameLimit);
+            return Run(frameLimit, showWindow);
         }
         catch (Exception exception)
         {
@@ -263,22 +264,43 @@ internal static class Program
     }
 
     /// <summary>
-    /// Parses the command line. The only argument is <c>--frames &lt;N&gt;</c>, with <c>N</c> from 1 to
-    /// <see cref="int.MaxValue"/>. No argument gives <see cref="NoFrameLimit"/>.
+    /// Parses the command line. The arguments are <c>--frames &lt;N&gt;</c>, with <c>N</c> from 1 to
+    /// <see cref="int.MaxValue"/>, and <c>--window</c>. No argument gives <see cref="NoFrameLimit"/> and no window.
+    /// A run with both arguments is a usage error.
     /// </summary>
     /// <param name="args">The command line arguments.</param>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
+    /// <param name="showWindow">Whether the run shows the demo window of <see cref="HelloWindow"/>.</param>
     /// <param name="error">The reason for a usage error, or <see langword="null"/>.</param>
     /// <returns><see langword="true"/> when the arguments are valid.</returns>
-    private static bool TryParseArguments(string[] args, out int frameLimit, out string? error)
+    private static bool TryParseArguments(string[] args, out int frameLimit, out bool showWindow, out string? error)
     {
         frameLimit = NoFrameLimit;
+        showWindow = false;
         error = null;
         bool hasFrames = false;
 
         for (int i = 0; i < args.Length; i++)
         {
             string argument = args[i];
+            if (argument == "--window")
+            {
+                if (showWindow)
+                {
+                    error = "The argument '--window' occurs more than one time.";
+                    return false;
+                }
+
+                if (hasFrames)
+                {
+                    error = "The arguments '--frames' and '--window' conflict. Use one of them.";
+                    return false;
+                }
+
+                showWindow = true;
+                continue;
+            }
+
             if (argument != "--frames")
             {
                 error = $"Unknown argument '{argument}'.";
@@ -288,6 +310,12 @@ internal static class Program
             if (hasFrames)
             {
                 error = "The argument '--frames' occurs more than one time.";
+                return false;
+            }
+
+            if (showWindow)
+            {
+                error = "The arguments '--frames' and '--window' conflict. Use one of them.";
                 return false;
             }
 
@@ -397,8 +425,9 @@ internal static class Program
     /// </para>
     /// </remarks>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
+    /// <param name="showWindow">When <see langword="true"/>, the run shows one demo window above the panels.</param>
     /// <returns>The exit code.</returns>
-    private static int Run(int frameLimit)
+    private static int Run(int frameLimit, bool showWindow)
     {
         StyleSheet sheet = HelloScreen.LoadSheet();
 
@@ -436,7 +465,7 @@ internal static class Program
         RunResult result;
         try
         {
-            result = RunWindow(sheet, uiRenderer, ui, state, modes, frameLimit);
+            result = RunWindow(sheet, uiRenderer, ui, state, modes, frameLimit, showWindow);
         }
         finally
         {
@@ -551,6 +580,8 @@ internal static class Program
     /// <param name="modes">The modes of the sample, built before GLFW, registered before GLFW in
     /// <see cref="HelloMarkup.Load"/>, and mounted inside <see cref="RunImGui"/>.</param>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
+    /// <param name="showWindow">When <see langword="true"/>, the frame loop adds the layer of
+    /// <see cref="HelloWindow"/> after frame 0.</param>
     /// <returns>
     /// The result of the run: the frame count, the draw list counts of the last frame, and the allocation sums of the
     /// measured frames.
@@ -561,7 +592,8 @@ internal static class Program
         UiContext ui,
         HelloState state,
         HelloModes modes,
-        int frameLimit)
+        int frameLimit,
+        bool showWindow)
     {
         if (!Glfw.VulkanSupported())
         {
@@ -595,7 +627,8 @@ internal static class Program
         ImGuiContextPtr imGuiContext = ImGui.CreateContext();
         try
         {
-            return RunImGui(window, vulkan, checker, sheet, uiRenderer, ui, state, modes, frameLimit);
+            return RunImGui(
+                window, vulkan, checker, sheet, uiRenderer, ui, state, modes, frameLimit, showWindow);
         }
         finally
         {
@@ -630,6 +663,8 @@ internal static class Program
     /// <param name="modes">The modes of the sample, built in <see cref="Run"/>, registered in
     /// <see cref="HelloMarkup.Load"/>, and mounted here.</param>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
+    /// <param name="showWindow">When <see langword="true"/>, the frame loop adds the layer of
+    /// <see cref="HelloWindow"/> after frame 0.</param>
     /// <returns>
     /// The result of the run: the frame count, the draw list counts of the last frame, and the allocation sums of the
     /// measured frames.
@@ -643,7 +678,8 @@ internal static class Program
         UiContext ui,
         HelloState state,
         HelloModes modes,
-        int frameLimit)
+        int frameLimit,
+        bool showWindow)
     {
         // ImGui writes no imgui.ini file into the working directory.
         ImGuiIOPtr io = ImGui.GetIO();
@@ -699,7 +735,8 @@ internal static class Program
                 mount,
                 state,
                 modes,
-                frameLimit);
+                frameLimit,
+                showWindow);
         }
         finally
         {
@@ -790,6 +827,14 @@ internal static class Program
     /// <c>hello.detail</c>. The read is a reference compare inside the UI region, so it allocates nothing.
     /// </para>
     /// <para>
+    /// The demo window (<see cref="HelloWindow"/>, the <c>--window</c> flag): when <paramref name="showWindow"/> is
+    /// <see langword="true"/>, the loop adds the window layer with <see cref="UiContext.AddRoot(Element)"/> right
+    /// after <c>framesRendered++</c> of frame 0. <c>UiManager</c> adds its layout root in the first update of frame
+    /// 0, so an earlier add puts the layer below the panels. The draw runs the roots in the order of the add, so the
+    /// window shows above each panel. The add and the first layout of the window run in the warm-up frames, so no
+    /// measured frame pays for them. A run without the flag adds no layer.
+    /// </para>
+    /// <para>
     /// The UI region runs between <c>ImGui.NewFrame</c> and <c>ImGui.Render</c>, because the renderer draws on the
     /// background draw list of the frame. The viewport size is clamped to 0 or more, because ImGui gives (-1, -1)
     /// before the first platform frame and the setter throws for a negative value.
@@ -842,6 +887,8 @@ internal static class Program
     /// mode, and reads the switch and back counts after the last frame.
     /// </param>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
+    /// <param name="showWindow">When <see langword="true"/>, the loop adds the layer of <see cref="HelloWindow"/>
+    /// right after <c>framesRendered++</c> of frame 0, so the window shows above the panels.</param>
     /// <returns>
     /// The result of the run: the frame count, the draw list counts of the last frame, the allocation sums of the
     /// measured frames, the gate counts of the measured frames, the widget counts of the full run, the state counts
@@ -858,7 +905,8 @@ internal static class Program
         HelloMount mount,
         HelloState state,
         HelloModes modes,
-        int frameLimit)
+        int frameLimit,
+        bool showWindow)
     {
         // The frame body keeps its old local names. The mount takes the place of the eight tree arguments.
         Element panel = mount.WidgetPanel;
@@ -910,6 +958,9 @@ internal static class Program
 
         // The counter value after the last release of the allocation context, or -1 before the first release.
         long releasedBytes = -1;
+
+        // The demo window of the --window flag. The constructor builds its tree before the first frame.
+        HelloWindow? demoWindow = showWindow ? new HelloWindow() : null;
         while (frameLimit == NoFrameLimit || framesRendered < frameLimit)
         {
             // ImGui and the adapter both get each key event. The adapter pushes no key while ImGui wants the keyboard.
@@ -1023,6 +1074,14 @@ internal static class Program
             vulkan.EndFrame();
 
             framesRendered++;
+
+            // The --window flag adds the demo layer right after frame 0. UiManager adds its layout root in the
+            // first Update of frame 0, so an earlier add puts this layer below the panels. The add runs in a
+            // warm-up frame, and frame 0 is not measured.
+            if (demoWindow is not null && framesRendered == 1)
+            {
+                ui.AddRoot(demoWindow.Layer);
+            }
 
             // The frame region ends here.
             long frameEndBytes = GC.GetAllocatedBytesForCurrentThread();

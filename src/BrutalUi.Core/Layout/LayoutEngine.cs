@@ -54,6 +54,7 @@ internal static partial class LayoutEngine
     /// Otherwise a defined maximum gives a limit, and the root takes the size of its content up to that limit.
     /// Otherwise a defined available size gives that size. Otherwise the root takes the size of its content.
     /// Step 9 of the algorithm then clamps the size to the minimum and the maximum of the root.
+    /// A <see cref="WindowChrome"/> root then clamps its own position with <see cref="WindowChrome.Place"/>.
     /// </remarks>
     /// <param name="root">The root element of the pass.</param>
     /// <param name="availableWidth">The available width in pixels. <c>NaN</c> means no limit.</param>
@@ -129,6 +130,18 @@ internal static partial class LayoutEngine
             + LayoutMath.RelativePosition(in style, FlexDirection.Row, availableWidth);
         layout.ComputedRect.Y = LayoutMath.LeadingMargin(in style, FlexDirection.Column, availableWidth)
             + LayoutMath.RelativePosition(in style, FlexDirection.Column, availableHeight);
+
+        // Not in Yoga: a window that is a root clamps its shown place against the available size. The hook runs on each
+        // pass, also on a cache hit of the root, so a new viewport always gives a new range.
+        if (root is WindowChrome window)
+        {
+            window.Place(
+                new float2(availableWidth, availableHeight),
+                default,
+                new float2(
+                    LayoutMath.LeadingMargin(in style, FlexDirection.Row, availableWidth),
+                    LayoutMath.LeadingMargin(in style, FlexDirection.Column, availableWidth)));
+        }
 
         // The clear walk. It enters each element with a layout bit, also an element that the computation skipped,
         // and clears the self bit and the descendant bit of the layout kind only.

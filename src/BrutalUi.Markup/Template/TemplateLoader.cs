@@ -92,7 +92,8 @@ public sealed class TemplateLoader
     /// The loader checks the entry before it registers anything. Each fault throws
     /// <see cref="ArgumentException"/> with a message that names the fault, and registers nothing. The checks:
     /// <see cref="ElementTypeInfo.Name"/> is a valid XML local name and the name of no registered type;
-    /// <see cref="ElementTypeInfo.Create"/> is not <see langword="null"/>; each own row has a valid name; a
+    /// <see cref="ElementTypeInfo.Create"/> is not <see langword="null"/>; the type is not a leaf with a content
+    /// setter; each own row has a valid name; a
     /// <see cref="AttributeRowKind.Set"/> row has a setter; no two rows share one name; and no own row takes the name
     /// of a base row.
     /// </para>
@@ -132,6 +133,13 @@ public sealed class TemplateLoader
             throw new ArgumentNullException(
                 nameof(info),
                 "ElementTypeInfo.Create is null. Set the factory of the type.");
+        }
+
+        if (info.IsLeaf && info.SetContent is not null)
+        {
+            throw new ArgumentException(
+                $"The type '{info.Name}' is a leaf and has SetContent. A leaf holds no child. Clear one of them.",
+                nameof(info));
         }
 
         AttributeRow[] rows = info.Rows ?? [];
