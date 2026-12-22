@@ -7,8 +7,8 @@ using BrutalUi.Markup;
 namespace BrutalUi.Framework;
 
 /// <summary>
-/// The resolve pass of one definitions load: the three name tables, the duplicate check, the check load of each
-/// sound template-text layout, the slot check, and the build of the three records.
+/// The resolve pass of one definitions load: the four name tables, the duplicate checks, the check load of each
+/// sound template-text layout, the slot check, the window checks, and the build of the four records.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -40,17 +40,17 @@ internal sealed partial class DefinitionReader
         "' is not a registered template. Add it with DefinitionLoader.AddTemplate or DefinitionLoader.AddFactory " +
         "before the load.";
 
-    /// <summary>Resolves the entries and builds the three record lists. A fault of one entry gives no error in
+    /// <summary>Resolves the entries and builds the four record lists. A fault of one entry gives no error in
     /// another (the follow-on rule).</summary>
-    private void Resolve(List<PanelDefinition> panels, List<LayoutDefinition> layouts, List<ModeDefinition> modes)
+    private void Resolve(List<PanelDefinition> panels, List<LayoutDefinition> layouts, List<ModeDefinition> modes, List<WindowDefinition> windows)
     {
         if (HoldsNotWellFormed())
         {
             return;
         }
 
-        // Step 1. The three name tables, with three tables for the three kinds, as in UiManager. The first entry of
-        // a name wins. A later entry gives DuplicateName at its name attribute.
+        // Step 1. The name tables for the three entry kinds, as in UiManager; the window step builds its own table.
+        // The first entry of a name wins. A later entry gives DuplicateName at its name attribute.
         Dictionary<string, int> panelNames = BuildNames(_panelEntries, static entry => entry.Name);
         Dictionary<string, int> layoutNames = BuildNames(_layoutEntries, static entry => entry.Name);
         Dictionary<string, int> modeNames = BuildNames(_modeEntries, static entry => entry.Name);
@@ -283,6 +283,11 @@ internal sealed partial class DefinitionReader
             byte[] layoutName = Encoding.UTF8.GetBytes(layout);
             modes.Add(new ModeDefinition(modeName, layoutName, placements.ToArray(), actionMap));
         }
+
+        // Step 5. The windows. The step checks the names against the tables and reads the typed values, then builds
+        // the records (Decision 6). A text that is not well formed stops the pass above, so the step does not run
+        // for it, as no other step does.
+        ResolveWindows(windows, panelNames, modeNames);
     }
 
     /// <summary>

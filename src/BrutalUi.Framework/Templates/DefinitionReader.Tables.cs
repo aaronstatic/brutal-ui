@@ -23,7 +23,15 @@ internal sealed partial class DefinitionReader
     /// <summary>Gets the required attribute names of Mode.</summary>
     private static readonly string[] ModeRequiredNames = ["name", "layout"];
 
-    /// <summary>Gets the attribute names of Slot and PanelRef: the one required <c>name</c>.</summary>
+    /// <summary>Gets the allowed attribute names of Window: the required names plus the optional title, place, size,
+    /// and flag names, in the order of the error table.</summary>
+    private static readonly string[] WindowAllowedNames =
+        ["name", "panel", "title", "title-key", "position", "size", "min-size", "resizable", "closable", "modal"];
+
+    /// <summary>Gets the required attribute names of Window.</summary>
+    private static readonly string[] WindowRequiredNames = ["name", "panel"];
+
+    /// <summary>Gets the attribute names of Slot, PanelRef, and ModeRef: the one required <c>name</c>.</summary>
     private static readonly string[] NameOnlyAttributeNames = ["name"];
 
     /// <summary>
@@ -48,6 +56,7 @@ internal sealed partial class DefinitionReader
                 "Panel" => Kind.Panel,
                 "Layout" => Kind.Layout,
                 "Mode" => Kind.Mode,
+                "Window" => Kind.Window,
                 _ => Kind.Unknown,
             },
 
@@ -58,6 +67,7 @@ internal sealed partial class DefinitionReader
                 _ => Kind.Unknown,
             },
             Kind.Slot => localName == "PanelRef" ? Kind.PanelRef : Kind.Unknown,
+            Kind.Window => localName == "ModeRef" ? Kind.ModeRef : Kind.Unknown,
             _ => Kind.Unknown,
         };
     }
@@ -77,13 +87,7 @@ internal sealed partial class DefinitionReader
 
         if (parent == Kind.Definitions)
         {
-            if (localName == "Window")
-            {
-                return "'Window' is not a definition. WindowDefinition comes in a later version. "
-                    + "The definitions are Panel, Layout, and Mode.";
-            }
-
-            return $"'{localName}' is not a definition. The definitions are Panel, Layout, and Mode.";
+            return $"'{localName}' is not a definition. The definitions are Panel, Layout, Mode, and Window.";
         }
 
         if (parent == Kind.Mode)
@@ -94,6 +98,11 @@ internal sealed partial class DefinitionReader
         if (parent == Kind.Slot)
         {
             return $"'{localName}' cannot be a child of Slot. Write PanelRef.";
+        }
+
+        if (parent == Kind.Window)
+        {
+            return $"'{localName}' cannot be a child of Window. Write ModeRef.";
         }
 
         return $"'{localName}' cannot be a child of {NameOf(parent)}. Remove it.";
@@ -109,6 +118,12 @@ internal sealed partial class DefinitionReader
         "template" => "'template' needs a value. Write the name of a registered template.",
         "layout" => "'layout' needs a value. Write the name of a layout of this text.",
         "actions" => "'actions' needs a value. Write the name of a registered action map.",
+        "panel" => "'panel' needs a value. Write the name of a panel of this text.",
+        "title" => "'title' needs a value. Write a title, or remove the attribute for a window with no title.",
+        "title-key" => "'title-key' needs a value. Write the key of a localized text, or remove the attribute.",
+        "position" or "size" or "min-size" =>
+            $"'{name}' needs a value. Write two numbers with a space between them, for example '320 200'.",
+        "resizable" or "closable" or "modal" => $"'{name}' needs a value. Write 'true' or 'false'.",
         _ => $"'{name}' needs a value. Write a name.",
     };
 
@@ -124,6 +139,8 @@ internal sealed partial class DefinitionReader
         Kind.Mode => ModeAllowedNames,
         Kind.Slot => NameOnlyAttributeNames,
         Kind.PanelRef => NameOnlyAttributeNames,
+        Kind.Window => WindowAllowedNames,
+        Kind.ModeRef => NameOnlyAttributeNames,
         _ => Array.Empty<string>(),
     };
 
@@ -138,6 +155,8 @@ internal sealed partial class DefinitionReader
         Kind.Mode => ModeRequiredNames,
         Kind.Slot => NameOnlyAttributeNames,
         Kind.PanelRef => NameOnlyAttributeNames,
+        Kind.Window => WindowRequiredNames,
+        Kind.ModeRef => NameOnlyAttributeNames,
         _ => Array.Empty<string>(),
     };
 
@@ -152,6 +171,8 @@ internal sealed partial class DefinitionReader
         Kind.Mode => "Mode",
         Kind.Slot => "Slot",
         Kind.PanelRef => "PanelRef",
+        Kind.Window => "Window",
+        Kind.ModeRef => "ModeRef",
         _ => "the text",
     };
 }
