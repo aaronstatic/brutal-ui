@@ -11,8 +11,8 @@ namespace BrutalUi.Core;
 /// <para>
 /// The rect: the grip holds no size of its own. <see cref="WindowChrome.Place"/> writes the rect of each grip after
 /// it places the window, from the grip table of the plan. A rect counts from the border box of the window, so the
-/// band reaches 4 pixels outside the border, and a corner reaches past the corner of the window. The window of this
-/// build holds one grip: the bottom-right corner.
+/// band reaches 4 pixels outside the border, and a corner reaches past the corner of the window. The window
+/// holds eight grips: the four edges, then the four corners on top of them.
 /// </para>
 /// <para>
 /// The inline values: the constructor writes <see cref="PositionType.Absolute"/> with a size of 0, and locks the

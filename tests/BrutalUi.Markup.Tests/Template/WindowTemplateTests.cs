@@ -73,7 +73,7 @@ public sealed class WindowTemplateTests
 
         Label content = Assert.IsType<Label>(window.Content);
         Assert.True(content.Text.SequenceEqual("item"u8));
-        Assert.Equal(3, window.Children.Count);
+        Assert.Equal(10, window.Children.Count);
         Assert.NotSame(content, window.Children[0]);
         Assert.NotSame(content, window.Children[1]);
 
@@ -89,7 +89,7 @@ public sealed class WindowTemplateTests
         WindowChrome window = (WindowChrome)new TemplateLoader().Load(template, "window.xml").GetRootOrThrow();
 
         Assert.Null(window.Content);
-        Assert.Equal(3, window.Children.Count);
+        Assert.Equal(10, window.Children.Count);
     }
 
     /// <summary>A second child gives one <see cref="TemplateErrorKind.UnexpectedChild"/> at its own position.</summary>

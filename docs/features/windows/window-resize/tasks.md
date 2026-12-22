@@ -1,7 +1,7 @@
 # windows/window-resize - Task Checklist
 
-**Last Updated:** 2026-12-22 10:50
-**Progress:** 5/25 tasks complete (20%)
+**Last Updated:** 2026-12-22 11:05
+**Progress:** 11/25 tasks complete (44%)
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`. The section "File Tree" there holds the folder of each file.
 
@@ -39,38 +39,38 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
-## Phase 2: All Edges with Their Limits (0/6 complete)
+## Phase 2: All Edges with Their Limits (6/6 complete)
 
 **Demo:** a person runs HelloPanel with `--window`, drags the left edge far to the right, and sees the edge stop at the minimum while the right edge stands still.
 **Needs:** Phase 1
 **Agent tier: ADVANCED**
 
-- [ ] **2.1 Add the eight grips**
+- [x] **2.1 Add the eight grips**
   - Description: Edit `WindowChrome.cs`: the edge table gets the eight values in the order of the grip table. Change the counted tests of task 1.4 from 3 to 10.
   - File(s): `WindowChrome.cs`, `WindowPartsTests.cs`, `BuiltInRowListTests.cs`, `WindowTemplateTests.cs`
   - Estimate: 4 steps
 
-- [ ] **2.2 Store the drag area in Place**
+- [x] **2.2 Store the drag area in Place**
   - Description: Store `areaX` and `areaWidth` in `Place`. Compute them before the `NaN` test of `bounds.X`, and keep the stored range the same.
   - File(s): `WindowChrome.cs`
   - Estimate: 4 steps
 
-- [ ] **2.3 Complete the resize math**
+- [x] **2.3 Complete the resize math**
   - Description: Complete `ResizeTo` by "The Resize Math": the size limits, the reach, the start value rule, the position of a left and a top edge, and the write step with the `Moved` call. Put the two floors into `internal const float`: `FloorWidth = 96` and `FloorContentHeight = 24`. Write the formula, the table of cases, and the worked example into the remarks.
   - File(s): `WindowChrome.cs`
   - Estimate: 14 steps
 
-- [ ] **2.4 Test each edge and each limit**
+- [x] **2.4 Test each edge and each limit**
   - Description: Extend `WindowResizeTests.cs`: each grip in each direction, each step of the worked example, each row of the value table, and each row of the table of cases. Add a percent minimum (25% of 800 x 600 gives 200 x 150), an inline minimum over a sheet minimum, a maximum of 320, a parent with a border of (10, 20, 30, 40), a window margin, a window that is a root, a move past the minimum and back in one drain and in many updates, and `Moved` counts (0 for a right edge, 1 for each changed left move). Test a left drag after a viewport shrink to 400 x 300 with `Position` (700, 500): the start is the shown (352, 276), a move by -20 gives (332, 276) and the width 320, and `Moved` runs one time.
   - File(s): `WindowResizeTests.cs`
   - Estimate: 16 steps
 
-- [ ] **2.5 Test the rects and the hits**
+- [x] **2.5 Test the rects and the hits**
   - Description: Extend `WindowGripTests.cs`: the eight rects of the table, the corner over the edges, the close button at (388, 112) and (386, 118), the grips at (398, 118) and (390, 104), a window with `overflow: hidden` and a border of 2 (a hit at x 103, the window itself at x 101, nothing at x 98), a `:hover` rule and an `Element` rule that paint no grip, the same Tab order as before, `PointerOverUi` in the outer band, and the rects after a cache hit, after a new parent size, and after a hide and a show.
   - File(s): `WindowGripTests.cs`
   - Estimate: 10 steps
 
-- [ ] **2.6 Write the allocation gate and edit the docs**
+- [x] **2.6 Write the allocation gate and edit the docs**
   - Description: Write `WindowResizeAllocationTests.cs`, the twenty-fifth gate, on the pattern of `WindowAllocationTests`. One step sets the start values through `Position` and `Inline`, runs `Update`, drags the `Left | Top` grip to a place inside, past the minimum, and back, drags the `Right | Bottom` grip, releases, and runs `Update` and `Draw`. Measure 100 steps. `TheMeasuredBodyDoesRealWork` asserts the position, the size, and the calls. Edit sections 5, 6 (the window hook also writes the grips), and 14 of `docs/technical-design.md`. Extend the two items of task 1.5 to each edge, each corner, and the minimum.
   - File(s): `WindowResizeAllocationTests.cs`, `technical-design.md`, `testing-linux.md`, `testing-windows.md`
   - Estimate: 12 steps

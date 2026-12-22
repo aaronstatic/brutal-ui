@@ -112,7 +112,7 @@ public sealed class BuiltInRowListTests
         Element root = loader.Load(Bytes(template), "rows.xml").GetRootOrThrow();
         WindowChrome window = Assert.IsType<WindowChrome>(root);
         Assert.NotNull(window.Content);
-        Assert.Equal(3, window.Children.Count);
+        Assert.Equal(10, window.Children.Count);
     }
 
     /// <summary>Loads one unknown <c>probe</c> attribute, and compares the whole row list of the type.</summary>

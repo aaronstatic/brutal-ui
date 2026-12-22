@@ -11,10 +11,10 @@ namespace BrutalUi.Core;
 /// <remarks>
 /// <para>
 /// The parts: the constructor builds a fixed tree. The title bar (a <see cref="WindowTitleBar"/>) is child 0 and the
-/// content area is child 1. A resize grip (a <see cref="WindowResizeGrip"/>, an internal type) follows the content
-/// area: this build holds the bottom-right corner at child 2, and a later phase adds each other edge and corner at
-/// children 3 to 9. The bar holds the title <see cref="Label"/> at index 0 and the close <see cref="Button"/>
-/// at index 1. The parts carry the classes <c>window-title-bar</c>, <c>window-title</c>, <c>window-close</c>, and
+/// content area is child 1. The eight resize grips (<see cref="WindowResizeGrip"/>, an internal type) follow at
+/// children 2 to 9: the top, the bottom, the left, and the right edge, and then the four corners. A later child is on
+/// top, so a corner covers the ends of the edges. The bar holds the title <see cref="Label"/> at index 0 and the close
+/// <see cref="Button"/> at index 1. The parts carry the classes <c>window-title-bar</c>, <c>window-title</c>, <c>window-close</c>, and
 /// <c>window-content</c>, so a sheet reaches each part. The title and the content area get <c>flex-grow: 1</c> from
 /// the sheet, so the title fills the bar and the content fills the window.
 /// </para>
@@ -36,6 +36,19 @@ namespace BrutalUi.Core;
 /// drag, continues no drag, and captures no move.
 /// </para>
 /// <para>
+/// The resize: a left press on an edge or a corner and a pointer move resize the window, as long as no other button is
+/// down. A grip covers 4 pixels inside the border box and 4 pixels outside it. The opposite edge stands still, so a
+/// drag of the left or the top edge also writes <see cref="Position"/>. The style minimum, the style maximum, and the
+/// reach of the title bar stop the edge. With no style minimum, a floor of 96 pixels and of the title bar height plus
+/// 24 pixels applies to a drag only. <see cref="ResizeTo"/> holds the formula.
+/// </para>
+/// <para>
+/// Three rules for a sheet. Put <c>overflow: hidden</c> on <c>.window-content</c> and not on the window, because a
+/// clip of the window also cuts the outer part of each grip. Do not give the title bar a fixed width, and keep the
+/// close button at one end of the bar. The reach rule expects a bar that grows and shrinks with the window. When a
+/// sheet breaks the last two rules, the clamp still keeps the title bar reachable, but it can move the shown window.
+/// </para>
+/// <para>
 /// The clamp: the layout shows the window at a place that keeps the title bar reachable. The full height of the bar
 /// and a part of its drag area stay in the containing block. The part is 48 pixels wide, or the full drag area when it
 /// is narrower. The drag area is the larger part of the bar next to the close button. The clamp changes the shown place
@@ -51,7 +64,7 @@ namespace BrutalUi.Core;
 /// keeps its hold: a set of <see cref="Closable"/> to <see langword="true"/> clears only the inline value.
 /// </para>
 /// <para>
-/// The reports: <see cref="Moved"/> runs after a drag writes a new position, and <see cref="CloseRequested"/> runs
+/// The reports: <see cref="Moved"/> runs after a drag or a resize writes a new position, and <see cref="CloseRequested"/> runs
 /// after a click or a key on the close button. Only user input calls them. A set from code calls nothing.
 /// </para>
 /// <para>
@@ -89,6 +102,15 @@ public sealed class WindowChrome : Element
     /// <remarks>A narrower drag area or a narrower containing block gives a smaller width. See <see cref="Place"/>.</remarks>
     internal const float MinimumVisibleWidth = 48f;
 
+    /// <summary>The smallest width that a resize gives when the style has no minimum width, in pixels.</summary>
+    internal const float FloorWidth = 96f;
+
+    /// <summary>
+    /// The height below the title bar that a resize keeps when the style has no minimum height, in pixels. The floor of
+    /// the height is the height of the title bar plus this value.
+    /// </summary>
+    internal const float FloorContentHeight = 24f;
+
     /// <summary>The title bar part, and the drag area of the window.</summary>
     private readonly WindowTitleBar _titleBar;
 
@@ -102,11 +124,20 @@ public sealed class WindowChrome : Element
     private readonly Element _contentArea;
 
     /// <summary>
-    /// The edges of the grips that the constructor adds, in child order. This build holds the one value
-    /// <see cref="WindowEdges.Right"/> with <see cref="WindowEdges.Bottom"/>. A later phase holds the eight rows of
-    /// the grip table.
+    /// The edges of the eight grips that the constructor adds, in child order: the four edges, then the four corners.
+    /// The later child is on top, so a corner covers the ends of its two edges.
     /// </summary>
-    private static readonly WindowEdges[] s_gripEdges = { WindowEdges.Right | WindowEdges.Bottom };
+    private static readonly WindowEdges[] s_gripEdges =
+    {
+        WindowEdges.Top,
+        WindowEdges.Bottom,
+        WindowEdges.Left,
+        WindowEdges.Right,
+        WindowEdges.Left | WindowEdges.Top,
+        WindowEdges.Right | WindowEdges.Top,
+        WindowEdges.Left | WindowEdges.Bottom,
+        WindowEdges.Right | WindowEdges.Bottom,
+    };
 
     /// <summary>The resize grips. The constructor fills the array after it adds the content area.</summary>
     private readonly WindowResizeGrip[] _grips;
@@ -116,6 +147,15 @@ public sealed class WindowChrome : Element
     /// first layout.
     /// </summary>
     private float2 _bounds = new(float.NaN, float.NaN);
+
+    /// <summary>
+    /// The distance from the applied X to the start of the drag area, from the last <see cref="Place"/> call: the left
+    /// margin, plus the X of the title bar, plus the start of the drag area in the bar. It is 0 before the first layout.
+    /// </summary>
+    private float _areaX;
+
+    /// <summary>The width of the drag area, from the last <see cref="Place"/> call. It is 0 before the first layout.</summary>
+    private float _areaWidth;
 
     /// <summary>
     /// The smallest applied position, from the last <see cref="Place"/> call. It is minus infinity before the first
@@ -363,10 +403,15 @@ public sealed class WindowChrome : Element
     /// <summary>Gets or sets the delegate that a drag move calls. The delegate gets the window as the sender.</summary>
     /// <remarks>
     /// <para>
-    /// Only the player calls the delegate, through a drag on the title bar. The window calls it after
-    /// <see cref="DragTo"/> writes a new clamped position, so the delegate reads the set <see cref="Position"/>, not
-    /// the shown place. After a viewport clamp, the first drag move can call the delegate while the shown window
-    /// stands still. A set from code, a clamp, and a move that changes nothing call nothing.
+    /// Only the player calls the delegate, through a drag on the title bar or on an edge. The window calls it after
+    /// <see cref="DragTo"/> or <see cref="ResizeTo"/> writes a new position, so the delegate reads the set
+    /// <see cref="Position"/>, not the shown place. After a viewport clamp, the first drag move can call the delegate
+    /// while the shown window stands still. A set from code, a clamp, and a move that changes nothing call nothing.
+    /// </para>
+    /// <para>
+    /// A resize from the left or the top edge calls the delegate one time for each move that changes the size. A resize
+    /// from the right or the bottom edge keeps the position, so it calls nothing. The one exception is the first such
+    /// move after a viewport clamp: it stores the shown place. The new size is in place before the call.
     /// </para>
     /// <para>
     /// Register handlers at build time. <see cref="ElementBuilder.OnMoved(WindowChrome, Action{WindowChrome})"/> adds
@@ -509,7 +554,11 @@ public sealed class WindowChrome : Element
     /// block. The method marks no dirty bit and calls nothing.
     /// </para>
     /// <para>
-    /// The grips: the method stores <paramref name="bounds"/>, then calls <see cref="PlaceGrips"/> at its end. The
+    /// The resize: the method also stores <paramref name="bounds"/>, <c>areaX</c>, and the width of the drag area for
+    /// <see cref="ResizeTo"/>. A <c>NaN</c> bound changes neither of the last two.
+    /// </para>
+    /// <para>
+    /// The grips: the method calls <see cref="PlaceGrips"/> at its end. The
     /// engine laid out the grips before this call, and <see cref="PlaceGrips"/> replaces the result with the grip
     /// table. On a cache hit of the window, this method writes the same values again. On a cache hit of the parent,
     /// no code writes, and the rects are still valid.
@@ -546,6 +595,10 @@ public sealed class WindowChrome : Element
             width = barWidth;
         }
 
+        float areaX = margin.X + bar.X + start;
+        _areaX = areaX;
+        _areaWidth = width;
+
         if (float.IsNaN(bounds.X))
         {
             _minimumPosition.X = float.NegativeInfinity;
@@ -553,7 +606,6 @@ public sealed class WindowChrome : Element
         }
         else
         {
-            float areaX = margin.X + bar.X + start;
             float need = MathF.Max(0f, MathF.Min(MinimumVisibleWidth, MathF.Min(width, bounds.X)));
             _minimumPosition.X = need - areaX - width;
             _maximumPosition.X = bounds.X - need - areaX;
@@ -655,21 +707,146 @@ public sealed class WindowChrome : Element
     }
 
     /// <summary>
-    /// Writes a dragged size into the inline width and height of the window, from the press start and the total
-    /// delta. A delta component that is not finite gives nothing.
+    /// Resizes the window from the press start and the total delta: it writes the inline width and height, and
+    /// <see cref="Position"/> for a left or a top edge. A delta component that is not finite gives nothing.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The math of this build: the right edge gives the width <c>max(0, start width + delta.X)</c>, and the bottom
-    /// edge gives the height <c>max(0, start height + delta.Y)</c>. The only limit is 0 or more on each axis. The
-    /// method compares each dragged axis with <see cref="AppliedSize"/>, returns when no dragged axis changed, and
-    /// else writes only a changed axis, so an auto value of the other axis stays auto. Each move reads the same start
-    /// and the total delta from the anchor, so two moves in one drain equal two updates. A later phase adds the other
-    /// edges, the reach, the position of a left and a top edge, and the reports.
+    /// The formula. <paramref name="start"/> is (X, Y, W0, H0). <c>V</c> is <c>max(0, min(48, bounds.X))</c>.
+    /// <c>insets</c> is the sum of the two content insets of the axis. <c>areaX</c>, <c>areaWidth</c>, <c>bounds</c>,
+    /// <c>minimumPosition</c>, and <c>maximumPosition</c> come from the last <see cref="Place"/> call, and <c>L</c> is
+    /// the width of that layout.
     /// </para>
+    /// <code>
+    /// // The size limits, on each axis.
+    /// low  = the style minimum in pixels when it is 0 or more, else the floor
+    /// high = the style maximum in pixels when it is 0 or more, else infinity
+    /// low  = max(low, insets)
+    /// floor of X = 96            floor of Y = title bar height + 24
+    ///
+    /// // The predicted width of the drag area for a window width w.
+    /// area(w) = areaWidth + (w - L)
+    ///
+    /// // The reach on X, only when bounds.X is not NaN.
+    /// Right edge:  s = X + areaX                         // the start of the area does not move
+    /// Left edge:   s = bounds.X - (X + areaX + area(W0)) // the end of the area does not move
+    /// if s &lt; 0:             low  = max(low,  W0 + (V - s) - area(W0))
+    /// if bounds.X - s &lt; V:  high = min(high, W0 + (bounds.X - s) - area(W0))
+    ///
+    /// // The reach on Y, only for the top edge.
+    /// low  = max(low,  H0 + Y - maximumPosition.Y)
+    /// high = min(high, H0 + Y - minimumPosition.Y)
+    ///
+    /// // The start value is always in the range.
+    /// low  = min(low, start size)
+    /// high = max(high, start size)
+    ///
+    /// Right:   W = max(low, min(high, W0 + delta.X))     newX = X
+    /// Left:    W = max(low, min(high, W0 - delta.X))     newX = X + (W0 - W)
+    /// Bottom:  H = max(low, min(high, H0 + delta.Y))     newY = Y
+    /// Top:     H = max(low, min(high, H0 - delta.Y))     newY = Y + (H0 - H)
+    /// </code>
     /// <para>
-    /// The method calls nothing. The inline write marks <see cref="DirtyFlags.Style"/>, so the next update lays out
-    /// again.
+    /// The write: the method compares each dragged axis with <see cref="AppliedSize"/> and returns when no dragged axis
+    /// changed. It else writes each changed axis, so an auto value of the other axis stays auto. It then writes
+    /// <see cref="Position"/> when the new position differs, and calls <see cref="Moved"/> one time after that write.
+    /// </para>
+    /// <para>The cases:</para>
+    /// <list type="table">
+    /// <listheader><term>Case</term><description>Result</description></listheader>
+    /// <item>
+    /// <term>The minimum or the maximum stops the edge.</term>
+    /// <description>The opposite edge stands still. For a left or a top edge, the position stops too.</description>
+    /// </item>
+    /// <item>
+    /// <term>The size is below the floor or above a limit at the press.</term>
+    /// <description>
+    /// The start value widens the range, so the size does not jump. A small window can grow, and it cannot shrink.
+    /// </description>
+    /// </item>
+    /// <item>
+    /// <term>The minimum is above the maximum.</term>
+    /// <description>The range holds one value, so the axis does not resize.</description>
+    /// </item>
+    /// <item>
+    /// <term>The style has no minimum, and its maximum is below the floor.</term>
+    /// <description>The start value and the maximum bound the range.</description>
+    /// </item>
+    /// <item>
+    /// <term>The window is partly off the left side, and the right edge shrinks.</term>
+    /// <description>The edge stops when 48 pixels of the drag area stay in the containing block.</description>
+    /// </item>
+    /// <item>
+    /// <term>The window is partly off the right side, and the left edge shrinks.</term>
+    /// <description>The same rule on the other side.</description>
+    /// </item>
+    /// <item>
+    /// <term>The left edge moves out past the left side.</term>
+    /// <description>No stop. The end of the drag area stays in the containing block.</description>
+    /// </item>
+    /// <item>
+    /// <term>The drag area is narrower than 48 pixels and near a side.</term>
+    /// <description>
+    /// A growth stops when the drag area reaches the side, because the full area must stay inside at that width.
+    /// </description>
+    /// </item>
+    /// <item>
+    /// <term>The top edge goes above the containing block.</term>
+    /// <description>The edge stops when the top of the title bar is at 0.</description>
+    /// </item>
+    /// <item>
+    /// <term>The top edge goes down past the bottom.</term>
+    /// <description>The edge stops when the full bar still fits above the bottom, or earlier at the minimum.</description>
+    /// </item>
+    /// <item>
+    /// <term>The right or the bottom edge goes past the containing block.</term>
+    /// <description>No stop.</description>
+    /// </item>
+    /// <item>
+    /// <term>The viewport is lower than the title bar.</term>
+    /// <description>The top edge does not move.</description>
+    /// </item>
+    /// <item>
+    /// <term>A bound is <c>NaN</c>.</term>
+    /// <description>No reach limit on that axis. A percent limit counts as not set.</description>
+    /// </item>
+    /// <item>
+    /// <term>The title bar has a fixed width, or the close button does not follow the end of the bar.</term>
+    /// <description>
+    /// The prediction of <c>area</c> is wrong. <see cref="Place"/> then moves the shown window, so the bar stays
+    /// reachable.
+    /// </description>
+    /// </item>
+    /// <item>
+    /// <term>The delta is not finite, for example after a cursor leave.</term>
+    /// <description>Nothing changes. The next finite move continues.</description>
+    /// </item>
+    /// </list>
+    /// <para>
+    /// Example: a viewport of 800 x 600, a window of 300 x 200 at (100, 100), a bar of 24, and a close button of 24.
+    /// Then <c>areaX</c> is 0, <c>areaWidth</c> is 276, <c>L</c> is 300, and <c>V</c> is 48. The drag starts at
+    /// (102, 102) on the top-left corner, so the start is (100, 100, 300, 200).
+    /// </para>
+    /// <list type="number">
+    /// <item><description>A move to (52, 42) gives the position (50, 40) and the size 350 x 260.</description></item>
+    /// <item><description>
+    /// A move to (52, -58) gives the delta y -160. The height limit is 200 + 100 - 0 = 300, so the position is (50, 0)
+    /// and the size is 350 x 300.
+    /// </description></item>
+    /// <item><description>
+    /// A move to (52, -8) gives the delta y -110. The height stays 300 and nothing runs, because the pointer is still
+    /// above its point.
+    /// </description></item>
+    /// <item><description>
+    /// A move to (52, 22) gives the position (50, 20) and the size 350 x 280. The right edge is 400 and the bottom edge
+    /// is 300 after each move.
+    /// </description></item>
+    /// </list>
+    /// <para>
+    /// Each move reads the same start and the total delta, so two moves in one drain equal two updates. <c>L</c> and
+    /// <c>areaWidth</c> come from the same layout, so <c>area(w)</c> gives the same value before and after a new layout.
+    /// The inline write marks <see cref="DirtyFlags.Style"/>, so the next update lays out again. The method allocates
+    /// nothing.
     /// </para>
     /// </remarks>
     /// <param name="edges">The edges of the grip that runs the drag.</param>
@@ -684,20 +861,28 @@ public sealed class WindowChrome : Element
 
         float2 applied = AppliedSize();
         float2 size = applied;
-        bool resizeWidth = (edges & WindowEdges.Right) != 0;
-        bool resizeHeight = (edges & WindowEdges.Bottom) != 0;
-        if (resizeWidth)
+        float2 position = new(start.X, start.Y);
+        bool fromLeft = (edges & WindowEdges.Left) != 0;
+        bool fromTop = (edges & WindowEdges.Top) != 0;
+
+        // The parentheses in the two position terms matter: a size that does not change gives the exact start position.
+        if (fromLeft || (edges & WindowEdges.Right) != 0)
         {
-            size.X = MathF.Max(0f, start.Z + delta.X);
+            float2 range = WidthRange(fromLeft, in start);
+            size.X = Clamp(fromLeft ? start.Z - delta.X : start.Z + delta.X, range.X, range.Y);
+            position.X = fromLeft ? start.X + (start.Z - size.X) : start.X;
         }
 
-        if (resizeHeight)
+        if (fromTop || (edges & WindowEdges.Bottom) != 0)
         {
-            size.Y = MathF.Max(0f, start.W + delta.Y);
+            float2 range = HeightRange(fromTop, in start);
+            size.Y = Clamp(fromTop ? start.W - delta.Y : start.W + delta.Y, range.X, range.Y);
+            position.Y = fromTop ? start.Y + (start.W - size.Y) : start.Y;
         }
 
-        bool widthChanged = resizeWidth && size.X != applied.X;
-        bool heightChanged = resizeHeight && size.Y != applied.Y;
+        // An axis with no dragged edge still holds its applied size, so it never counts as changed.
+        bool widthChanged = size.X != applied.X;
+        bool heightChanged = size.Y != applied.Y;
         if (!widthChanged && !heightChanged)
         {
             return;
@@ -712,6 +897,81 @@ public sealed class WindowChrome : Element
         {
             Inline.Height = size.Y;
         }
+
+        float2 old = Position;
+        if (position.X != old.X || position.Y != old.Y)
+        {
+            Position = position;
+            Moved?.Invoke(this);
+        }
+    }
+
+    /// <summary>Gives the range of the width for a resize, by the formula of <see cref="ResizeTo"/>.</summary>
+    /// <param name="fromLeft"><see langword="true"/> for the left edge, or <see langword="false"/> for the right edge.</param>
+    /// <param name="start">The shown position and the shown size at the press.</param>
+    /// <returns>The smallest width in X and the largest width in Y. The range holds the start width.</returns>
+    private float2 WidthRange(bool fromLeft, in float4 start)
+    {
+        float4 insets = Layout.ContentInsets;
+        float2 range = SizeLimits(FlexDirection.Row, _bounds.X, FloorWidth, insets.X + insets.Z);
+        if (!float.IsNaN(_bounds.X))
+        {
+            // The side of the drag area that the drag does not move, as a distance from its side of the containing block.
+            float visible = MathF.Max(0f, MathF.Min(MinimumVisibleWidth, _bounds.X));
+            float area = _areaWidth + (start.Z - Layout.Rect.Z);
+            float side = fromLeft ? _bounds.X - (start.X + _areaX + area) : start.X + _areaX;
+            float room = _bounds.X - side;
+            if (side < 0f)
+            {
+                range.X = MathF.Max(range.X, start.Z + (visible - side) - area);
+            }
+
+            if (room < visible)
+            {
+                range.Y = MathF.Min(range.Y, start.Z + room - area);
+            }
+        }
+
+        return new float2(MathF.Min(range.X, start.Z), MathF.Max(range.Y, start.Z));
+    }
+
+    /// <summary>Gives the range of the height for a resize, by the formula of <see cref="ResizeTo"/>.</summary>
+    /// <remarks>
+    /// The range of the position on Y does not depend on the height, so the stored range gives the reach. A <c>NaN</c>
+    /// bound gives an infinite stored range, so it sets no limit here.
+    /// </remarks>
+    /// <param name="fromTop"><see langword="true"/> for the top edge, or <see langword="false"/> for the bottom edge.</param>
+    /// <param name="start">The shown position and the shown size at the press.</param>
+    /// <returns>The smallest height in X and the largest height in Y. The range holds the start height.</returns>
+    private float2 HeightRange(bool fromTop, in float4 start)
+    {
+        float4 insets = Layout.ContentInsets;
+        float floor = _titleBar.Layout.Rect.W + FloorContentHeight;
+        float2 range = SizeLimits(FlexDirection.Column, _bounds.Y, floor, insets.Y + insets.W);
+        if (fromTop)
+        {
+            range.X = MathF.Max(range.X, start.W + start.Y - _maximumPosition.Y);
+            range.Y = MathF.Min(range.Y, start.W + start.Y - _minimumPosition.Y);
+        }
+
+        return new float2(MathF.Min(range.X, start.W), MathF.Max(range.Y, start.W));
+    }
+
+    /// <summary>Gives the size limits of one axis: the style limits, the floor, and the content insets.</summary>
+    /// <remarks>A limit that does not resolve, such as a percent of a <c>NaN</c> bound, counts as not set.</remarks>
+    /// <param name="axis">The axis: a row for the width, or a column for the height.</param>
+    /// <param name="bound">The size of the containing block on the axis, for a percent.</param>
+    /// <param name="floor">The minimum when the style has none.</param>
+    /// <param name="insets">The sum of the padding and the border on the axis.</param>
+    /// <returns>The minimum in X, and the maximum or infinity in Y. The minimum can be above the maximum.</returns>
+    private float2 SizeLimits(FlexDirection axis, float bound, float floor, float insets)
+    {
+        // A compare with NaN is false, so an undefined limit takes the else value.
+        float minimum = LayoutMath.ResolvedMinDimension(in Style, axis, bound);
+        float maximum = LayoutMath.ResolvedMaxDimension(in Style, axis, bound);
+        return new float2(
+            MathF.Max(minimum >= 0f ? minimum : floor, insets),
+            maximum >= 0f ? maximum : float.PositiveInfinity);
     }
 
     /// <summary>

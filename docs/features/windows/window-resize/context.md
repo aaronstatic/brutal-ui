@@ -1,7 +1,7 @@
 # windows/window-resize - Context & Decisions
 
-**Last Updated:** 2026-12-22 10:55
-**Current Phase:** Phase 1 done; next: Phase 2 - All Edges with Their Limits
+**Last Updated:** 2026-12-22 11:05
+**Current Phase:** Phase 2 built, verification open; next: Phase 3 - The Game Reads, Sets, Limits, and Turns Off
 **Status:** 🟡 In Progress
 
 ---
@@ -11,9 +11,11 @@
 **What's Done:**
 - ✅ Phase 1: the corner grip, the first resize, both new test classes, the child-count edits, the sample, and the docs. The full suite passes: 3317 tests, 0 failed, 3 skipped.
 - Phase 1 check: PASS, Demo MANUAL
+- ✅ Phase 2: the eight grips, the resize math with its limits, the tests, the twenty-fifth gate, and the docs. The full suite passes: 3400 tests, 0 failed, 3 skipped. The verification did not run yet.
+- Phase 2 check: pending. A verify tab runs `.beast-mode/briefs/windows/window-resize/phase-2-verify.md`.
 
 **What's Next:**
-- 📋 Phase 2, task 2.1: the eight grips in the edge table, and the counted tests from 3 to 10.
+- 📋 The verification of phase 2. Then phase 3, task 3.1: the size properties and `Resized`.
 
 **Blockers:**
 - None.
@@ -55,9 +57,23 @@
 **Decision:** The private static `GripRect(edges, width, height)` maps all eight rows, with a 0-wide rect for `None`. Phase 2 only grows the edge table. The constants come from `WindowResizeGrip`: the corner start is `CornerSize - BandOutside` = 12.
 **Impact:** No dead code warning: the switch runs for the one phase 1 value, and each other arm is a constant row. `WindowGripTests` pins the corner row.
 
+### Decision 5: The position of a left and a top edge
+**Date:** 2026-12-22
+**Context:** The plan writes `newX = X + W0 - W`. With float values, `(X + W0) - W0` can differ from X.
+**Decision:** The code computes `X + (W0 - W)`, and the same on Y. A size that does not change thus gives the exact start position, so a corner drag along one axis does not move the other axis by a rounding step.
+**Impact:** The same formula in exact numbers. Each table value holds.
+
+### Decision 6: One comment edit outside the file list
+**Date:** 2026-12-22
+**Decision:** Task 2.1 makes one sentence in the remarks of `WindowResizeGrip.cs` wrong ("holds one grip"). The sentence now names eight grips. No code in that file changed.
+
 ---
 
 ## Gotchas & Learnings
+
+- A drag area narrower than 48 px must stay inside in full. So a growth of a narrow window stops at the side: a window of 60 px at x 755 stops at 69 px. The table of cases of the plan says "No stop" for an edge that goes past the viewport. The formula gives this one exception, and the remarks of `ResizeTo` name it.
+- A hidden title bar acts as a bar with a fixed width of 0, so the prediction of the drag area is wrong. The clamp of `Place` still applies. The shown window can move during a resize, or an edge can stop early near a side.
+- In one drain, a second gesture hits the grips of the last layout. The new gate keeps the bottom-right corner in place in its first drag, so the second press hits.
 
 - The ImGui `GlfwBackend` sets the cursor in each `NewFrame`, unless the game sets the no-mouse-cursor-change flag.
 - Under Xvfb, GLFW gives a null cursor for the two diagonal shapes and throws nothing. `ResizeAll`, `ResizeEw`, and `ResizeNs` exist.
@@ -74,6 +90,7 @@
 ## Needs Human Verification
 
 - [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --window`, drags the bottom-right corner of the window, and sees the window grow and shrink with the pointer.
+- [ ] Phase 2 demo: a person runs HelloPanel with `--window`, drags the left edge far to the right, and sees the edge stop at the minimum while the right edge stands still.
 
 ---
 
@@ -114,3 +131,13 @@ The plan holds the full text and a recommendation for each one. No phase waits f
 - Guards passed: no diff under `src/BrutalUi.Core/Layout/` against `fccaddc`; the four protected classes `WindowDragTests`, `WindowClampTests`, `WindowReportTests`, and `WindowAllocationTests` have no diff, so they pass with no edit; the change set equals the brief's file list, plus the pre-existing untracked plan docs and the `.opencode/agents/game-dev.md` agent registration.
 - Demo stand-ins: `--window --frames 5` prints the usage line with exit 2; `--window` under `xvfb-run` with the lavapipe ICD runs to the 45-second timeout (exit 124) with no output and no exception. The real corner drag needs a person with a display: Demo MANUAL.
 - The first verification passed: no fix round ran and no `bug` line opened. The inbox has no open line. The demo line went to Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.
+
+### 2026-12-22 11:05 - Phase 2 built
+- Tasks 2.1 to 2.6 are done. `WindowChrome.cs`: eight values in `s_gripEdges`, the stored `_areaX` and `_areaWidth`, `FloorWidth`, `FloorContentHeight`, the full `ResizeTo`, and three private helpers (`WidthRange`, `HeightRange`, `SizeLimits`). `ResizeTo` calls `Moved` one time after a position write. `Resized` comes in phase 3.
+- Blast radius: `Place` keeps the stored range of the position (`WindowClampTests` passes with no edit). The hit walk, the paint walk, the focus walk, and `src/BrutalUi.Core/Layout/` have no diff.
+- The phase 1 tests of `WindowGripTests` that read `Grips[0]` now find the grip by its edges, because index 0 is the top edge now. The corner grip is child 9.
+- Test counts: `WindowResizeTests` 8 to 68, `WindowGripTests` 5 to 26, `WindowResizeAllocationTests` 2 (new). Solo runs, 0 failed: these three, `WindowPartsTests` 9, `WindowClampTests` 44.
+- `dotnet build brutal-ui.sln`: 0 warnings, 0 errors. `dotnet test --solution brutal-ui.sln`: total 3400, failed 0, succeeded 3397, skipped 3 (the GLFW tests that need a display).
+- The gate: a plant of `GC.KeepAlive(new object());` in `WindowResizeGrip.HandlePointerMove` failed `TheResizeAllocatesNothing` with 9600 bytes. After the restore, `cmp` found no difference.
+- Mutation check of `ResizeTo`: each of six broken limits fails at least one test. Two of them passed at first (the high limit of the reach on X, and the area prediction after a new layout). `ANarrowDragAreaStopsTheGrowthAtTheSide` and `TheReachDoesNotChangeDuringADrag` now guard them.
+- No person ran the demo: this host has no display.
