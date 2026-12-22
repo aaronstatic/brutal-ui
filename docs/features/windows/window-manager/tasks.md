@@ -1,7 +1,7 @@
 # windows/window-manager - Task Checklist
 
-**Last Updated:** 2026-12-22 14:44
-**Progress:** 10/21 tasks complete (48%)
+**Last Updated:** 2026-12-22 15:45
+**Progress:** 14/21 tasks complete (67%)
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`.
 
@@ -83,27 +83,27 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
-## Phase 3: The Mode List (0/4 complete)
+## Phase 3: The Mode List (4/4 complete)
 
 **Demo:** a person runs HelloPanel with `--window` and presses F1. The window `Notes` goes, and `Demo Window` stays. The person presses F1 again, and `Notes` comes back at its place.
 **Needs:** Phase 2
 
-- [ ] **3.1 Call the window step from the mode diff**
+- [x] **3.1 Call the window step from the mode diff**
   - Description: Add `CurrentModeIndex` and the `ApplyMode` call to `UiManager.cs`, and make `FindMode` internal. Add the window step to the diff rules, the history order, and the error rule in the class remarks: a diff that throws changes no window.
   - File(s): `src/BrutalUi.Framework/Panels/UiManager.cs`
   - Estimate: 4 steps
 
-- [ ] **3.2 Add the mode list to `WindowManager`**
+- [x] **3.2 Add the mode list to `WindowManager`**
   - Description: Add check 7, `Modes`, `IsAllowed`, and `ApplyMode` to `WindowManager.cs`. Resolve all mode names before the first change of `Register`. The remarks state the rule before the first mode (A7) and the difference of `IsOpen` and `IsShown`.
   - File(s): `src/BrutalUi.Framework/Windows/WindowManager.cs`
   - Estimate: 6 steps
 
-- [ ] **3.3 Write the mode tests**
+- [x] **3.3 Write the mode tests**
   - Description: Write `WindowModeTests.cs`. Tests: check 7, a window with no list in each mode, a window with a list that hides and comes back with its content, position, and size, two of three windows that hide and come back at their places, a raise and a close while a window is hidden, an open in a mode that is not listed (`IsOpen` true, `IsShown` false, one factory call, one report) and the show in the listed mode with no new factory call, both rules before the first mode, a change with a layout swap, a back step, no report for a hide and a show, no `Style` bit on a window that stays, a panel factory that throws in the diff and leaves each window as it was, and a hidden window with the focus that loses it in the same `Update`.
   - File(s): `tests/BrutalUi.Framework.Tests/Windows/WindowModeTests.cs`
   - Estimate: 10 steps
 
-- [ ] **3.4 Give the sample window a mode list and edit the docs**
+- [x] **3.4 Give the sample window a mode list and edit the docs**
   - Description: Give `hello.notes` the mode list `hello.main` in the sample. Extend the two runbooks. Extend "Window manager" and the diff bullet of "Mode set" in `docs/technical-design.md`, and add the window step to the frame order in section 4.
   - File(s): `samples/HelloPanel/HelloWindow.cs`, `docs/testing-linux.md`, `docs/testing-windows.md`, `docs/technical-design.md`
   - Estimate: 5 steps

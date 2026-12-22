@@ -34,6 +34,13 @@ namespace HelloPanel;
 /// A run without <c>--window</c> builds no <see cref="HelloWindow"/>, so it adds no action and no bind. The bind
 /// lands in the default scheme, as the <c>F1</c> and <c>F2</c> binds of <see cref="HelloModes"/> do.
 /// </para>
+/// <para>
+/// The mode rule: the definition of <c>hello.notes</c> lists the mode <c>hello.main</c>, and <c>hello.size</c> lists no
+/// mode. The window step of the mode diff hides <c>hello.notes</c> in <c>hello.detail</c> and shows it again in
+/// <c>hello.main</c>, at its place in the stack. The window keeps its content, its place, and its size, and the hide and
+/// the show report nothing. The <c>F1</c> action of <see cref="HelloModes"/> runs the switch. The constructor opens the
+/// windows before the first mode applies, so <c>hello.notes</c> joins the layer at the first update.
+/// </para>
 /// </remarks>
 internal sealed class HelloWindow
 {
@@ -91,6 +98,10 @@ internal sealed class HelloWindow
             Panel = "hello.notes.panel"u8,
             Title = "Notes"u8,
             DefaultPosition = NotesPosition,
+
+            // The mode list. hello.notes shows in hello.main only, so F1 hides it and F1 again brings it back at
+            // its place in the stack. hello.size keeps no list, so it shows in each mode.
+            Modes = [new WindowMode(HelloModes.MainName)],
         }));
         windows.GetChrome("hello.size"u8).Resized = ShowSize;
 

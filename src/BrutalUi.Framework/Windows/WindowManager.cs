@@ -17,12 +17,22 @@ namespace BrutalUi.Framework;
 /// has one window manager.
 /// </para>
 /// <para>
-/// The stack rule: the open windows form a stack, and the front window is the last one. The children of the layer have
-/// the order of the stack. <see cref="Open(ReadOnlySpan{byte})"/> puts a window at the front, also when the window is
-/// open already. A press of each pointer button on a window, or on an element in it, brings the window to the front.
-/// The layer reads the press in the capture phase and does not stop it. Thus the press still reaches its target, a
-/// drag can start with the same press, and a handler in the window cannot stop the raise. A raise is no join: each
-/// window keeps its style and its tweens.
+/// The stack rule: the open windows form a stack, and the front window is the last one. The children of the layer
+/// are the shown windows, in the order of the stack. <see cref="Open(ReadOnlySpan{byte})"/> puts a window at the
+/// front, also when the window is open already. A press of each pointer button on a window, or on an element in it,
+/// brings the window to the front. The layer reads the press in the capture phase and does not stop it. Thus the
+/// press still reaches its target, a drag can start with the same press, and a handler in the window cannot stop
+/// the raise. A raise is no join: each window keeps its style and its tweens. A raise and a close of a hidden open
+/// window change the stack only, and a window that comes back keeps its place in the stack.
+/// </para>
+/// <para>
+/// The mode rule: the mode list of a definition names the modes that show the window. An empty list means each
+/// mode. The mode diff of <see cref="UiManager"/> runs a window step: it hides each open window that does not list
+/// the new mode, and it shows each open window that lists it, at its place in the stack. The step runs no factory
+/// and reports nothing, and it opens and closes no window. So <see cref="IsOpen(ReadOnlySpan{byte})"/> tells the
+/// recorded state: a window that the mode hides is open while <see cref="IsShown(ReadOnlySpan{byte})"/> is
+/// <see langword="false"/>. Before the first mode the mode index is -1 (A7): a window with no list can show, and a
+/// window with a list stays hidden until a mode change lists it.
 /// </para>
 /// <para>
 /// The keep rule: one window has one <see cref="WindowChrome"/> for its life. <see cref="Register(WindowDefinition)"/>
@@ -73,6 +83,9 @@ public sealed class WindowManager
     /// <summary>The message of a panel name of a window that the <see cref="UiManager"/> cannot resolve.</summary>
     private const string UnknownPanelMessage = "A window names a panel that the UiManager has not registered.";
 
+    /// <summary>The message of a mode name of a window that the <see cref="UiManager"/> cannot resolve.</summary>
+    private const string UnknownModeMessage = "A window names a mode that the UiManager has not registered.";
+
     /// <summary>The message of a command name of a window that the <see cref="CommandRegistry"/> holds.</summary>
     private const string CommandClashMessage =
         "The command registry already holds an open, close, or toggle command for this window name.";
@@ -118,6 +131,12 @@ public sealed class WindowManager
 
         /// <summary>The one element of the window.</summary>
         public required WindowChrome Chrome;
+
+        /// <summary>
+        /// The indexes of the modes that the window opens in, from <see cref="UiManager.FindMode"/>. An empty array
+        /// means each mode.
+        /// </summary>
+        public required int[] Modes;
 
         /// <summary><see langword="true"/> while <see cref="_open"/> holds the entry.</summary>
         public bool IsOpen;
@@ -222,6 +241,10 @@ public sealed class WindowManager
     /// only hides the close button. When the registry already holds one of the three names, the call throws before a
     /// change, and the registry, the tables, and the tree stay as they were.
     /// </para>
+    /// <para>
+    /// The mode rule: the call resolves each mode name of the list against the modes registered so far, before a
+    /// change. An empty list means each mode. Register the modes before the window that lists them.
+    /// </para>
     /// <para>The call allocates. Use it at build time.</para>
     /// </remarks>
     /// <param name="window">The definition of the window. It must not be <see langword="null"/>.</param>
@@ -229,8 +252,9 @@ public sealed class WindowManager
     /// <exception cref="InvalidOperationException">The mode diff runs.</exception>
     /// <exception cref="ArgumentException">
     /// The manager holds a window with the name of <paramref name="window"/>, the <see cref="UiManager"/> holds no
-    /// panel with the panel name of <paramref name="window"/>, or the <see cref="CommandRegistry"/> holds one of the
-    /// three command names of the window. The <see cref="ArgumentException.ParamName"/> is <c>window</c>.
+    /// panel with the panel name of <paramref name="window"/>, the <see cref="UiManager"/> holds no mode with a mode
+    /// name of <paramref name="window"/>, or the <see cref="CommandRegistry"/> holds one of the three command names
+    /// of the window. The <see cref="ArgumentException.ParamName"/> is <c>window</c>.
     /// </exception>
     public void Register(WindowDefinition window)
     {
@@ -253,6 +277,18 @@ public sealed class WindowManager
         if (panel < 0)
         {
             throw new ArgumentException(UnknownPanelMessage, nameof(window));
+        }
+
+        // Check 7 resolves every listed mode name before the first change, so a rejected register changes nothing.
+        int modeCount = window.ModeCount;
+        int[] modes = new int[modeCount];
+        for (int i = 0; i < modeCount; i++)
+        {
+            modes[i] = Ui.FindMode(window.GetModeName(i));
+            if (modes[i] < 0)
+            {
+                throw new ArgumentException(UnknownModeMessage, nameof(window));
+            }
         }
 
         CommandRegistry commands = Ui.Panels.Commands;
@@ -280,6 +316,7 @@ public sealed class WindowManager
             Definition = window,
             Panel = Ui.GetPanel(panel),
             Chrome = chrome,
+            Modes = modes,
         };
 
         // Check 8 ran for all three names, so no add throws in the middle.
@@ -305,6 +342,10 @@ public sealed class WindowManager
     /// The manager reports the open through <see cref="OpenChanged"/> after the state and the tree change. A re-open
     /// of an open window only brings it to the front, and reports nothing.
     /// </para>
+    /// <para>
+    /// When the current mode does not list the window, the window joins the stack, stays hidden, and the manager
+    /// still reports the open one time. The window step of a later mode change shows it at its place in the stack.
+    /// </para>
     /// </remarks>
     /// <param name="name">The UTF-8 name of a registered window.</param>
     /// <exception cref="ArgumentException">
@@ -325,7 +366,8 @@ public sealed class WindowManager
     /// <para>
     /// The call removes the element from the layer and the entry from the stack, then reports the close through
     /// <see cref="OpenChanged"/>. The element holds the content, the position, and the size, so the next open shows
-    /// the window as it was. A close of a closed window changes nothing and reports nothing.
+    /// the window as it was. A close of a closed window changes nothing and reports nothing. A close of a window
+    /// that the mode hides takes the entry from the stack only.
     /// </para>
     /// <para>
     /// A focused element of the window, a hover, and a running press lose their state in the stale rules of the next
@@ -348,7 +390,7 @@ public sealed class WindowManager
     /// <para>
     /// The call runs one guard, then <see cref="Close(ReadOnlySpan{byte})"/> or
     /// <see cref="Open(ReadOnlySpan{byte})"/>, with the same reports. An open window closes also when another window
-    /// is in front of it.
+    /// is in front of it, or when its mode hides it.
     /// </para>
     /// <para>A toggle of a window in the stack allocates nothing.</para>
     /// </remarks>
@@ -367,6 +409,10 @@ public sealed class WindowManager
     }
 
     /// <summary>Tells whether a window is open.</summary>
+    /// <remarks>
+    /// The value is the recorded state. A window that its mode hides stays open, and
+    /// <see cref="IsShown(ReadOnlySpan{byte})"/> is <see langword="false"/> for it.
+    /// </remarks>
     /// <param name="name">The UTF-8 name of a registered window.</param>
     /// <returns><see langword="true"/> when the window is open.</returns>
     /// <exception cref="ArgumentException">
@@ -405,6 +451,65 @@ public sealed class WindowManager
     public WindowChrome GetChrome(ReadOnlySpan<byte> name)
     {
         return GetEntry(name).Chrome;
+    }
+
+    /// <summary>
+    /// Hides the open windows that do not list the mode, and shows the open windows that list it.
+    /// <see cref="UiManager"/> calls it as the last step of the mode diff.
+    /// </summary>
+    /// <remarks>
+    /// The step walks the stack in order and rebuilds the children of the layer in the same order. A window that
+    /// stays keeps its child index and starts no join. A window that comes back takes its place in the stack. The
+    /// step runs no factory, reports nothing, and opens and closes no window.
+    /// </remarks>
+    /// <param name="mode">
+    /// The index of the new mode, from <see cref="UiManager.CurrentModeIndex"/>. The value is -1 before the first
+    /// mode.
+    /// </param>
+    internal void ApplyMode(int mode)
+    {
+        int at = 0;
+        for (int i = 0; i < _openCount; i++)
+        {
+            WindowEntry entry = _open[i];
+            if (!IsAllowed(entry, mode))
+            {
+                _layer.Children.Remove(entry.Chrome);
+                continue;
+            }
+
+            // A window that stays is at the index `at` already, by the order invariant, so it takes no join.
+            if (!ReferenceEquals(entry.Chrome.Parent, _layer))
+            {
+                _layer.Children.Insert(at, entry.Chrome);
+            }
+
+            at++;
+        }
+    }
+
+    /// <summary>Tells whether the window of an entry may show in a mode.</summary>
+    /// <param name="entry">The entry.</param>
+    /// <param name="mode">The mode index, or -1 before the first mode.</param>
+    /// <returns>
+    /// <see langword="true"/> when the entry lists no mode, or when its list holds <paramref name="mode"/>.
+    /// </returns>
+    private static bool IsAllowed(WindowEntry entry, int mode)
+    {
+        if (entry.Modes.Length == 0)
+        {
+            return true;
+        }
+
+        for (int i = 0; i < entry.Modes.Length; i++)
+        {
+            if (entry.Modes[i] == mode)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Builds the element of a window from its definition.</summary>
@@ -473,7 +578,14 @@ public sealed class WindowManager
         _open[_openCount] = entry;
         _openCount++;
         entry.IsOpen = true;
-        _layer.Children.Add(entry.Chrome);
+
+        // An open in a mode that the window does not list joins the stack and stays hidden. The window step of a
+        // later mode change shows it.
+        if (IsAllowed(entry, Ui.CurrentModeIndex))
+        {
+            _layer.Children.Add(entry.Chrome);
+        }
+
         OpenChanged?.Invoke(this, entry.Definition.Name, true);
     }
 

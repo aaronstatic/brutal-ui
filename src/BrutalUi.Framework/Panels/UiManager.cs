@@ -37,14 +37,17 @@ namespace BrutalUi.Framework;
 /// none.
 /// </para>
 /// <para>
-/// The diff rules (A4, A5, Q3): a mode change runs the mark, the leave, the layout, the enter, and the map step, in
-/// that order. The leave pass reads the real slot of each panel, not the placements of the old mode. A panel that
-/// only the old mode holds unmounts and keeps its root, its state, and its bindings. A panel that only the new mode
-/// holds mounts, and its controller builds the root at the first mount. A panel in the same slot element stays with
-/// no join: it keeps its style, its tweens, and its bindings. A panel that moves to another slot leaves, enters, and
-/// joins the new slot. Each slot takes the order of the new mode. The stale rules of Core clear the hover and the
-/// focus of a leaving panel in the input pass of the same <see cref="UiContext.Update(float)"/>. A target that
-/// equals the current mode changes nothing.
+/// The diff rules (A4, A5, Q3): a mode change runs the mark, the leave, the layout, the enter, the map step, and
+/// the window step, in that order. The leave pass reads the real slot of each panel, not the placements of the old
+/// mode. A panel that only the old mode holds unmounts and keeps its root, its state, and its bindings. A panel
+/// that only the new mode holds mounts, and its controller builds the root at the first mount. A panel in the same
+/// slot element stays with no join: it keeps its style, its tweens, and its bindings. A panel that moves to
+/// another slot leaves, enters, and joins the new slot. Each slot takes the order of the new mode. The stale rules
+/// of Core clear the hover and the focus of a leaving panel in the input pass of the same
+/// <see cref="UiContext.Update(float)"/>. A target that equals the current mode changes nothing. The last window
+/// step hides each open window that lists modes and does not list the new mode, and it shows each open window that
+/// lists the new mode. The step runs no factory and reports nothing, and a window that stays keeps its place in the
+/// layer.
 /// </para>
 /// <para>
 /// The layout rule (A4): the layout root is the one root of the manager in the context. When the new mode names
@@ -69,15 +72,17 @@ namespace BrutalUi.Framework;
 /// diff again. The leave pass reads the real slot of each panel, so the next diff, also to another target, leaves no
 /// stale panel. The applying guard covers the whole diff: a <see cref="SetMode(ReadOnlySpan{byte})"/> call, a
 /// <see cref="ModeHistory.Back"/> call, and a <c>Register</c> call from inside the diff throw
-/// <see cref="InvalidOperationException"/>.
+/// <see cref="InvalidOperationException"/>. The window step is the last step of the diff, so a diff that throws
+/// changes no window.
 /// </para>
 /// <para>
 /// The history rule (A3): each apply that replaces a mode pushes the old mode into <see cref="History"/>. The
 /// first apply adds nothing. A target that equals the current mode adds nothing.
 /// <see cref="ModeHistory.Back"/> sets the newest entry as the target and drops it, and the apply of a back step
 /// adds no entry, so there is no forward step. A <see cref="SetMode(ReadOnlySpan{byte})"/> call after a back step
-/// in one frame wins, and the dropped entry stays dropped. A full ring drops the oldest entry. The push,
-/// <see cref="ModeHistory.Back"/>, and <see cref="ModeHistory.Clear"/> allocate nothing.
+/// in one frame wins, and the dropped entry stays dropped. A full ring drops the oldest entry. The push comes
+/// before the window step of the same apply. The push, <see cref="ModeHistory.Back"/>, and
+/// <see cref="ModeHistory.Clear"/> allocate nothing.
 /// </para>
 /// <para>
 /// The allocation rule: a <c>Register</c> call allocates, so use it at build time.
@@ -566,6 +571,12 @@ public sealed class UiManager
     internal PanelController GetPanel(int panel) => _panels[panel].Controller;
 
     /// <summary>
+    /// Gets the index of the current mode. The value is -1 before the first mode. <see cref="WindowManager"/> reads
+    /// it for the window step and for the open of a window.
+    /// </summary>
+    internal int CurrentModeIndex => _current;
+
+    /// <summary>
     /// Counts the panels of a mode over all its slots.
     /// </summary>
     /// <param name="mode">The definition of the mode.</param>
@@ -650,9 +661,12 @@ public sealed class UiManager
     }
 
     /// <summary>Finds the index of a mode by name.</summary>
+    /// <remarks>
+    /// <see cref="WindowManager.Register(WindowDefinition)"/> resolves the mode names of a window with this call.
+    /// </remarks>
     /// <param name="name">The UTF-8 name of the mode.</param>
     /// <returns>The index of the mode entry, or -1.</returns>
-    private int FindMode(ReadOnlySpan<byte> name)
+    internal int FindMode(ReadOnlySpan<byte> name)
     {
         for (int i = 0; i < _modeCount; i++)
         {
@@ -679,7 +693,7 @@ public sealed class UiManager
 
     /// <summary>
     /// Applies the target: the same-mode return, the mark, the leave, the layout swap, the enter, the map switch,
-    /// and the history push.
+    /// the history push, and the window step.
     /// </summary>
     /// <remarks>
     /// The applying rule: the guard <see langword="true"/> covers the whole diff, so a
@@ -768,6 +782,10 @@ public sealed class UiManager
             _current = _target;
             _target = -1;
             _targetFromBack = false;
+
+            // 7. Window. The step hides and shows the open windows for the new mode. The equal target returns
+            // above, so the step runs only for a real change.
+            _windows?.ApplyMode(_current);
         }
         finally
         {
