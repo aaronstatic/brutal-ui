@@ -1,7 +1,7 @@
 # windows/window-chrome - Context & Decisions
 
 **Last Updated:** 2026-12-22 09:20
-**Current Phase:** Phase 1 - Drag a Window
+**Current Phase:** Phase 2 - The Title Bar Stays Reachable
 **Status:** 🟡 In Progress
 
 ---
@@ -14,9 +14,10 @@
 - ✅ Task 1.3 and Task 1.4 (Group 2): `tests/BrutalUi.Core.Tests/Elements/WindowTree.cs`, `WindowDragTests.cs`, and `WindowPartsTests.cs`. Nine drag tests and nine parts tests pass. `dotnet test --solution brutal-ui.sln` gives 3221 total, 0 failed, 3 skipped. No file under `src/` changed.
 - ✅ Task 1.5, 1.6, and 1.7 (Group 3): `samples/HelloPanel/HelloWindow.cs`, the `--window` flag in `Program.cs`, the six window rules in `HelloScreen.css`, the 39-rule pins in `HelloPanelSheetTests`, the **WindowChrome** paragraph in section 5, the rule counts in sections 5 and 14 of `technical-design.md`, and the `--window` items in `testing-linux.md` and `testing-windows.md`. Suite: 3221 total, 0 failed, 3 skipped. Usage check `--window --frames 5` gives the usage line and exit 2. The post-edit smoke run equals the baseline on every gate count (Decision 8).
 - Phase 1 check: PASS, Demo MANUAL
+- ✅ Task 2.1 to 2.5 (Phase 2, Group 1): the clamp, the two layout hooks, `WindowClampTests`, `WindowAllocationTests`, and the docs. Suite: 3268 total, 0 failed, 3 skipped.
 
 **What's Next:**
-- 📋 Phase 2: the range, the clamp, the two layout hooks, the clamp tests, and the allocation gate.
+- 📋 The check of Phase 2 (`phase-2-verify.md`), then Phase 3.
 - 📋 A person drags the demo window on a real display (acceptance A4 of the brief).
 
 **Blockers:**
@@ -101,9 +102,31 @@
 **Decision:** Append item 22 for the `--window` drag to the end of the checklist, so items 16 to 21 keep their numbers, and add the matching line `22 --window shows a draggable demo window` to the report block.
 **Impact:** The tester reports the new check, and no line number of an earlier item changes.
 
+### Decision 12: `DragTo` compares and writes only a new value in Phase 2 already
+**Date:** 2026-12-22
+**Context:** Section "The Drag" of the plan gives the compare to `DragTo`, and Phase 3 adds only the `Moved` call.
+**Decision:** `DragTo` clamps, compares with `Position`, and writes a new value only.
+**Impact:** Phase 3 puts the `Moved` call after the one write in `DragTo`.
+
+### Decision 13: The blast radius of the two layout hooks
+**Date:** 2026-12-22
+**Context:** The layout engine serves each element.
+**Decision:** Each hook tests the sealed type `WindowChrome` and writes X and Y of that window only. The readers of the changed rect are `PaintWalk`, `HitWalk`, and `WidgetInput.ViewportOrigin`. They need no change. The hooks change no cache entry, no dirty bit, and no size.
+**Impact:** `AnotherAbsoluteElementGetsNoClamp` guards the type test. No file in `tests/BrutalUi.Core.Tests/Layout/` changed.
+
+### Decision 14: The docs no longer say that the window "is not a root"
+**Date:** 2026-12-22
+**Context:** The class remarks and section 5 said "It is not a root". A3 of the plan and the root hook allow a window that is a root.
+**Decision:** Both texts now say that the game adds the window to a layer that covers the viewport, or to the context as a root.
+**Impact:** Text only.
+
 ---
 
 ## Gotchas & Learnings
+
+- The clamp uses the containing block and not the viewport. A layer with a fixed size does not follow a viewport shrink. `WindowClampTests.Create` thus gives the root of `WindowTree` an auto size. The HelloPanel layer has an auto size, so it takes the viewport size (Decision 9 calls it "content-sized", which is not correct for a root).
+- With a `NaN` viewport, a layer with an auto size takes the size of its content, and an absolute window does not count. The containing block is then 0 wide, and the clamp keeps the window at that empty block. Only a window that is a root gets the infinite range. A game with windows sets a finite viewport.
+- A shrink in the same `Update` as a drag: the drag clamps with the old range, and the layout then clamps the shown place with the new range. `Position` can hold a place outside the new range until the next drag.
 
 - `Right` and `Bottom` need an inline `Auto`. Without it, a sheet value can make a drag resize the window.
 - `Layout.Rect` is stale between two drags in one drain. The drag reads `AppliedPosition()`.
@@ -118,6 +141,7 @@
 ## Needs Human Verification
 
 - [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --window`, drags the window by its title bar, and sees it follow the pointer.
+- [ ] Phase 2 demo: a person runs HelloPanel with `--window`, drags the window past each edge of the screen, and still sees the full height of the title bar and a part to grab.
 
 ---
 
@@ -157,6 +181,12 @@ Phase work can start with the plan as it stands. A person can change each of the
 - Usage check: `-- --window --frames 5` prints the usage line and exits 2, with no display. `-- --window --window` exits 2 with the repeat-argument line.
 - Smoke: baseline before the edits and the run after the edits both go through the lavapipe ICD (Decision 8). Every deterministic count is equal. `dotnet run ... -- --window` under `xvfb-run` runs to a 45-second `timeout` (exit 124) with no exception on standard error: the layer add and the window layout run without fault.
 - A person must still drag the window on a real display, and repeat the smoke on nvidia after a driver reload (acceptance A4 of the brief).
+
+### 2026-12-22 (Phase 2, Group 1 build)
+- Worked tasks 2.1 to 2.5: the range, `Place`, and the clamp in `WindowChrome.cs`, the two hooks in `LayoutEngine.Absolute.cs` and `LayoutEngine.cs`, `WindowClampTests.cs` (44 tests), `WindowAllocationTests.cs` (3 tests, the twenty-fourth gate), and sections 5, 6, and 14 of `technical-design.md`.
+- Gate: build 0 warnings, 0 errors. `dotnet test --solution brutal-ui.sln` gives total 3268, failed 0, succeeded 3265, skipped 3.
+- Plant 1: `GC.KeepAlive(new object());` in `WindowTitleBar.HandlePointerMove` failed `TheDragAndTheClampAllocateNothing` with 4800 bytes. Plant 2: the root hook turned off failed 9 tests of `WindowClampTests`. After each restore, `cmp` found no difference.
+- Smoke with the lavapipe ICD (Decision 8): `--frames 120` gives the counts of Decision 8 and 0 bytes for Update and Draw. `--window` ran to its timeout with no exception. No person did the drag past the edges.
 
 ### 2026-12-22 09:20 (Phase 1 check)
 - The verifier returned PASS, Demo MANUAL. Build 0 warnings, 0 errors. `dotnet test --solution brutal-ui.sln`: total 3221, failed 0, succeeded 3218, skipped 3. `WindowDragTests` 9/9, `WindowPartsTests` 9/9, `HelloPanelSheetTests` 10/10 through `--filter-class`.

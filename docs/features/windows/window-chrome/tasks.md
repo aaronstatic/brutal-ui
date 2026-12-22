@@ -1,7 +1,7 @@
 # windows/window-chrome - Task Checklist
 
 **Last Updated:** 2026-12-22 09:05
-**Progress:** 7/24 tasks complete (29%)
+**Progress:** 12/24 tasks complete (50%)
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`. A file name with no path is a test file in the folder of the section "File Tree".
 
@@ -49,33 +49,33 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
-## Phase 2: The Title Bar Stays Reachable (0/5 complete)
+## Phase 2: The Title Bar Stays Reachable (5/5 complete)
 
 **Demo:** a person runs HelloPanel with `--window`, drags the window past each edge of the screen, and still sees the full height of the title bar and a part to grab.
 **Needs:** Phase 1
 **Agent tier: ADVANCED**
 
-- [ ] **2.1 Add the range and the clamp**
+- [x] **2.1 Add the range and the clamp**
   - Description: Add the range fields, `Place`, and the clamp of `AppliedPosition()` to `WindowChrome.cs`, by "The Clamp". Put 48 into `internal const float MinimumVisibleWidth`. `DragTo` clamps with the stored range. Write the formula and the table of cases into the remarks, because window-resize reuses the rule.
   - File(s): `src/BrutalUi.Core/Elements/WindowChrome.cs`
   - Estimate: 8 steps
 
-- [ ] **2.2 Add the two layout hooks**
+- [x] **2.2 Add the two layout hooks**
   - Description: Add the two hooks to `LayoutEngine.Absolute.cs` and `LayoutEngine.cs`, by "The Layout Hooks".
   - File(s): `src/BrutalUi.Core/Layout/LayoutEngine.Absolute.cs`, `src/BrutalUi.Core/Layout/LayoutEngine.cs`
   - Estimate: 7 steps
 
-- [ ] **2.3 Write the clamp tests**
+- [x] **2.3 Write the clamp tests**
   - Description: Write `WindowClampTests.cs`: the four ends of the range of the example, each row of the table of cases, a parent with a border, a window with a margin, and a parent with a reverse direction. Test that the pointer keeps its point on the bar after a drag past an edge and back. Test a shrink that moves the shown window and keeps `Position`, a growth that brings it back, and a drag that starts from the shown place after a shrink. Test that the hit test and the draw use the shown place. Run the shrink test also for a window that is a root.
   - File(s): `tests/BrutalUi.Core.Tests/Elements/WindowClampTests.cs`
   - Estimate: 14 steps
 
-- [ ] **2.4 Write the allocation gate**
+- [x] **2.4 Write the allocation gate**
   - Description: Write `WindowAllocationTests.cs`, the twenty-fourth gate, on the pattern of `ScrollViewAllocationTests`. One step pushes a press on the bar, a move inside, a move past the edge, and a release. It then changes the viewport between two sizes and runs `Update` and `Draw`. Measure 100 steps after the warm-up. `TheMeasuredBodyDoesRealWork` asserts the new position and the clamp.
   - File(s): `tests/BrutalUi.Core.Tests/Elements/WindowAllocationTests.cs`
   - Estimate: 10 steps
 
-- [ ] **2.5 Document the clamp and the hook**
+- [x] **2.5 Document the clamp and the hook**
   - Description: Edit `docs/technical-design.md`: the clamp in section 5, the hook and the reason for it in section 6 (after "Differences from Yoga"), and the gate in section 14.
   - File(s): `docs/technical-design.md`
   - Estimate: 6 steps

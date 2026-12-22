@@ -28,15 +28,23 @@ namespace BrutalUi.Core;
 /// window instead of moving it.
 /// </para>
 /// <para>
-/// The drag: a left press on the title bar and a pointer move move the window, as long as no other button is down. The
-/// window sets no minimum place on a drag in this plan step. <see cref="WindowTitleBar"/> holds the drag rule. A
-/// <see cref="PseudoStates.Disabled"/> title bar takes no press and captures no move, so it stops the drag.
+/// The drag: a left press on the title bar and a pointer move move the window, as long as no other button is down.
+/// <see cref="WindowTitleBar"/> holds the drag rule. A <see cref="PseudoStates.Disabled"/> title bar takes no press and
+/// captures no move, so it stops the drag.
+/// </para>
+/// <para>
+/// The clamp: the layout shows the window at a place that keeps the title bar reachable. The full height of the bar
+/// and a part of its drag area stay in the containing block. The part is 48 pixels wide, or the full drag area when it
+/// is narrower. The drag area is the larger part of the bar next to the close button. The clamp changes the shown place
+/// and never <see cref="Position"/>, so a window goes back to its place when a small viewport grows again. A drag
+/// stores the clamped place. <see cref="Place"/> holds the formula.
 /// </para>
 /// <para>
 /// The close button: a click on it runs nothing yet. The <c>CloseRequested</c> slot arrives in a later step.
 /// </para>
 /// <para>
-/// The window takes no focus and no key. It is not a root: the game adds it to a layer or to another element.
+/// The window takes no focus and no key. The game adds it to a layer that covers the viewport, or to the context as a
+/// root. The window has no own size, so a sheet or the inline values give it one.
 /// </para>
 /// </remarks>
 public sealed class WindowChrome : Element
@@ -59,6 +67,10 @@ public sealed class WindowChrome : Element
     /// <summary>The default text of the close button.</summary>
     private const string CloseText = "X";
 
+    /// <summary>The width of the drag area that stays in the containing block, in pixels.</summary>
+    /// <remarks>A narrower drag area or a narrower containing block gives a smaller width. See <see cref="Place"/>.</remarks>
+    internal const float MinimumVisibleWidth = 48f;
+
     /// <summary>The title bar part, and the drag area of the window.</summary>
     private readonly WindowTitleBar _titleBar;
 
@@ -70,6 +82,17 @@ public sealed class WindowChrome : Element
 
     /// <summary>The content area part. It holds at most one child.</summary>
     private readonly Element _contentArea;
+
+    /// <summary>
+    /// The smallest applied position, from the last <see cref="Place"/> call. It is minus infinity before the first
+    /// layout.
+    /// </summary>
+    private float2 _minimumPosition = new(float.NegativeInfinity, float.NegativeInfinity);
+
+    /// <summary>
+    /// The largest applied position, from the last <see cref="Place"/> call. It is infinity before the first layout.
+    /// </summary>
+    private float2 _maximumPosition = new(float.PositiveInfinity, float.PositiveInfinity);
 
     /// <summary>Creates a window with its four parts.</summary>
     /// <remarks>
@@ -181,7 +204,12 @@ public sealed class WindowChrome : Element
     /// </para>
     /// <para>
     /// The layout shows the window at this place, plus the leading margin of the window inside the leading border of
-    /// the parent. A later step clamps the shown place so the title bar stays reachable.
+    /// the parent. It clamps the shown place, so the title bar stays reachable. The clamp does not change this value.
+    /// <c>Layout.Rect</c> gives the shown place after each update.
+    /// </para>
+    /// <para>
+    /// The bounds of the clamp are the padding box of the parent, or the viewport for a window that is a root. Give the
+    /// window a parent that covers the viewport. With a smaller parent, the title bar stays reachable in that parent.
     /// </para>
     /// </remarks>
     public float2 Position
@@ -210,22 +238,165 @@ public sealed class WindowChrome : Element
     /// <summary>Gets the content area part, for the tests.</summary>
     internal Element ContentArea => _contentArea;
 
-    /// <summary>Gives the position that the layout shows (Decision 2).</summary>
+    /// <summary>Gives the position that the layout shows: <see cref="Position"/> after the clamp (Decision 2).</summary>
     /// <remarks>
-    /// A later step clamps the stored range here, in the manner of <c>ScrollView.AppliedOffset</c>. In this step the
-    /// applied place equals <see cref="Position"/>. The drag and the layout hook read this one source.
+    /// The method clamps with the range of the last <see cref="Place"/> call. On each axis the minimum wins over the
+    /// maximum. The drag and the layout hook read this one source, in the manner of <c>ScrollView.AppliedOffset</c>. It
+    /// reads the newest <see cref="Position"/>, so it is correct between two drags in one drain, when
+    /// <c>Layout.Rect</c> is stale.
     /// </remarks>
     /// <returns>The applied position in pixels.</returns>
     internal float2 AppliedPosition()
     {
-        return Position;
+        return ClampToRange(Position);
     }
 
-    /// <summary>Writes a dragged position into <see cref="Position"/>. A value that is not finite gives nothing.</summary>
+    /// <summary>
+    /// Stores the range that keeps the title bar reachable, and writes the shown place into X and Y of the layout rect.
+    /// The layout engine calls it after it gives the window and its parts their sizes.
+    /// </summary>
     /// <remarks>
-    /// A later step clamps the value with the stored range, writes only a new value, and then runs <c>Moved</c>. In
-    /// this step the method writes the value into <see cref="Position"/>, and the inline write marks
-    /// <see cref="DirtyFlags.Style"/>.
+    /// <para>
+    /// The formula. <c>m</c> is <paramref name="margin"/>, <c>bar</c> is the rect of the title bar in the window, and
+    /// <c>close</c> is the rect of the close button in the bar. <c>W</c> and <c>H</c> are the width and the height.
+    /// </para>
+    /// <code>
+    /// closeStart = clamp(close.X, 0, bar.W)
+    /// closeEnd   = clamp(close.X + close.W, 0, bar.W)
+    /// left       = closeStart                            // the bar before the close button
+    /// right      = bar.W - closeEnd                      // the bar after the close button
+    /// start, width = left >= right ? (0, left) : (closeEnd, right)
+    /// if width == 0:  start, width = (0, bar.W)
+    ///
+    /// areaX = m.X + bar.X + start
+    /// need  = max(0, min(48, width, bounds.X))
+    /// min.X = need - areaX - width
+    /// max.X = bounds.X - need - areaX
+    ///
+    /// min.Y = -(m.Y + bar.Y)
+    /// max.Y = bounds.Y - (m.Y + bar.Y + bar.H)
+    ///
+    /// applied = max(min, min(max, Position))             // on each axis, the minimum wins
+    /// </code>
+    /// <para>The cases:</para>
+    /// <list type="table">
+    /// <listheader><term>Case</term><description>Result</description></listheader>
+    /// <item>
+    /// <term>The drag area is narrower than 48 pixels.</term>
+    /// <description><c>need</c> is the width of the drag area, so the full drag area stays inside.</description>
+    /// </item>
+    /// <item>
+    /// <term>The close button fills the bar.</term>
+    /// <description>No drag area exists. The rule uses the full bar.</description>
+    /// </item>
+    /// <item>
+    /// <term>The close button has <c>display: none</c>.</term>
+    /// <description>Its rect is 0, so <c>right</c> is the full bar. The full bar is the drag area.</description>
+    /// </item>
+    /// <item>
+    /// <term>The close button is at the start of the bar.</term>
+    /// <description><c>right</c> is the larger part, so the rule uses the bar after the button.</description>
+    /// </item>
+    /// <item>
+    /// <term>The viewport is narrower than 48 pixels.</term>
+    /// <description><c>need</c> is the viewport width. The drag area covers the viewport.</description>
+    /// </item>
+    /// <item>
+    /// <term>The viewport is lower than the title bar.</term>
+    /// <description><c>max.Y</c> is below <c>min.Y</c>. The minimum wins, so the top of the bar shows.</description>
+    /// </item>
+    /// <item>
+    /// <term>The title bar has <c>display: none</c>.</term>
+    /// <description>Its rect is 0. The top-left corner of the window stays in the containing block.</description>
+    /// </item>
+    /// <item>
+    /// <term>A bound is <c>NaN</c>.</term>
+    /// <description>The range of that axis is minus infinity to infinity, so there is no clamp.</description>
+    /// </item>
+    /// <item>
+    /// <term>The first layout did not run.</term>
+    /// <description>The range is infinite on both axes.</description>
+    /// </item>
+    /// </list>
+    /// <para>
+    /// Example: a viewport of 800 x 600, a window of 300 x 200, a bar of 300 x 24, and a close button of 24 x 24 at
+    /// x 276 of the bar. The range is x -228 to 752 and y 0 to 576.
+    /// </para>
+    /// <para>
+    /// The clamp protects the title bar only. A top border or a top padding of the window can go above the containing
+    /// block. The method marks no dirty bit and calls nothing.
+    /// </para>
+    /// </remarks>
+    /// <param name="bounds">
+    /// The size of the containing block: the padding box of the parent, or the available size for a root. <c>NaN</c>
+    /// means no limit.
+    /// </param>
+    /// <param name="parentBorder">The left and the top border of the parent, or 0 for a root.</param>
+    /// <param name="margin">The left and the top margin of the window, in pixels.</param>
+    internal void Place(float2 bounds, float2 parentBorder, float2 margin)
+    {
+        float4 bar = _titleBar.Layout.ComputedRect;
+        float4 close = _closeButton.Layout.ComputedRect;
+        float barWidth = bar.Z;
+        float barHeight = bar.W;
+
+        // The drag area: the larger part of the bar next to the close button.
+        float closeStart = Clamp(close.X, 0f, barWidth);
+        float closeEnd = Clamp(close.X + close.Z, 0f, barWidth);
+        float start = 0f;
+        float width = closeStart;
+        if (barWidth - closeEnd > closeStart)
+        {
+            start = closeEnd;
+            width = barWidth - closeEnd;
+        }
+
+        if (width == 0f)
+        {
+            start = 0f;
+            width = barWidth;
+        }
+
+        if (float.IsNaN(bounds.X))
+        {
+            _minimumPosition.X = float.NegativeInfinity;
+            _maximumPosition.X = float.PositiveInfinity;
+        }
+        else
+        {
+            float areaX = margin.X + bar.X + start;
+            float need = MathF.Max(0f, MathF.Min(MinimumVisibleWidth, MathF.Min(width, bounds.X)));
+            _minimumPosition.X = need - areaX - width;
+            _maximumPosition.X = bounds.X - need - areaX;
+        }
+
+        if (float.IsNaN(bounds.Y))
+        {
+            _minimumPosition.Y = float.NegativeInfinity;
+            _maximumPosition.Y = float.PositiveInfinity;
+        }
+        else
+        {
+            // The subtraction from 0 gives 0 and not the negative zero for a bar at the top of the window.
+            float barY = margin.Y + bar.Y;
+            _minimumPosition.Y = 0f - barY;
+            _maximumPosition.Y = bounds.Y - (barY + barHeight);
+        }
+
+        float2 applied = AppliedPosition();
+        ref LayoutNode layout = ref Layout;
+        layout.ComputedRect.X = applied.X + parentBorder.X + margin.X;
+        layout.ComputedRect.Y = applied.Y + parentBorder.Y + margin.Y;
+    }
+
+    /// <summary>
+    /// Writes a dragged position into <see cref="Position"/>, after the clamp with the stored range. A value that is not
+    /// finite gives nothing.
+    /// </summary>
+    /// <remarks>
+    /// The method writes only a new value, and the inline write marks <see cref="DirtyFlags.Style"/>. It stores the
+    /// clamped value, so a later growth of the viewport does not move a window that the player put at an edge. A later
+    /// step runs <c>Moved</c> after the write.
     /// </remarks>
     /// <param name="value">The new position in pixels.</param>
     internal void DragTo(float2 value)
@@ -235,7 +406,34 @@ public sealed class WindowChrome : Element
             return;
         }
 
-        Position = value;
+        float2 clamped = ClampToRange(value);
+        float2 old = Position;
+        if (clamped.X == old.X && clamped.Y == old.Y)
+        {
+            return;
+        }
+
+        Position = clamped;
+    }
+
+    /// <summary>Clamps a position with the stored range. On each axis the minimum wins.</summary>
+    /// <param name="value">The position in pixels. Both components are finite.</param>
+    /// <returns>The clamped position.</returns>
+    private float2 ClampToRange(float2 value)
+    {
+        return new float2(
+            Clamp(value.X, _minimumPosition.X, _maximumPosition.X),
+            Clamp(value.Y, _minimumPosition.Y, _maximumPosition.Y));
+    }
+
+    /// <summary>Clamps a value. The minimum wins when it is above the maximum. <see cref="Math"/> throws there.</summary>
+    /// <param name="value">The value.</param>
+    /// <param name="minimum">The minimum.</param>
+    /// <param name="maximum">The maximum.</param>
+    /// <returns>The clamped value.</returns>
+    private static float Clamp(float value, float minimum, float maximum)
+    {
+        return MathF.Max(minimum, MathF.Min(maximum, value));
     }
 
     /// <summary>Gives the pixel value of a length, or 0 for another unit or a value that is not finite.</summary>
