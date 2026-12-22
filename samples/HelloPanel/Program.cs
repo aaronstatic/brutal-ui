@@ -686,6 +686,11 @@ internal static class Program
         io.IniFilename = default;
         ImGui.StyleColorsDark();
 
+        // The cursor rule: the GLFW backend of ImGui sets the cursor in each NewFrame. The flag stops it, so the
+        // resize shapes of GlfwUiInput.ApplyCursor stay on the window. ImGui windows then show no cursor shapes of
+        // their own.
+        io.ConfigFlags |= ImGuiConfigFlags.NoMouseCursorChange;
+
         // The renderer and the context came from Run, before GLFW (Decision 6). The texture service is the one the
         // renderer holds.
         ImGuiTextureService textures = uiRenderer.Textures;
@@ -771,9 +776,13 @@ internal static class Program
     /// <see cref="UiContext.Update(float)"/> drains the ring before the style pass, so the hover and the focus of this
     /// frame show in this frame. The raw slot holds the poll of this frame before <see
     /// cref="UiContext.Update(float)"/> (A6), so the read slot of the active map reads the new buttons of slot 0 and
-    /// invokes their commands (Q4). The UI region pushes no gamepad state. (4) <c>ImGui.Render</c>, then read the draw
+    /// invokes their commands (Q4). The UI region pushes no gamepad state. (4) Read the end of the UI region, then
+    /// call <see cref="GlfwUiInput.ApplyCursor()"/> outside the region and before <c>ImGui.Render</c>, then
+    /// <c>ImGui.Render</c>, then read the draw
     /// command count and the vertex count of the
-    /// background draw list. (5) Record and present the frame. (6) Count the frame and the gate values.
+    /// background draw list. The sample sets <c>ImGuiConfigFlags.NoMouseCursorChange</c> once in
+    /// <see cref="RunImGui"/>, so the ImGui backend does not write the cursor back in its frames. (5) Record and
+    /// present the frame. (6) Count the frame and the gate values.
     /// </para>
     /// <para>
     /// The <see cref="GlfwUiInput.KeyboardEnabled"/> line comes before the poll. The ImGui backend and the adapter
@@ -1062,6 +1071,10 @@ internal static class Program
             rebindLabel.SetText(HelloScreen.RebindText(
                 state.Map.IsRebinding, state.RebindDone, state.RebindStatus, state.RebindCode, rebindScratch));
             long uiEndBytes = GC.GetAllocatedBytesForCurrentThread();
+
+            // The cursor: the read of the shape and the set run outside the measured UI region. The call changes the
+            // OS cursor only when <see cref="UiContext.CursorShape"/> changed in this frame.
+            input.ApplyCursor();
 
             ImGui.Render();
 

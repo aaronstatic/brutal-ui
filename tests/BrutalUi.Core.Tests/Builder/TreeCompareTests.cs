@@ -133,15 +133,33 @@ public sealed class TreeCompareTests
             "Position",
             WithChild(new WindowChrome(new WindowChrome.CreateInfo { Position = new float2(40f, 60f) })),
             WithChild(new WindowChrome(new WindowChrome.CreateInfo { Position = new float2(40f, 61f) })));
+
+        AssertOneDifference(
+            "Size",
+            WithChild(new WindowChrome(default(WindowChrome.CreateInfo)).Size(new float2(300f, 200f))),
+            WithChild(new WindowChrome(default(WindowChrome.CreateInfo)).Size(new float2(300f, 190f))));
+
+        AssertOneDifference(
+            "MinimumSize",
+            WithChild(new WindowChrome(default(WindowChrome.CreateInfo)).MinimumSize(new float2(100f, 50f))),
+            WithChild(new WindowChrome(default(WindowChrome.CreateInfo)).MinimumSize(new float2(110f, 50f))));
     }
 
-    /// <summary>A <c>Closable</c> difference gives the path and the member name. The create-info has no member for it.</summary>
+    /// <summary>
+    /// A <c>Closable</c> difference and a <c>Resizable</c> difference each give the path and the member name. The
+    /// create-info has no member for the two.
+    /// </summary>
     [Fact]
-    public void AClosableDifferenceGivesThePath()
+    public void AClosableOrAResizableDifferenceGivesThePath()
     {
         AssertOneDifference(
             "Closable",
             WithChild(new WindowChrome(default(WindowChrome.CreateInfo)) { Closable = false }),
+            WithChild(new WindowChrome(default(WindowChrome.CreateInfo))));
+
+        AssertOneDifference(
+            "Resizable",
+            WithChild(new WindowChrome(default(WindowChrome.CreateInfo)) { Resizable = false }),
             WithChild(new WindowChrome(default(WindowChrome.CreateInfo))));
     }
 
@@ -166,6 +184,13 @@ public sealed class TreeCompareTests
         movedTwice.Moved += static _ => { };
         movedTwice.Moved += static _ => { };
         AssertOneDifference("Moved count", WithChild(movedOnce), WithChild(movedTwice));
+
+        WindowChrome resizedOnce = new(default(WindowChrome.CreateInfo));
+        resizedOnce.Resized += static _ => { };
+        WindowChrome resizedTwice = new(default(WindowChrome.CreateInfo));
+        resizedTwice.Resized += static _ => { };
+        resizedTwice.Resized += static _ => { };
+        AssertOneDifference("Resized count", WithChild(resizedOnce), WithChild(resizedTwice));
 
         WindowChrome closing = new(default(WindowChrome.CreateInfo));
         closing.CloseRequested += static _ => { };

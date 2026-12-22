@@ -96,10 +96,10 @@ public sealed class BuiltInTypeTests
         </ui:Element>
         """u8;
 
-    /// <summary>Gets a template with a <c>WindowChrome</c> that holds a title and two set rows.</summary>
+    /// <summary>Gets a template with a <c>WindowChrome</c> that holds a title and five set rows.</summary>
     private static ReadOnlySpan<byte> WindowTemplate => """
         <ui:Element xmlns:ui="brutal-ui">
-          <ui:WindowChrome title="Bag" position="40 60" closable="false" />
+          <ui:WindowChrome title="Bag" position="40 60" closable="false" size="300 200" minimum-size="120 60" resizable="false" />
         </ui:Element>
         """u8;
 
@@ -286,6 +286,28 @@ public sealed class BuiltInTypeTests
 
         Element plain = new TemplateLoader().Load(WindowPlainTemplate, "types.xml").GetRootOrThrow();
         Assert.Equal(new float2(0f, 0f), Assert.IsType<WindowChrome>(plain.Children[0]).Position);
+    }
+
+    /// <summary>
+    /// The <c>size</c>, <c>minimum-size</c>, and <c>resizable</c> rows give the values. Without the rows the size
+    /// and the minimum are (0, 0) and the window stays resizable.
+    /// </summary>
+    [Fact]
+    public void AWindowTakesSizeMinimumSizeAndResizable()
+    {
+        Element root = new TemplateLoader().Load(WindowTemplate, "types.xml").GetRootOrThrow();
+        WindowChrome window = Assert.IsType<WindowChrome>(root.Children[0]);
+
+        Assert.Equal(new float2(300f, 200f), window.Size);
+        Assert.Equal(new float2(120f, 60f), window.MinimumSize);
+        Assert.False(window.Resizable);
+
+        Element plain = new TemplateLoader().Load(WindowPlainTemplate, "types.xml").GetRootOrThrow();
+        WindowChrome plainWindow = Assert.IsType<WindowChrome>(plain.Children[0]);
+
+        Assert.Equal(new float2(0f, 0f), plainWindow.Size);
+        Assert.Equal(new float2(0f, 0f), plainWindow.MinimumSize);
+        Assert.True(plainWindow.Resizable);
     }
 
     /// <summary>The constructor copies the texture map, so a later change of the map changes no load.</summary>

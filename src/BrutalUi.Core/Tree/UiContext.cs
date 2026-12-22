@@ -1040,6 +1040,44 @@ public sealed class UiContext
     public UiRoutingGate RoutingGate => new(_pointerHit is not null, _focusOwner is not null);
 
     /// <summary>
+    /// Gets the cursor shape that the UI wants for the pointer. Read it after <see cref="Update(float)"/> and pass it
+    /// to the OS cursor with <c>GlfwUiInput.ApplyCursor</c> of <c>BrutalUi.Glfw</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The property reads the current state at each read and stores nothing, as <see cref="RoutingGate"/> does
+    /// (Decision 9). No path can forget a reset: a remove, a hide, a disable, and a release need no code. The read
+    /// allocates nothing.
+    /// </para>
+    /// <para>
+    /// The source rule: while a button is down, only the element of the left press with no chord gives a shape, so a
+    /// resize drag keeps its shape even when the pointer leaves the grip. Else the hit element gives it. An element that
+    /// is not in the roots of this context, or that is not shown, gives <see cref="UiCursorShape.Default"/>.
+    /// </para>
+    /// <para>
+    /// The hit follows the pointer events only. After a move and a release in one drain, the shape can be
+    /// <see cref="UiCursorShape.Default"/> on the new edge until the next pointer event.
+    /// </para>
+    /// </remarks>
+    public UiCursorShape CursorShape
+    {
+        get
+        {
+            // While a button is down, only the element of a left press with no chord gives a shape.
+            Element? source = _pressedButtons != 0 ? LeftPressElement : _pointerHit;
+            if (source is null)
+            {
+                return UiCursorShape.Default;
+            }
+
+            UiCursorShape shape = source.CursorShape;
+            return shape != UiCursorShape.Default && IsInRootTree(source) && FocusWalk.IsShown(source)
+                ? shape
+                : UiCursorShape.Default;
+        }
+    }
+
+    /// <summary>
     /// Gets the raw input state of the last <see cref="Update(float)"/> call: the values that the drain recorded,
     /// before the routing gate.
     /// </summary>

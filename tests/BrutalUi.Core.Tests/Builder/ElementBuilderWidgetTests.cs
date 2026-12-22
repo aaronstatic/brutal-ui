@@ -8,8 +8,8 @@ using Xunit;
 namespace BrutalUi.Core.Tests;
 
 /// <summary>
-/// The tests of the widget group of <see cref="ElementBuilder"/>: the thirteen value methods with the three
-/// <c>Title</c> forms of the window, the eight delegate methods, the value rules they pass through, the delegate
+/// The tests of the widget group of <see cref="ElementBuilder"/>: the fifteen value methods with the three
+/// <c>Title</c> forms of the window, the nine delegate methods, the value rules they pass through, the delegate
 /// silence, and the null checks.
 /// </summary>
 public sealed class ElementBuilderWidgetTests
@@ -153,6 +153,36 @@ public sealed class ElementBuilderWidgetTests
         Assert.Equal(0, close);
     }
 
+    /// <summary>
+    /// Size and MinimumSize apply the property rules, and OnResized adds to the slot. No method calls the
+    /// delegate, and each method returns the same window.
+    /// </summary>
+    [Fact]
+    public void TheWindowSizeMethodsApplyThePropertyRulesAndCallNoDelegate()
+    {
+        WindowChrome window = new(new WindowChrome.CreateInfo { Title = "Start" });
+        int resized = 0;
+        window.Resized = _ => resized++;
+
+        WindowChrome same = window.Size(new float2(300f, 200f));
+        Assert.Equal(new float2(300f, 200f), window.Size);
+        Assert.True(ReferenceEquals(window, same));
+
+        window.Size(new float2(float.NaN, -5f));
+        Assert.Equal(new float2(0f, 0f), window.Size);
+        Assert.Equal(LengthUnit.Undefined, window.Inline.Width.Unit);
+        Assert.Equal(LengthUnit.Undefined, window.Inline.Height.Unit);
+
+        WindowChrome sameMinimum = window.MinimumSize(new float2(120f, 60f));
+        Assert.Equal(new float2(120f, 60f), window.MinimumSize);
+        Assert.True(ReferenceEquals(window, sameMinimum));
+
+        window.MinimumSize(new float2(0f, 0f));
+        Assert.Equal(new float2(0f, 0f), window.MinimumSize);
+
+        Assert.Equal(0, resized);
+    }
+
     /// <summary>Each value method throws <see cref="ArgumentNullException"/> for a null receiver.</summary>
     [Fact]
     public void EachWidgetValueMethodThrowsForANullElement()
@@ -172,6 +202,8 @@ public sealed class ElementBuilderWidgetTests
         Assert.Equal("image", Assert.Throws<ArgumentNullException>(() => nullImage.ScaleMode(default)).ParamName);
         Assert.Equal("view", Assert.Throws<ArgumentNullException>(() => nullView.ScrollOffset(default)).ParamName);
         Assert.Equal("window", Assert.Throws<ArgumentNullException>(() => nullWindow.Position(default)).ParamName);
+        Assert.Equal("window", Assert.Throws<ArgumentNullException>(() => nullWindow.Size(default)).ParamName);
+        Assert.Equal("window", Assert.Throws<ArgumentNullException>(() => nullWindow.MinimumSize(default)).ParamName);
         Assert.Equal("window", Assert.Throws<ArgumentNullException>(() => nullWindow.Content(null)).ParamName);
         Assert.Equal("window", Assert.Throws<ArgumentNullException>(() => nullWindow.Title("a"u8)).ParamName);
         string text = "a";
@@ -243,6 +275,12 @@ public sealed class ElementBuilderWidgetTests
         Assert.Equal(3, window.CloseRequested!.GetInvocationList().Length);
         window.CloseRequested!(window);
 
+        window.Resized = _ => order.Add("resized game");
+        WindowChrome sameWindow3 = window.OnResized(_ => order.Add("resized one")).OnResized(_ => order.Add("resized two"));
+        Assert.True(ReferenceEquals(window, sameWindow3));
+        Assert.Equal(3, window.Resized!.GetInvocationList().Length);
+        window.Resized!(window);
+
         Assert.Equal(
             new[]
             {
@@ -254,6 +292,7 @@ public sealed class ElementBuilderWidgetTests
                 "scroll game", "scroll one", "scroll two",
                 "moved game", "moved one", "moved two",
                 "close game", "close one", "close two",
+                "resized game", "resized one", "resized two",
             },
             order);
     }
@@ -276,6 +315,7 @@ public sealed class ElementBuilderWidgetTests
         Assert.Equal("field", Assert.Throws<ArgumentNullException>(() => nullField.OnSubmitted(_ => { })).ParamName);
         Assert.Equal("view", Assert.Throws<ArgumentNullException>(() => nullView.OnScrollChanged(_ => { })).ParamName);
         Assert.Equal("window", Assert.Throws<ArgumentNullException>(() => nullWindow.OnMoved(_ => { })).ParamName);
+        Assert.Equal("window", Assert.Throws<ArgumentNullException>(() => nullWindow.OnResized(_ => { })).ParamName);
         Assert.Equal("window", Assert.Throws<ArgumentNullException>(() => nullWindow.OnCloseRequested(_ => { })).ParamName);
 
         Assert.Equal("handler", Assert.Throws<ArgumentNullException>(() => new Button(default(Button.CreateInfo)).OnClicked(null!)).ParamName);
@@ -285,6 +325,7 @@ public sealed class ElementBuilderWidgetTests
         Assert.Equal("handler", Assert.Throws<ArgumentNullException>(() => new TextField(new TextField.CreateInfo { Capacity = 16 }).OnSubmitted(null!)).ParamName);
         Assert.Equal("handler", Assert.Throws<ArgumentNullException>(() => new ScrollView(default(ScrollView.CreateInfo)).OnScrollChanged(null!)).ParamName);
         Assert.Equal("handler", Assert.Throws<ArgumentNullException>(() => new WindowChrome(default).OnMoved(null!)).ParamName);
+        Assert.Equal("handler", Assert.Throws<ArgumentNullException>(() => new WindowChrome(default).OnResized(null!)).ParamName);
         Assert.Equal("handler", Assert.Throws<ArgumentNullException>(() => new WindowChrome(default).OnCloseRequested(null!)).ParamName);
     }
 }
