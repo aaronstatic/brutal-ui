@@ -28,9 +28,11 @@ namespace BrutalUi.Core;
 /// <para>
 /// The drag: the grip implements <see cref="IDragCapture"/>, as the title bar does. The press stores the pointer
 /// anchor and the shown rect of the window as the start. Each drag move computes the new size from the start and the
-/// total delta, so two moves in one drain give the same result as two updates. A move that is not a drag move writes
-/// no anchor and walks on, so a stale anchor does not live to the next gesture. A drag with no anchor stores the
-/// anchor and changes nothing. The press and each drag move stop the walk, because the grip uses the event.
+/// total delta, so two moves in one drain give the same result as two updates. The release clears the anchor, as
+/// <see cref="OnStatesChanged"/> shows, so a stale anchor does not live to the next gesture. A move that is not a
+/// drag move writes no anchor and walks on. A drag with no anchor stores the anchor and changes nothing, so a press
+/// that no handler reaches still starts the next drag from a fresh anchor. The press and each drag move stop the
+/// walk, because the grip uses the event.
 /// </para>
 /// <para>
 /// The active rule: the grip starts no drag, continues no drag, and captures no move while its window cannot
@@ -139,9 +141,9 @@ internal sealed class WindowResizeGrip : Element, IDragCapture
     /// <remarks>
     /// The context reads this property for each move while the grip holds the left press, also when the pointer is
     /// off the grip. A window that is not <see cref="WindowChrome.Resizable"/>, a disabled window, and a hidden grip
-    /// get no move, so this query is the last place where the grip can clear the anchor. The clear stops a set to
-    /// <see langword="true"/>, a re-enable, and a show inside the same gesture from dragging from a stale anchor, as
-    /// the bar does.
+    /// get no move, so this query is the last place inside a gesture where the grip can clear the anchor. The clear
+    /// stops a set to <see langword="true"/>, a re-enable, and a show inside the same gesture from dragging from a
+    /// stale anchor, as the bar does.
     /// </remarks>
     bool IDragCapture.CapturesMoves
     {
@@ -154,6 +156,24 @@ internal sealed class WindowResizeGrip : Element, IDragCapture
             }
 
             return true;
+        }
+    }
+
+    /// <summary>
+    /// Clears the anchor when a release takes the <see cref="PseudoStates.Active"/> state off the grip, so the next
+    /// gesture cannot resize from the anchor of an old one.
+    /// </summary>
+    /// <remarks>
+    /// The context clears <see cref="PseudoStates.Active"/> at the end of each release, also for a release off the
+    /// grip, so this hook covers both release places. The setter writes the new value before it calls the hook, so
+    /// a press that adds the state keeps the anchor of the new drag. The hook marks no dirty bit of its own and
+    /// allocates nothing.
+    /// </remarks>
+    internal override void OnStatesChanged()
+    {
+        if ((States & PseudoStates.Active) == 0)
+        {
+            _anchor = NoAnchor;
         }
     }
 

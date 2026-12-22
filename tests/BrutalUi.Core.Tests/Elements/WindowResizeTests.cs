@@ -437,6 +437,231 @@ public sealed class WindowResizeTests
     }
 
     /// <summary>
+    /// A left drag to x 280 gives the rect (280, 100, 120, 200), so the right edge is 400. Code then sets a minimum
+    /// width of 200. The layout grows the window and keeps the position, so the shown right edge goes to 480. Each next
+    /// move holds at the minimum size and writes the position back to x 200, so the right edge stands still at 400.
+    /// That move calls <see cref="WindowChrome.Moved"/> and calls no <see cref="WindowChrome.Resized"/>.
+    /// </summary>
+    /// <param name="updateEachMove"><see langword="true"/> to run an update after each move, or <see langword="false"/>
+    /// to drain the moves with no layout between them.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ANewInlineMinimumMidLeftDragKeepsTheRightEdge(bool updateEachMove)
+    {
+        WindowTree tree = Create(WindowTree.StartPosition);
+        int moved = 0;
+        int resized = 0;
+        tree.Window.Moved = _ => moved++;
+        tree.Window.Resized = _ => resized++;
+
+        // The drag shrinks the window to a width of 120. The right edge is 400.
+        tree.Context.PushEvent(PointerTree.Down(new float2(100f, 200f), PointerButton.Left));
+        MoveTo(tree, new float2(280f, 200f), updateEachMove);
+        AssertSet(tree, new float4(280f, 100f, 120f, 200f));
+        tree.Settle();
+        AssertShown(tree, new float4(280f, 100f, 120f, 200f));
+        Assert.Equal(1, moved);
+        Assert.Equal(1, resized);
+
+        // The new minimum grows the window and keeps the position, so the layout shows the wrong right edge.
+        tree.Window.MinimumSize = new float2(200f, 0f);
+        tree.Settle();
+        AssertShown(tree, new float4(280f, 100f, 200f, 200f));
+        Assert.Equal(1, moved);
+        Assert.Equal(1, resized);
+
+        // The next move changes no size, so only the position write brings the far edge back.
+        MoveTo(tree, new float2(281f, 200f), updateEachMove);
+        AssertSet(tree, new float4(200f, 100f, 200f, 200f));
+        tree.Settle();
+        AssertShown(tree, new float4(200f, 100f, 200f, 200f));
+        Assert.Equal(2, moved);
+        Assert.Equal(1, resized);
+
+        // A move with the same delta changes nothing and calls nothing.
+        MoveTo(tree, new float2(281f, 200f), updateEachMove);
+        Assert.Equal(2, moved);
+        Assert.Equal(1, resized);
+        tree.Settle();
+        AssertShown(tree, new float4(200f, 100f, 200f, 200f));
+
+        // A move back grows the window on the far side of the pointer, and the edge holds at 400.
+        MoveTo(tree, new float2(190f, 200f), updateEachMove);
+        AssertSet(tree, new float4(190f, 100f, 210f, 200f));
+        tree.Settle();
+        AssertShown(tree, new float4(190f, 100f, 210f, 200f));
+        Assert.Equal(3, moved);
+        Assert.Equal(2, resized);
+
+        Release(tree);
+        tree.Settle();
+        AssertShown(tree, new float4(190f, 100f, 210f, 200f));
+    }
+
+    /// <summary>
+    /// A top drag to y 180 gives the rect (100, 180, 300, 120), so the bottom edge is 300. Code then sets a minimum
+    /// height of 150, and the shown bottom edge goes to 330. Each next move holds at the minimum height and writes the
+    /// position back to y 150, so the bottom edge stands still at 300.
+    /// </summary>
+    /// <param name="updateEachMove"><see langword="true"/> to run an update after each move, or <see langword="false"/>
+    /// to drain the moves with no layout between them.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ANewInlineMinimumMidTopDragKeepsTheBottomEdge(bool updateEachMove)
+    {
+        WindowTree tree = Create(WindowTree.StartPosition);
+        int moved = 0;
+        int resized = 0;
+        tree.Window.Moved = _ => moved++;
+        tree.Window.Resized = _ => resized++;
+
+        // The drag shrinks the window to a height of 120. The bottom edge is 300.
+        tree.Context.PushEvent(PointerTree.Down(new float2(250f, 100f), PointerButton.Left));
+        MoveTo(tree, new float2(250f, 180f), updateEachMove);
+        AssertSet(tree, new float4(100f, 180f, 300f, 120f));
+        tree.Settle();
+        AssertShown(tree, new float4(100f, 180f, 300f, 120f));
+        Assert.Equal(1, moved);
+        Assert.Equal(1, resized);
+
+        // The new minimum grows the window and keeps the position, so the layout shows the wrong bottom edge.
+        tree.Window.MinimumSize = new float2(0f, 150f);
+        tree.Settle();
+        AssertShown(tree, new float4(100f, 180f, 300f, 150f));
+        Assert.Equal(1, moved);
+        Assert.Equal(1, resized);
+
+        // The next move changes no size, so only the position write brings the far edge back.
+        MoveTo(tree, new float2(250f, 190f), updateEachMove);
+        AssertSet(tree, new float4(100f, 150f, 300f, 150f));
+        tree.Settle();
+        AssertShown(tree, new float4(100f, 150f, 300f, 150f));
+        Assert.Equal(2, moved);
+        Assert.Equal(1, resized);
+
+        // A move with the same delta changes nothing and calls nothing.
+        MoveTo(tree, new float2(250f, 190f), updateEachMove);
+        Assert.Equal(2, moved);
+        Assert.Equal(1, resized);
+        tree.Settle();
+        AssertShown(tree, new float4(100f, 150f, 300f, 150f));
+
+        // A move back grows the window on the far side of the pointer, and the edge holds at 300.
+        MoveTo(tree, new float2(250f, 120f), updateEachMove);
+        AssertSet(tree, new float4(100f, 120f, 300f, 180f));
+        tree.Settle();
+        AssertShown(tree, new float4(100f, 120f, 300f, 180f));
+        Assert.Equal(3, moved);
+        Assert.Equal(2, resized);
+
+        Release(tree);
+        tree.Settle();
+        AssertShown(tree, new float4(100f, 120f, 300f, 180f));
+    }
+
+    /// <summary>
+    /// The same scene as <see cref="ANewInlineMinimumMidLeftDragKeepsTheRightEdge"/>, and a sheet gives the minimum of
+    /// 200 during the drag instead of an inline value. The right edge stands still at 400.
+    /// </summary>
+    /// <param name="updateEachMove"><see langword="true"/> to run an update after each move, or <see langword="false"/>
+    /// to drain the moves with no layout between them.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ANewSheetMinimumMidLeftDragKeepsTheRightEdge(bool updateEachMove)
+    {
+        WindowTree tree = Create(WindowTree.StartPosition);
+        int moved = 0;
+        int resized = 0;
+        tree.Window.Moved = _ => moved++;
+        tree.Window.Resized = _ => resized++;
+
+        tree.Context.PushEvent(PointerTree.Down(new float2(100f, 200f), PointerButton.Left));
+        MoveTo(tree, new float2(280f, 200f), updateEachMove);
+        tree.Settle();
+        AssertShown(tree, new float4(280f, 100f, 120f, 200f));
+        Assert.Equal(1, moved);
+        Assert.Equal(1, resized);
+
+        // The new sheet rule grows the window and keeps the position, so the layout shows the wrong right edge.
+        tree.Context.AddSheet(MinimumSheet(200f, 0f));
+        tree.Settle();
+        AssertShown(tree, new float4(280f, 100f, 200f, 200f));
+        Assert.Equal(1, moved);
+        Assert.Equal(1, resized);
+
+        MoveTo(tree, new float2(281f, 200f), updateEachMove);
+        AssertSet(tree, new float4(200f, 100f, 200f, 200f));
+        tree.Settle();
+        AssertShown(tree, new float4(200f, 100f, 200f, 200f));
+        Assert.Equal(2, moved);
+        Assert.Equal(1, resized);
+
+        MoveTo(tree, new float2(190f, 200f), updateEachMove);
+        AssertSet(tree, new float4(190f, 100f, 210f, 200f));
+        tree.Settle();
+        AssertShown(tree, new float4(190f, 100f, 210f, 200f));
+        Assert.Equal(3, moved);
+        Assert.Equal(2, resized);
+
+        Release(tree);
+        tree.Settle();
+        AssertShown(tree, new float4(190f, 100f, 210f, 200f));
+    }
+
+    /// <summary>
+    /// The same scene as <see cref="ANewInlineMinimumMidTopDragKeepsTheBottomEdge"/>, and a sheet gives the minimum of
+    /// 150 during the drag instead of an inline value. The bottom edge stands still at 300.
+    /// </summary>
+    /// <param name="updateEachMove"><see langword="true"/> to run an update after each move, or <see langword="false"/>
+    /// to drain the moves with no layout between them.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ANewSheetMinimumMidTopDragKeepsTheBottomEdge(bool updateEachMove)
+    {
+        WindowTree tree = Create(WindowTree.StartPosition);
+        int moved = 0;
+        int resized = 0;
+        tree.Window.Moved = _ => moved++;
+        tree.Window.Resized = _ => resized++;
+
+        tree.Context.PushEvent(PointerTree.Down(new float2(250f, 100f), PointerButton.Left));
+        MoveTo(tree, new float2(250f, 180f), updateEachMove);
+        tree.Settle();
+        AssertShown(tree, new float4(100f, 180f, 300f, 120f));
+        Assert.Equal(1, moved);
+        Assert.Equal(1, resized);
+
+        // The new sheet rule grows the window and keeps the position, so the layout shows the wrong bottom edge.
+        tree.Context.AddSheet(MinimumSheet(0f, 150f));
+        tree.Settle();
+        AssertShown(tree, new float4(100f, 180f, 300f, 150f));
+        Assert.Equal(1, moved);
+        Assert.Equal(1, resized);
+
+        MoveTo(tree, new float2(250f, 190f), updateEachMove);
+        AssertSet(tree, new float4(100f, 150f, 300f, 150f));
+        tree.Settle();
+        AssertShown(tree, new float4(100f, 150f, 300f, 150f));
+        Assert.Equal(2, moved);
+        Assert.Equal(1, resized);
+
+        MoveTo(tree, new float2(250f, 120f), updateEachMove);
+        AssertSet(tree, new float4(100f, 120f, 300f, 180f));
+        tree.Settle();
+        AssertShown(tree, new float4(100f, 120f, 300f, 180f));
+        Assert.Equal(3, moved);
+        Assert.Equal(2, resized);
+
+        Release(tree);
+        tree.Settle();
+        AssertShown(tree, new float4(100f, 120f, 300f, 180f));
+    }
+
+    /// <summary>
     /// A minimum of 0 is a set value, so the floor does not apply. The border of 6 and the padding of 10 then give the
     /// smallest size of the engine: 32 x 32. The opposite corner stands still at (400, 300).
     /// </summary>
@@ -833,6 +1058,30 @@ public sealed class WindowResizeTests
         tree.Window.Inline.MaxWidth = width;
         tree.Window.Inline.MaxHeight = height;
         tree.Settle();
+    }
+
+    /// <summary>Builds a sheet that gives the window a minimum on one axis.</summary>
+    /// <param name="width">The minimum width in pixels, or 0 for no rule on the width.</param>
+    /// <param name="height">The minimum height in pixels, or 0 for no rule on the height.</param>
+    /// <returns>The built sheet.</returns>
+    private static StyleSheet MinimumSheet(float width, float height)
+    {
+        StyleProperties properties = new();
+        if (width > 0f)
+        {
+            properties.MinWidth = width;
+        }
+
+        if (height > 0f)
+        {
+            properties.MinHeight = height;
+        }
+
+        return new StyleSheet.Builder()
+            .Add(
+                Selector.For(new CompoundSelector { Type = ElementType.Intern("WindowChrome") }),
+                properties)
+            .Build();
     }
 
     /// <summary>

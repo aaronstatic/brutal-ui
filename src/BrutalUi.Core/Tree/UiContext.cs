@@ -1051,9 +1051,8 @@ public sealed class UiContext
     /// </para>
     /// <para>
     /// The source rule: while a button is down, only the element of the left press with no chord gives a shape, so a
-    /// resize drag keeps its shape even when the pointer leaves the grip. Else the hit element gives it. A shape of
-    /// <see cref="UiCursorShape.Default"/> never wins: an element that is not in the roots of this context, or that is
-    /// not shown, gives <see cref="UiCursorShape.Default"/>, as the gate reads the state that the drain keeps.
+    /// resize drag keeps its shape even when the pointer leaves the grip. Else the hit element gives it. An element that
+    /// is not in the roots of this context, or that is not shown, gives <see cref="UiCursorShape.Default"/>.
     /// </para>
     /// <para>
     /// The hit follows the pointer events only. After a move and a release in one drain, the shape can be

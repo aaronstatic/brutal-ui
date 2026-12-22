@@ -542,9 +542,11 @@ public sealed class WindowChrome : Element
     /// while the shown window stands still. A set from code, a clamp, and a move that changes nothing call nothing.
     /// </para>
     /// <para>
-    /// A resize from the left or the top edge calls the delegate one time for each move that changes the size. A resize
-    /// from the right or the bottom edge keeps the position, so it calls nothing. The one exception is the first such
-    /// move after a viewport clamp: it stores the shown place. The new size is in place before the call.
+    /// A resize from the left or the top edge calls the delegate one time for each move that changes the size or the
+    /// shown place. A move that only brings the far edge back, after a new minimum during the drag, calls the delegate
+    /// and calls no <see cref="Resized"/>. A resize from the right or the bottom edge keeps the position, so it calls
+    /// nothing. The one exception is the first such move after a viewport clamp: it stores the shown place. The new
+    /// size is in place before the call.
     /// </para>
     /// <para>
     /// Register handlers at build time. <see cref="ElementBuilder.OnMoved(WindowChrome, Action{WindowChrome})"/> adds
@@ -558,8 +560,9 @@ public sealed class WindowChrome : Element
     /// <para>
     /// Only the player calls the delegate, through a drag on an edge or a corner. The window calls it one time for
     /// each drag move that changes the size, after <see cref="Moved"/>. Both new values are in place before
-    /// <see cref="Moved"/> runs. A set from code, a layout change, a viewport change, and a move at a limit call
-    /// nothing.
+    /// <see cref="Moved"/> runs. A left or a top move that keeps the size and only brings the far edge back calls
+    /// nothing, so <see cref="Moved"/> runs alone. A set from code, a layout change, a viewport change, and a move at a
+    /// limit call nothing.
     /// </para>
     /// <para>
     /// Register handlers at build time. <see cref="ElementBuilder.OnResized(WindowChrome, Action{WindowChrome})"/>
@@ -925,10 +928,13 @@ public sealed class WindowChrome : Element
     /// Top:     H = max(low, min(high, H0 - delta.Y))     newY = Y + (H0 - H)
     /// </code>
     /// <para>
-    /// The write: the method compares each dragged axis with <see cref="AppliedSize"/> and returns when no dragged axis
-    /// changed. It else writes each changed axis, so an auto value of the other axis stays auto. It then writes
-    /// <see cref="Position"/> when the new position differs, calls <see cref="Moved"/> one time after that write, and
-    /// calls <see cref="Resized"/> one time at the end. Both new values are in place before <see cref="Moved"/> runs.
+    /// The write: the method compares each dragged axis with <see cref="AppliedSize"/>. For a left or a top edge, it
+    /// also compares the new position with <see cref="AppliedPosition"/>, so a clamp of the viewport alone is no
+    /// change. The method returns when nothing changed. It else writes each changed axis, so an auto value of the other
+    /// axis stays auto. It then writes <see cref="Position"/> when the new position differs, and calls
+    /// <see cref="Moved"/> one time after that write. It calls <see cref="Resized"/> one time at the end, and only for
+    /// a changed size, so a move that brings the far edge back calls <see cref="Moved"/> with no
+    /// <see cref="Resized"/>. Both new values are in place before <see cref="Moved"/> runs.
     /// </para>
     /// <para>The cases:</para>
     /// <list type="table">
@@ -997,6 +1003,13 @@ public sealed class WindowChrome : Element
     /// </description>
     /// </item>
     /// <item>
+    /// <term>The bar is not wider than the close button, at the start or at any move of the drag.</term>
+    /// <description>
+    /// The prediction of <c>area</c> is wrong. <see cref="Place"/> then moves the shown window, so the bar stays
+    /// reachable. Keep the minimum width above the width of the close button plus the insets.
+    /// </description>
+    /// </item>
+    /// <item>
     /// <term>The delta is not finite, for example after a cursor leave.</term>
     /// <description>Nothing changes. The next finite move continues.</description>
     /// </item>
@@ -1062,7 +1075,13 @@ public sealed class WindowChrome : Element
         // An axis with no dragged edge still holds its applied size, so it never counts as changed.
         bool widthChanged = size.X != applied.X;
         bool heightChanged = size.Y != applied.Y;
-        if (!widthChanged && !heightChanged)
+
+        // A minimum that grows inside a drag changes the shown size and keeps the position, so the far edge moves. The
+        // dragged place then differs from the shown place, while the limited size equals the shown size. Read the
+        // shown place, so a clamp of the viewport alone is no change.
+        float2 shown = AppliedPosition();
+        bool placeChanged = (fromLeft && position.X != shown.X) || (fromTop && position.Y != shown.Y);
+        if (!widthChanged && !heightChanged && !placeChanged)
         {
             return;
         }
@@ -1084,7 +1103,11 @@ public sealed class WindowChrome : Element
             Moved?.Invoke(this);
         }
 
-        Resized?.Invoke(this);
+        // A move that only brings the far edge back changes no size, so it reports no resize.
+        if (widthChanged || heightChanged)
+        {
+            Resized?.Invoke(this);
+        }
     }
 
     /// <summary>Gives the range of the width for a resize, by the formula of <see cref="ResizeTo"/>.</summary>

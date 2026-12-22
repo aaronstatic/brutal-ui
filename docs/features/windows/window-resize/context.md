@@ -1,7 +1,7 @@
 # windows/window-resize - Context & Decisions
 
-**Last Updated:** 2026-12-22 15:55
-**Current Phase:** Phase 4 built and checked (PASS, Demo MANUAL). All 25 tasks are done; next: the coordinator's docs and merge
+**Last Updated:** 2026-12-22 13:00
+**Current Phase:** Phase 4 built and checked (PASS, Demo MANUAL); the code review is Resolved - 4 findings, 4 fixed, one review-fix check PASS
 **Status:** 🟡 In Progress
 
 ---
@@ -17,9 +17,11 @@
 - Phase 3 check: PASS, Demo MANUAL.
 - ✅ Phase 4: `UiCursorShape`, the `Element.CursorShape` hook, the `UiContext.CursorShape` live read, `GlfwUiInput.ApplyCursor` with its fallback chain and cursor dispose, `WindowCursorTests` (22), `GlfwUiInputCursorTests` (6), the gate hover and cursor read, the HelloPanel flag and call, and the docs. The full suite passes: 3480 tests, 0 failed, 4 skipped (the new fourth skip is the hidden-window adapter test on the display-less host; under `xvfb-run -a` it runs with 0 skipped).
 - Phase 4 check: PASS, Demo MANUAL. The verifier agent ran `.beast-mode/briefs/windows/window-resize/phase-4-verify.md`, changed no file, and made no git write.
+- ✅ Review fixes (cross-phase review `code-review.md`): all 4 findings fixed. CR-1 and CR-3 by group 1 (`review-fix-g1`), CR-2 by group 2 (`review-fix-g2`), CR-4 by group 3 (`review-fix-g3`), one `game-dev` agent each. See the Fix Record in `code-review.md`.
+- Review-fix check: PASS, Demo none. The verifier agent ran `.beast-mode/briefs/windows/window-resize/review-fix-verify.md`, changed no file, and made no git write. Suite: total 3489, failed 0, succeeded 3485, skipped 4.
 
 **What's Next:**
-- 📋 The coordinator: the feature is 25/25 tasks. Docs, review, and the merge to the epic branch are the coordinator's steps. The five open human demos (Phases 1-4, plus the phase 3 plant) and the phase 4 ImGui check wait for a person with a display.
+- 📋 The coordinator: the feature is 25/25 tasks with the code review resolved (4/4 fixed, uncommitted on `cf5cdde`). Commit, docs, and the merge to the epic branch are the coordinator's steps. The five open human demos (Phases 1-4, plus the phase 3 plant) and the phase 4 ImGui check wait for a person with a display.
 
 **Blockers:**
 - None.
@@ -222,3 +224,12 @@ The plan holds the full text and a recommendation for each one. No phase waits f
 - `scripts/test-linux.sh` passed `preflight` to `package` and stopped at `gpu` for the recorded driver mismatch (exit 1). The lavapipe smoke (`--frames 120`) printed every deterministic count equal to the pre-edit baseline, with Update and Draw 0 bytes.
 - Demo stand-ins: `--window --frames 5` prints the usage line with exit 2; `--window` under `xvfb-run` with the lavapipe ICD runs to the 45-second timeout (exit 124) with no exception. The cursor shapes over the edges and the ImGui flag check need a person with a display: Demo MANUAL.
 - The first verification passed: no fix round ran and no `bug` line opened. The inbox holds no open line (the plan-file note is done: the brief and the builder removed the tags). The builder and verifier `Inbox:` lines reported nothing. The demo lines went to Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.
+
+### 2026-12-22 13:00 - Review fixes
+- The review-fix worker (Orca `task_9d0c6bb16722`) split `code-review.md` into three groups by section 6 of `.beast-mode/phase-handoff.md` and ran one `game-dev` agent per group, then one verifier. Briefs: `.beast-mode/briefs/windows/window-resize/review-fix-g1.md` (CR-1, CR-3), `-g2.md` (CR-2), `-g3.md` (CR-4), `-verify.md`.
+- CR-1 (MEDIUM): `ResizeTo` now tests the shown place with `AppliedPosition()` for a left and a top edge before its early return, and calls `Resized` only for a changed size; `Moved` can run with no `Resized` (remarks of `ResizeTo`, `Moved`, `Resized` updated). 8 new `WindowResizeTests` cases over `MinimumSize` and a new sheet, left and top. Fault proof: the old condition failed exactly the 8 new cases.
+- CR-2 (LOW): `WindowResizeGrip.OnStatesChanged` writes `NoAnchor` when `PseudoStates.Active` goes off, so a release clears the anchor even when an ancestor capture handler stops the next press. New test `AReleaseClearsTheAnchorForAStoppedPress`; neutering the override reproduced the (100, 100) jump. The older `WindowTitleBar` stale-anchor-after-release gap went to `tasks.md` Technical Debt, not changed here, per the finding.
+- CR-3 (LOW): the bar-not-wider-than-close-button case is now named in the `ResizeTo` remarks table and in section 5 of `docs/technical-design.md`, with the advice to keep the minimum width above the close button plus the insets. No second formula, per the finding.
+- CR-4 (LOW): both runbooks now state the left-edge stop at a width of 240 and add a top-edge drag that stops at a height of 120; the untrue "never wins" clause left the `UiContext.CursorShape` remarks. Text only; no code line changed.
+- Review-fix check: PASS, Demo none, verifier changed no file. Build 0 warnings, 0 errors. Suite: total 3489, failed 0, succeeded 3485, skipped 4 (the same display skips). Solo, 0 failed: `WindowResizeTests` 76, `WindowGripTests` 51, `WindowResizeAllocationTests` 2 (0 bytes), `WindowSizeTests` 26, `WindowCursorTests` 22, and the older window classes unchanged. Guards: no diff against `cf5cdde` in the DoD protected paths; the `UiContext.cs` diff holds only the remark.
+- The delegator (the worker) edited `code-review.md` (4 ticked lines + Fix Record), this file, and one stale count in `docs/technical-design.md` section 14 (`WindowGripTests` 50 to 51 with the release-clear guard). No git write; the fix set is uncommitted on `cf5cdde` for the coordinator. Inbox: no user message reached this run; no open line.

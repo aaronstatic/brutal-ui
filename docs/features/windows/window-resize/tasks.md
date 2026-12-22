@@ -171,6 +171,7 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 ## Technical Debt
 
 - `LayoutMath.BoundAxisWithinMinAndMax` returns the maximum for a value above it, also when the minimum is larger. Its remarks say that the minimum wins. The code is older than this feature, and this feature does not change it (Decision 5 of the plan).
+- `WindowTitleBar` keeps its pointer anchor after a release, so a rare event order lets the next gesture drag from the old anchor. Review CR-2 of this feature found the gap in the grip and fixed the grip only. The bar code is older than this feature, and this feature does not change it.
 
 ---
 

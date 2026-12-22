@@ -616,6 +616,60 @@ public sealed class WindowGripTests
         Assert.Equal(2, resized);
     }
 
+    /// <summary>
+    /// A release clears the anchor (CR-2). After a corner drag and a release, code moves the window to (200, 200)
+    /// at 200 x 100. A capture handler on the window then stops the next press on the grip, and no move runs before
+    /// it. The first move finds no anchor, so it stores a fresh one and resizes nothing. The next move resizes from
+    /// the fresh start, so the window never jumps back to the anchor of the old gesture.
+    /// </summary>
+    [Fact]
+    public void AReleaseClearsTheAnchorForAStoppedPress()
+    {
+        WindowTree tree = new();
+        tree.Settle();
+        int resized = 0;
+        int moved = 0;
+        tree.Window.Resized = _ => resized++;
+        tree.Window.Moved = _ => moved++;
+
+        // Gesture one: drag the bottom-right corner, then release it. The anchor is (398, 298) and the start rect
+        // is (100, 100, 300, 200).
+        tree.Context.PushEvent(PointerTree.Down(InCorner, PointerButton.Left));
+        tree.Context.PushEvent(PointerTree.Move(new float2(418f, 318f)));
+        tree.Context.Update(0f);
+        tree.Context.PushEvent(PointerTree.Up(new float2(418f, 318f), PointerButton.Left));
+        tree.Context.Update(0f);
+        Assert.Equal(new float2(320f, 220f), tree.Window.Size);
+        Assert.Equal(1, resized);
+
+        // Code moves and shrinks the window. The corner grip now covers the same viewport point (398, 298).
+        tree.Window.Position = new float2(200f, 200f);
+        tree.Window.Inline.Width = 200f;
+        tree.Window.Inline.Height = 100f;
+        tree.Settle();
+
+        // Gesture two: the capture handler stops the press, so the grip stores no anchor at the press. The press
+        // target is still the grip, so the grip still captures the moves.
+        tree.Window.OnPointerDownCapture += (ref PointerEvent e) => e.Header.StopPropagation();
+        tree.Context.PushEvent(PointerTree.Down(InCorner, PointerButton.Left));
+        tree.Context.Update(0f);
+
+        // The first move must not read the old anchor. It stores a fresh anchor and changes nothing. From the old
+        // anchor it would resize the window to 301 x 201 at (100, 100).
+        tree.Context.PushEvent(PointerTree.Move(new float2(399f, 299f)));
+        tree.Context.Update(0f);
+        Assert.Equal(new float2(200f, 200f), tree.Window.Position);
+        Assert.Equal(new float2(200f, 100f), tree.Window.Size);
+
+        // The next move resizes from the fresh start. From the old anchor the size would be 311 x 211 at (100, 100).
+        tree.Context.PushEvent(PointerTree.Move(new float2(409f, 309f)));
+        tree.Context.Update(0f);
+        Assert.Equal(new float2(200f, 200f), tree.Window.Position);
+        Assert.Equal(new float2(210f, 110f), tree.Window.Size);
+        Assert.Equal(2, resized);
+        Assert.Equal(0, moved);
+    }
+
     /// <summary>Gives the grip of a window for one edge or one corner.</summary>
     /// <param name="window">The window.</param>
     /// <param name="edges">The edges of the grip.</param>
