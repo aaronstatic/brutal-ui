@@ -1185,7 +1185,11 @@ The service registry rules:
 - `WindowDefinition.CreateInfo` is a `ref struct` with two `required` members, `Name` and `Panel`. A UTF-8 literal such as `"bag"u8` needs no array. `Resizable` and `Closable` are `bool?`: a `null` value means the default `true`, so a `default` create-info and an omitted XML attribute agree. `Modal` defaults to `false`. An empty mode list means that the window stays open in each mode.
 - `DefinitionLoader` (section 11) reads a window from a `<ui:Window>` element with `<ui:ModeRef>` children, and `DefinitionLoadResult.Windows` keeps the windows in the order of the text. A loaded record holds the same data as the C# record.
 - A window has a plain title (`Title`) or a localized title (`LocalizedTitle`), never both. The `title-key` attribute wins over `title` and gives an `LString` with the `title` value as its template, or an empty one, and an empty `Title`. This is the title rule of a template text attribute.
-- The constructor checks the name, the panel, the title pair, and each mode entry, and throws `ArgumentException` with the parameter name `info`. A negative default position is valid, because `WindowChrome` clamps the shown place. The later phases add the value checks.
+- The constructor checks, in order: a non-empty name, a non-empty panel, at most one of the two titles, finite
+  position numbers, finite size numbers of 0 or more for the minimum size and the default size, a default size not
+  below the minimum size on an axis, no empty mode entry, and no mode name two times. Each fault throws
+  `ArgumentException` with the parameter name `info`. A negative default position is valid, because `WindowChrome`
+  clamps the shown place. A default size equal to the minimum size is valid, and a size component of 0 is valid.
 - `RegisterTo` registers no window until the window-manager feature adds that step.
 - Each type runs on the UI thread and uses no lock.
 
@@ -1803,6 +1807,7 @@ public enum DefinitionErrorKind : byte
 {
     NotWellFormed, UnknownElement, UnknownAttribute, MissingAttribute, InvalidValue, UnexpectedText,
     UnknownTemplate, UnknownActionMap, UnknownLayout, UnknownPanel, DuplicateName, UnknownSlot, TemplateFault,
+    UnknownMode,
 }
 ```
 
@@ -1811,16 +1816,17 @@ public enum DefinitionErrorKind : byte
 | `NotWellFormed` | `XmlReader` rejects the text: a missing or wrong end tag, a control character, a DTD, or a text with no root element. The read pass stops and gives one error of this kind. |
 | `UnknownElement` | An element name that the format does not hold at this place, or a name outside the `brutal-ui` namespace. |
 | `UnknownAttribute` | An attribute that the element does not hold. A prefixed attribute gives this kind, also with the `ui` prefix. |
-| `MissingAttribute` | An element with no attribute for one of its required names: `name`, `slot`, `template`, or `layout`. |
-| `InvalidValue` | An attribute value that is empty where the format needs a name. |
+| `MissingAttribute` | An element with no attribute for one of its required names: `name`, `slot`, `template`, `layout`, or `panel`. |
+| `InvalidValue` | An attribute value of the wrong form: an empty value where the format needs a name, text that is not two numbers, a negative number in a size, a size below the minimum, or a value that is not `true` or `false`. |
 | `UnexpectedText` | Text or a CDATA section between definition elements. Whitespace there gives no error. |
 | `UnknownTemplate` | A `template` value that names no text or factory added with `AddTemplate` or `AddFactory`. |
 | `UnknownActionMap` | An `actions` value that names no map added with `AddActionMap`. |
 | `UnknownLayout` | A `layout` value that names no `Layout` entry of the same text. |
-| `UnknownPanel` | A `PanelRef` value that names no `Panel` entry of the same text. |
-| `DuplicateName` | Two entries of one text share one name, a layout template holds two slots of one name, or one mode places one panel two times. |
+| `UnknownPanel` | A `PanelRef` value, or a `panel` value of a `Window`, that names no `Panel` entry of the same text. |
+| `DuplicateName` | Two entries of one text share one name, a layout template holds two slots of one name, one mode places one panel two times, or one window lists one mode two times. |
 | `UnknownSlot` | The slot of a placement that the mode layout does not hold. |
 | `TemplateFault` | The check load of a layout template failed. The message holds one line for each `TemplateError`. |
+| `UnknownMode` | A `ModeRef` value of a `Window` that names no `Mode` entry of the same text. |
 
 **The position rule.** An error at an element points at the first character of the element name. An error at a value
 points at the first character of its attribute name; a value has no position of its own. `MissingAttribute`,
@@ -1830,7 +1836,10 @@ its attribute. The line and the column start at 1, and the column counts UTF-16 
 **The follow-on rule.** One fault gives one error. An entry with a name stays in its name table, also when another
 value of the entry has a fault; such an entry is faulty. A reference to a faulty entry gives no error. A mode on a
 faulty layout skips the slot check, and a placement with no panel record skips the slot check. So a `Panel` with no
-`template` gives one `MissingAttribute`, and a `Mode` that names it gives nothing more.
+`template` gives one `MissingAttribute`, and a `Mode` that names it gives nothing more. The same rule covers the
+windows: a `Window` keeps its name in the window table also with a fault, the window step reads each value and each
+`ModeRef` so one fault hides no other fault of the same window, and the step skips an empty or faulty value as an
+absent one. The step compares `size` with `min-size` only when both values are sound.
 
 **The check of each layout (Q3, A5).** The resolve pass check-loads each layout that is not faulty, also a layout
 that no mode names, one time per layout. A layout that names a factory added with `AddFactory` gets no check load:

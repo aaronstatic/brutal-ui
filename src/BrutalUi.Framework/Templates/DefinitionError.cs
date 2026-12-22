@@ -23,10 +23,11 @@ public enum DefinitionErrorKind : byte
     UnknownAttribute,
 
     /// <summary>An element with no attribute for one of its required attributes: <c>name</c>, <c>slot</c>,
-    /// <c>template</c>, or <c>layout</c>.</summary>
+    /// <c>template</c>, <c>layout</c>, or <c>panel</c>.</summary>
     MissingAttribute,
 
-    /// <summary>An attribute value that is empty where the format needs a name.</summary>
+    /// <summary>An attribute value of the wrong form: an empty value where the format needs a name, text that is
+    /// not two numbers, or a value that is not <c>true</c> or <c>false</c>.</summary>
     InvalidValue,
 
     /// <summary>Text or a CDATA section between definition elements. Whitespace there gives no error.</summary>
@@ -43,11 +44,12 @@ public enum DefinitionErrorKind : byte
     /// <summary>A <c>layout</c> value that names no <c>Layout</c> entry of the same text.</summary>
     UnknownLayout,
 
-    /// <summary>A <c>PanelRef</c> value that names no <c>Panel</c> entry of the same text.</summary>
+    /// <summary>A <c>PanelRef</c> value, or a <c>panel</c> value of a <c>Window</c>, that names no <c>Panel</c>
+    /// entry of the same text.</summary>
     UnknownPanel,
 
-    /// <summary>Two entries of one text share one name, a layout template holds two slots of one name, or one mode
-    /// places one panel two times.</summary>
+    /// <summary>Two entries of one text share one name, a layout template holds two slots of one name, one mode
+    /// places one panel two times, or one window lists one mode two times.</summary>
     DuplicateName,
 
     /// <summary>A slot name of a placement that the mode layout does not hold.</summary>
@@ -56,6 +58,9 @@ public enum DefinitionErrorKind : byte
     /// <summary>The template load of a layout failed. The message holds one line for each
     /// <see cref="BrutalUi.Markup.TemplateError"/>.</summary>
     TemplateFault,
+
+    /// <summary>A <c>ModeRef</c> value of a <c>Window</c> that names no <c>Mode</c> entry of the same text.</summary>
+    UnknownMode,
 }
 
 /// <summary>
@@ -171,6 +176,7 @@ public readonly struct DefinitionError
             DefinitionErrorKind.DuplicateName => "DuplicateName",
             DefinitionErrorKind.UnknownSlot => "UnknownSlot",
             DefinitionErrorKind.TemplateFault => "TemplateFault",
+    DefinitionErrorKind.UnknownMode => "UnknownMode",
             _ => ((byte)kind).ToString(CultureInfo.InvariantCulture),
         };
     }

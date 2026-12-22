@@ -232,4 +232,249 @@ public sealed class WindowRecordTests
         Assert.Equal("info", error.ParamName);
         Assert.Contains("An entry of the mode list must not be empty.", error.Message);
     }
+
+    [Fact]
+    public void TheConstructorRejectsANonFinitePosition()
+    {
+        ArgumentException nanX = Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                DefaultPosition = new float2(float.NaN, 40f),
+            }));
+        Assert.Equal("info", nanX.ParamName);
+        Assert.Contains("The default position of a window must hold finite numbers.", nanX.Message);
+
+        Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                DefaultPosition = new float2(40f, float.NaN),
+            }));
+
+        Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                DefaultPosition = new float2(float.PositiveInfinity, 40f),
+            }));
+
+        Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                DefaultPosition = new float2(40f, float.NegativeInfinity),
+            }));
+    }
+
+    [Fact]
+    public void TheConstructorRejectsANonFiniteMinimumSize()
+    {
+        ArgumentException nanX = Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                MinimumSize = new float2(float.NaN, 120f),
+            }));
+        Assert.Equal("info", nanX.ParamName);
+        Assert.Contains("The minimum size of a window must hold finite numbers of 0 or more.", nanX.Message);
+
+        Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                MinimumSize = new float2(160f, float.NaN),
+            }));
+
+        Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                MinimumSize = new float2(float.PositiveInfinity, 120f),
+            }));
+
+        Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                MinimumSize = new float2(160f, float.NegativeInfinity),
+            }));
+    }
+
+    [Fact]
+    public void TheConstructorRejectsANonFiniteDefaultSize()
+    {
+        ArgumentException nanX = Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                DefaultSize = new float2(float.NaN, 200f),
+            }));
+        Assert.Equal("info", nanX.ParamName);
+        Assert.Contains("The default size of a window must hold finite numbers of 0 or more.", nanX.Message);
+
+        Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                DefaultSize = new float2(320f, float.NaN),
+            }));
+
+        Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                DefaultSize = new float2(float.PositiveInfinity, 200f),
+            }));
+
+        Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                DefaultSize = new float2(320f, float.NegativeInfinity),
+            }));
+    }
+
+    [Fact]
+    public void TheConstructorRejectsANegativeMinimumSize()
+    {
+        ArgumentException negativeX = Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                MinimumSize = new float2(-1f, 0f),
+            }));
+        Assert.Equal("info", negativeX.ParamName);
+        Assert.Contains("The minimum size of a window must hold finite numbers of 0 or more.", negativeX.Message);
+
+        Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                MinimumSize = new float2(0f, -1f),
+            }));
+    }
+
+    [Fact]
+    public void TheConstructorRejectsANegativeDefaultSize()
+    {
+        ArgumentException negativeX = Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                DefaultSize = new float2(-320f, 200f),
+            }));
+        Assert.Equal("info", negativeX.ParamName);
+        Assert.Contains("The default size of a window must hold finite numbers of 0 or more.", negativeX.Message);
+
+        Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                DefaultSize = new float2(320f, -200f),
+            }));
+    }
+
+    [Fact]
+    public void TheConstructorRejectsADefaultSizeBelowTheMinimumOnOneAxis()
+    {
+        ArgumentException lowY = Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                DefaultSize = new float2(320f, 100f),
+                MinimumSize = new float2(160f, 120f),
+            }));
+        Assert.Equal("info", lowY.ParamName);
+        Assert.Contains(
+            "The default size of a window must not be smaller than its minimum size on an axis.", lowY.Message);
+
+        Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                DefaultSize = new float2(100f, 200f),
+                MinimumSize = new float2(160f, 120f),
+            }));
+    }
+
+    [Fact]
+    public void ADefaultSizeEqualToTheMinimumSizeIsValid()
+    {
+        WindowDefinition window = new(new WindowDefinition.CreateInfo
+        {
+            Name = "bag"u8,
+            Panel = "bag.panel"u8,
+            DefaultSize = new float2(160f, 120f),
+            MinimumSize = new float2(160f, 120f),
+        });
+
+        Assert.NotNull(window.DefaultSize);
+        Assert.Equal(160f, window.DefaultSize!.Value.X);
+        Assert.Equal(120f, window.DefaultSize!.Value.Y);
+        Assert.Equal(160f, window.MinimumSize.X);
+        Assert.Equal(120f, window.MinimumSize.Y);
+    }
+
+    [Fact]
+    public void ANegativeDefaultPositionIsValid()
+    {
+        WindowDefinition window = new(new WindowDefinition.CreateInfo
+        {
+            Name = "bag"u8,
+            Panel = "bag.panel"u8,
+            DefaultPosition = new float2(-40f, -60f),
+        });
+
+        Assert.Equal(-40f, window.DefaultPosition.X);
+        Assert.Equal(-60f, window.DefaultPosition.Y);
+    }
+
+    [Fact]
+    public void ASizeComponentOfZeroIsValid()
+    {
+        WindowDefinition window = new(new WindowDefinition.CreateInfo
+        {
+            Name = "bag"u8,
+            Panel = "bag.panel"u8,
+            DefaultSize = new float2(320f, 0f),
+            MinimumSize = new float2(0f, 0f),
+        });
+
+        Assert.NotNull(window.DefaultSize);
+        Assert.Equal(320f, window.DefaultSize!.Value.X);
+        Assert.Equal(0f, window.DefaultSize!.Value.Y);
+    }
+
+    [Fact]
+    public void TheConstructorRejectsARepeatedMode()
+    {
+        ArgumentException error = Assert.Throws<ArgumentException>(() => new WindowDefinition(
+            new WindowDefinition.CreateInfo
+            {
+                Name = "bag"u8,
+                Panel = "bag.panel"u8,
+                Modes = [new WindowMode("play"u8), new WindowMode("shop"u8), new WindowMode("play"u8)],
+            }));
+        Assert.Equal("info", error.ParamName);
+        Assert.Contains("A window must not list a mode two times.", error.Message);
+    }
 }

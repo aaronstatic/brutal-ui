@@ -1,7 +1,7 @@
 # windows/window-definition - Context & Decisions
 
-**Last Updated:** 2026-12-22 11:01
-**Current Phase:** Phase 2 - A Bad Value or an Unknown Name Gives One Error
+**Last Updated:** 2026-12-22 11:27
+**Current Phase:** Phase 3 - A Panel in Two Places Is a Conflict
 **Status:** 🟡 In Progress
 
 ---
@@ -12,9 +12,11 @@
 - ✅ The plan and the dev docs.
 - ✅ Phase 1, groups 1 to 3 (tasks 1.1 to 1.8): `WindowDefinition.cs` with `WindowMode`; the linked `TemplateValues.cs` in `BrutalUi.Framework.csproj`; the `Window` and `ModeRef` read path; `DefinitionReader.Resolve.Windows.cs`; `Windows` in `DefinitionLoadResult`; `WindowRecordTests` (13) and `DefinitionWindowTests` (8); the two pinned tests and the design-doc sections. Suite: 3325 total, 0 failed, 3 skipped.
 - Phase 1 check: PASS, Demo PASS
+- ✅ Phase 2, groups 1 and 2 (tasks 2.1 to 2.5): constructor checks 4 to 7 and 9 in `WindowDefinition` (+10 `WindowRecordTests`); `UnknownMode` (13) in `DefinitionErrorKind`; the reference and value checks in `ResolveWindows` (duplicate window names, unknown panel, negative numbers, size against minimum, unknown mode, repeated mode); `DefinitionErrorTests.Windows.cs` (30 cases over the phase 1 and 2 error rows, all seven follow-on points, and the pinned enum values); the "Definition format" and "Window definitions" sections of `docs/technical-design.md`. Suite: 3365 total, 0 failed, 3 skipped.
+- Phase 2 check: PASS, Demo PASS
 
 **What's Next:**
-- 📋 Task 2.1: add checks 4 to 7 and 9 to the constructor of `WindowDefinition`, with the value tests in `WindowRecordTests`.
+- 📋 Phase 3, tasks 3.1 to 3.4: the `PanelConflict` kind (14), the conflict check in `ResolveWindows` by "The Conflict Rule", `DefinitionErrorTests.WindowPanels.cs`, and the final docs (`technical-design.md` sections, `CHANGELOG.md`).
 
 **Blockers:**
 - None.
@@ -65,6 +67,7 @@ The technical decisions 1 to 9 are in `implementation.md`, under "Key Technical 
 ## Needs Human Verification
 
 - [ ] Phase 1 demo: a person runs the test class `DefinitionWindowTests`, and it passes: one `<ui:Window>` loads from XML and holds the same data as the C# record.
+- [ ] Phase 2 demo: a person runs `DefinitionErrorTests`, and it passes: a `<ui:ModeRef name="ply" />` gives one `UnknownMode` error at the line and the column of its `name`.
 
 ---
 
@@ -86,3 +89,12 @@ The technical decisions 1 to 9 are in `implementation.md`, under "Key Technical 
 - Verifier (`phase-1-verify.md`): PASS, Demo PASS, no file changed. Solo classes: `*DefinitionWindowTests` 8/8, `*WindowRecordTests` 13/13, `*DefinitionErrorTests` 12/12. Guards passed: no diff in Core, Glfw, Markup, samples, or `Directory.Packages.props`; `TemplateValues.cs` untouched; no `CS0436`; the csproj diff is the one linked `ItemGroup` with its comment; only the four planned test files differ under `tests/`.
 - Inbox: no open line; no builder reported an `Inbox:` message. No fix round ran; the first verification passed.
 - The Phase 1 demo line went to Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.
+
+### 2026-12-22 11:27 (Phase 2 build and check)
+- Ran Phase 2 in two task groups (briefs `.beast-mode/briefs/windows/window-definition/phase-2-g1.md` and `-g2.md`), one builder agent at a time. Group 1: tasks 2.1, 2.2, 2.3. Group 2: tasks 2.4, 2.5.
+- Gates after each group: build 0 warnings, 0 errors. Suite rose 3325 → 3335 (+10 `WindowRecordTests`) → 3365 (+30 in `DefinitionErrorTests.Windows.cs`), 0 failed, 3 skipped throughout.
+- Verifier (`phase-2-verify.md`): PASS, Demo PASS, no file changed, one round. Solo classes: `*DefinitionErrorTests` 42/42, `*WindowRecordTests` 23/23, `*DefinitionWindowTests` 8/8. Guards passed: no diff since base `fccaddc4` in Core, Glfw, Markup, samples, or `Directory.Packages.props`; `TemplateValues.cs` untouched; the enum keeps `TemplateFault` 12 and `UnknownMode` 13; every phase 1 and 2 error-table row and every follow-on point has a word-for-word test; no test makes `Load` throw.
+- Findings: one nit for a later pass, the `UnknownMode` case arm in `GetKindName` (`DefinitionError.cs`, about line 179) has misaligned indentation. Group 2 noted the design-doc `InvalidValue` row lists the negative-size and size-below-minimum causes that the `DefinitionErrorKind` XML comment does not enumerate; behavior matches, and the phase 3 docs task can fold them.
+- Notes kept for Phase 3: the window name table builds inside `ResolveWindows`, so `Resolve` passes only `panelNames` and `modeNames`. An `UnknownElement` under `ModeRef` sits at the element name, not the `name` attribute. Follow-on point 7 (two windows on one unknown panel give two `UnknownPanel` errors and no conflict) is tested now; task 3.3 repeats a similar text.
+- Inbox: no open line; no builder or verifier reported an `Inbox:` message. No fix round ran; the first verification passed.
+- The Phase 2 demo line went to Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.

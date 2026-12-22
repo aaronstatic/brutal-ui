@@ -1,7 +1,7 @@
 # windows/window-definition - Task Checklist
 
-**Last Updated:** 2026-12-22 11:01
-**Progress:** 8/17 tasks complete (47%)
+**Last Updated:** 2026-12-22 11:27
+**Progress:** 13/17 tasks complete (76%)
 
 > The section names in quotes are sections of `implementation.md`.
 
@@ -54,32 +54,32 @@
 
 ---
 
-## Phase 2: A Bad Value or an Unknown Name Gives One Error (0/5 complete)
+## Phase 2: A Bad Value or an Unknown Name Gives One Error (5/5 complete)
 
 **Demo:** a person runs `DefinitionErrorTests`, and it passes: a `<ui:ModeRef name="ply" />` gives one `UnknownMode` error at the line and the column of its `name`.
 **Needs:** Phase 1
 
-- [ ] **Task 2.1: Add the value checks of the constructor**
+- [x] **Task 2.1: Add the value checks of the constructor**
   - Description: Add checks 4, 5, 6, 7, and 9 to the constructor of `WindowDefinition`, in the order of the table. Add the tests to `WindowRecordTests`: `NaN` and infinity on each axis, a negative size, a size below the minimum on one axis only, a size equal to the minimum, a negative position that is valid, a size of 0 that is valid, and a repeated mode.
   - File(s): `src/BrutalUi.Framework/Windows/WindowDefinition.cs`, `tests/BrutalUi.Framework.Tests/Windows/WindowRecordTests.cs`
   - Estimate: 6 steps
 
-- [ ] **Task 2.2: Add the kind `UnknownMode`**
+- [x] **Task 2.2: Add the kind `UnknownMode`**
   - Description: Add `UnknownMode` after `TemplateFault` in `DefinitionErrorKind`, with its case in `GetKindName`. Correct the comments of `MissingAttribute` (add `panel`), `InvalidValue` (a value of the wrong form), `UnknownPanel` (a `panel` value of a `Window`), and `DuplicateName` (one window lists one mode two times).
   - File(s): `src/BrutalUi.Framework/Templates/DefinitionError.cs`
   - Estimate: 3 steps
 
-- [ ] **Task 2.3: Add the reference and value checks of the window step**
+- [x] **Task 2.3: Add the reference and value checks of the window step**
   - Description: Give `ResolveWindows` the panel names and the mode names. Add the duplicate check with `BuildNames` and `ReportDuplicates(..., "window")`, the unknown panel, the negative numbers, the size against the minimum, the unknown mode, and the repeated mode, by the error table and "The Check Order of the Loader". Correct the comment of `ReportDuplicates`.
   - File(s): `src/BrutalUi.Framework/Templates/DefinitionReader.Resolve.Windows.cs`, `src/BrutalUi.Framework/Templates/DefinitionReader.Resolve.cs`, `src/BrutalUi.Framework/Templates/DefinitionReader.Resolve.Checks.cs`
   - Estimate: 9 steps
 
-- [ ] **Task 2.4: Write the error tests**
+- [x] **Task 2.4: Write the error tests**
   - Description: Write `DefinitionErrorTests.Windows.cs`, a partial file that uses the helpers `CreateLoader`, `LoadErrors`, `Load`, and `AssertAt`. Test each row of the error table for phases 1 and 2 with its kind, its position, and its full message. Test each point of "The Follow-On Rule for Windows": a window on a faulty panel and a faulty mode gives only the errors of those entries, a window with four faults gives four errors, and an empty `size` with a sound `min-size` gives one error. Test that `(byte)DefinitionErrorKind.TemplateFault` is 12 and `UnknownMode` is 13.
   - File(s): `tests/BrutalUi.Framework.Tests/Templates/DefinitionErrorTests.Windows.cs`
   - Estimate: 12 steps
 
-- [ ] **Task 2.5: Edit the design doc**
+- [x] **Task 2.5: Edit the design doc**
   - Description: Edit the error table, the enum block, and the follow-on rule in "Definition format" of `docs/technical-design.md`. Add the checks to "Window definitions".
   - File(s): `docs/technical-design.md`
   - Estimate: 5 steps

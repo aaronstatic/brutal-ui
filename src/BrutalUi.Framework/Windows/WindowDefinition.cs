@@ -62,6 +62,11 @@ public readonly struct WindowMode
 /// localized title reads back through <see cref="LocalizedTitle"/>, and <see cref="Title"/> stays empty.
 /// </para>
 /// <para>
+/// Each position and size component must be finite. A negative position is valid, because the window chrome clamps
+/// the shown place. A size component of 0 is valid, and a <see cref="DefaultSize"/> equal to the
+/// <see cref="MinimumSize"/> is valid. The mode list names each mode one time.
+/// </para>
+/// <para>
 /// The record keeps the equality that the compiler generates. It compares the name copies by reference, so two
 /// records from two constructor calls are not equal, and a <see langword="with"/> copy equals its source. Compare the
 /// names with <c>Name.SequenceEqual(other)</c>. The record has no <see langword="init"/> member, so a
@@ -112,8 +117,9 @@ public sealed record WindowDefinition
     /// </summary>
     /// <param name="info">The create-info. It holds the UTF-8 names, the title, the place, the size, the flags, and the modes.</param>
     /// <exception cref="ArgumentException">
-    /// <paramref name="info"/> has an empty name, an empty panel, both a title and a localized title, or a mode entry
-    /// that is a <see langword="default"/> value.
+    /// <paramref name="info"/> has an empty name, an empty panel, both a title and a localized title, a position
+    /// component that is not finite, a size component that is not finite or is negative, a default size below the
+    /// minimum size on an axis, a mode entry that is a <see langword="default"/> value, or one mode name two times.
     /// </exception>
     public WindowDefinition(in CreateInfo info)
     {
@@ -133,11 +139,49 @@ public sealed record WindowDefinition
                 "Set Title or LocalizedTitle of the WindowDefinition.CreateInfo, not both.", nameof(info));
         }
 
+        if (!float.IsFinite(info.DefaultPosition.X) || !float.IsFinite(info.DefaultPosition.Y))
+        {
+            throw new ArgumentException("The default position of a window must hold finite numbers.", nameof(info));
+        }
+
+        if (!IsSoundSize(info.MinimumSize))
+        {
+            throw new ArgumentException(
+                "The minimum size of a window must hold finite numbers of 0 or more.", nameof(info));
+        }
+
+        if (info.DefaultSize is { } defaultSize)
+        {
+            if (!IsSoundSize(defaultSize))
+            {
+                throw new ArgumentException(
+                    "The default size of a window must hold finite numbers of 0 or more.", nameof(info));
+            }
+
+            if (defaultSize.X < info.MinimumSize.X || defaultSize.Y < info.MinimumSize.Y)
+            {
+                throw new ArgumentException(
+                    "The default size of a window must not be smaller than its minimum size on an axis.",
+                    nameof(info));
+            }
+        }
+
         for (int i = 0; i < info.Modes.Length; i++)
         {
             if (info.Modes[i].NameBytes is null)
             {
                 throw new ArgumentException("An entry of the mode list must not be empty.", nameof(info));
+            }
+        }
+
+        for (int i = 0; i < info.Modes.Length; i++)
+        {
+            for (int j = i + 1; j < info.Modes.Length; j++)
+            {
+                if (info.Modes[i].Name.SequenceEqual(info.Modes[j].Name))
+                {
+                    throw new ArgumentException("A window must not list a mode two times.", nameof(info));
+                }
             }
         }
 
@@ -158,6 +202,14 @@ public sealed record WindowDefinition
         _closable = info.Closable ?? true;
         _modal = info.Modal;
         _modes = modes;
+    }
+
+    /// <summary>Shows whether each component of a size is finite and 0 or more.</summary>
+    /// <param name="size">The size to check.</param>
+    /// <returns><see langword="true"/> when the constructor accepts the size.</returns>
+    private static bool IsSoundSize(float2 size)
+    {
+        return float.IsFinite(size.X) && float.IsFinite(size.Y) && size.X >= 0f && size.Y >= 0f;
     }
 
     /// <summary>Gets the UTF-8 name of the window.</summary>
@@ -235,13 +287,18 @@ public sealed record WindowDefinition
         /// <summary>The localized title. <see langword="null"/> gives none. Set it or <see cref="Title"/>, not both.</summary>
         public LString? LocalizedTitle;
 
-        /// <summary>The default place of the window. The default is (0, 0).</summary>
+        /// <summary>The default place of the window. Each component must be finite; a negative number is valid.
+        /// The default is (0, 0).</summary>
         public float2 DefaultPosition;
 
-        /// <summary>The default size of the window. <see langword="null"/> lets the stylesheet or the content size the window.</summary>
+        /// <summary>
+        /// The default size of the window. Each component must be finite, 0 or more, and not below the same component
+        /// of <see cref="MinimumSize"/>. <see langword="null"/> lets the stylesheet or the content size the window.
+        /// </summary>
         public float2? DefaultSize;
 
-        /// <summary>The minimum size of the window. The default is (0, 0).</summary>
+        /// <summary>The minimum size of the window. Each component must be finite and 0 or more. The default is
+        /// (0, 0).</summary>
         public float2 MinimumSize;
 
         /// <summary>Whether the player can resize the window. <see langword="null"/> means <see langword="true"/>.</summary>
@@ -253,7 +310,8 @@ public sealed record WindowDefinition
         /// <summary>Whether the window blocks input to the panels behind it. The default is <see langword="false"/>.</summary>
         public bool Modal;
 
-        /// <summary>The modes that the window opens in. An empty span means each mode.</summary>
+        /// <summary>The modes that the window opens in. An empty span means each mode. The list names each mode
+        /// one time.</summary>
         public ReadOnlySpan<WindowMode> Modes;
     }
 

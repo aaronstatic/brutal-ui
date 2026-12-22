@@ -8,15 +8,16 @@ using BrutalUi.Markup;
 namespace BrutalUi.Framework;
 
 /// <summary>
-/// The window step of the resolve pass, step 5 after the modes: the typed value reads of each <c>Window</c> entry
-/// and the build of the window records.
+/// The window step of the resolve pass, step 5 after the modes: the name checks and the typed value reads of each
+/// <c>Window</c> entry and the build of the window records.
 /// </summary>
 /// <remarks>
 /// <para>
 /// A value that is not two finite numbers or not a boolean gives one <see cref="DefinitionErrorKind.InvalidValue"/>
-/// error at the attribute. An empty value already has its error from the read pass, so the step skips it as an
-/// absent value (the follow-on rule). Phase 1 checks no reference, no repeat, no negative size, and no conflict; the
-/// later groups of the feature add those checks.
+/// error at the attribute. A negative size number gives one <see cref="DefinitionErrorKind.InvalidValue"/> error at
+/// the attribute. An empty value already has its error from the read pass, so the step skips it as an absent value
+/// (the follow-on rule). The step checks the window names, the panel name, the mode names, and the repeated mode.
+/// The panel conflict comes in phase 3.
 /// </para>
 /// <para>
 /// The step builds a record only when the load holds no error (Decision 6), so <see cref="DefinitionLoader.Load"/>
@@ -27,19 +28,55 @@ namespace BrutalUi.Framework;
 /// </remarks>
 internal sealed partial class DefinitionReader
 {
-    /// <summary>Reads the typed values of each window entry and builds the records, in the order of the text.</summary>
+    /// <summary>Checks the names and reads the typed values of each window entry, and builds the records, in the
+    /// order of the text.</summary>
     /// <param name="windows">The list that takes the window records.</param>
-    private void ResolveWindows(List<WindowDefinition> windows)
+    /// <param name="panelNames">The panel name table of the text.</param>
+    /// <param name="modeNames">The mode name table of the text.</param>
+    private void ResolveWindows(
+        List<WindowDefinition> windows,
+        Dictionary<string, int> panelNames,
+        Dictionary<string, int> modeNames)
     {
+        // The window names have their own table, so a window and a panel can share one name. The first entry of a
+        // name wins. A later entry gives DuplicateName at its name attribute (the check order of the loader).
+        Dictionary<string, int> windowNames = BuildNames(_windowEntries, static entry => entry.Name);
+        ReportDuplicates(_windowEntries, windowNames, static entry => entry.Name, "window");
+
         for (int i = 0; i < _windowEntries.Count; i++)
         {
             WindowEntry entry = _windowEntries[i];
 
-            // The check order of the loader: position, then size, then min-size, then the three flags. A skipped or
-            // faulty value leaves the default, and only a sound size value gives a size to the record.
+            // The panel: the name must exist in the text. A faulty panel entry is still in the table, so a reference
+            // to it gives no second error (the follow-on rule). The conflict check comes in phase 3.
+            if (entry.Panel.HasName && !panelNames.ContainsKey(entry.Panel.Text!))
+            {
+                AddError(
+                    DefinitionErrorKind.UnknownPanel,
+                    $"'{entry.Panel.Text}' is not a panel of this text. Add a Panel entry with this name.",
+                    entry.Panel.Line,
+                    entry.Panel.Column);
+            }
+
+            // The check order of the loader: position, then size, then min-size, then size against min-size, then
+            // the three flags. A skipped or faulty value leaves the default, and only a sound size value gives a
+            // size to the record.
             TryReadPair(entry.Position, out float2 position);
-            float2? size = TryReadPair(entry.Size, out float2 sizeValue) ? sizeValue : null;
-            TryReadPair(entry.MinSize, out float2 minSize);
+            bool sizeSound = TryReadSize(entry.Size, "size", out float2 sizeValue);
+            float2? size = sizeSound ? sizeValue : null;
+            bool minSound = TryReadSize(entry.MinSize, "min-size", out float2 minSize);
+
+            // Compare size with min-size only when both values are sound (the follow-on rule).
+            if (sizeSound && minSound && (sizeValue.X < minSize.X || sizeValue.Y < minSize.Y))
+            {
+                AddError(
+                    DefinitionErrorKind.InvalidValue,
+                    $"The size '{entry.Size.Text}' is smaller than the min-size '{entry.MinSize.Text}'. "
+                        + "Write a size of min-size or more on each axis.",
+                    entry.Size.Line,
+                    entry.Size.Column);
+            }
+
             bool? resizable = ReadFlag(entry.Resizable);
             bool? closable = ReadFlag(entry.Closable);
             bool? modal = ReadFlag(entry.Modal);
@@ -59,14 +96,40 @@ internal sealed partial class DefinitionReader
             }
 
             // The mode names, in the order of the text. A ModeRef with no name or with an empty name has its error
-            // from the read pass, so the step skips it (the follow-on rule). Phase 2 adds the name checks.
+            // from the read pass, so the step skips it (the follow-on rule). Each other name must exist in the text,
+            // and one window lists one mode one time.
             List<WindowMode> modes = [];
+            HashSet<string> listed = new(StringComparer.Ordinal);
             for (int m = 0; m < entry.Modes.Count; m++)
             {
-                if (entry.Modes[m].HasName)
+                DefinitionValue modeValue = entry.Modes[m];
+                if (!modeValue.HasName)
                 {
-                    modes.Add(new WindowMode(Encoding.UTF8.GetBytes(entry.Modes[m].Text!)));
+                    continue;
                 }
+
+                string modeName = modeValue.Text!;
+                if (!modeNames.ContainsKey(modeName))
+                {
+                    AddError(
+                        DefinitionErrorKind.UnknownMode,
+                        $"'{modeName}' is not a mode of this text. Add a Mode entry with this name.",
+                        modeValue.Line,
+                        modeValue.Column);
+                    continue;
+                }
+
+                if (!listed.Add(modeName))
+                {
+                    AddError(
+                        DefinitionErrorKind.DuplicateName,
+                        $"'{modeName}' is in this window already. A window lists a mode one time.",
+                        modeValue.Line,
+                        modeValue.Column);
+                    continue;
+                }
+
+                modes.Add(new WindowMode(Encoding.UTF8.GetBytes(modeName)));
             }
 
             if (Errors.Count > 0)
@@ -118,6 +181,34 @@ internal sealed partial class DefinitionReader
         }
 
         pair = new float2(numbers[0], numbers[1]);
+        return true;
+    }
+
+    /// <summary>Reads a value of two numbers and rejects a negative component.</summary>
+    /// <param name="value">The attribute value. A value with <c>HasName</c> false is skipped as an absent value.</param>
+    /// <param name="name">The attribute name, for the message: <c>size</c> or <c>min-size</c>.</param>
+    /// <param name="pair">The two numbers. A value that is not a pair gives (0, 0). The caller reads the pair only
+    /// when the method returns <see langword="true"/>.</param>
+    /// <returns><see langword="true"/> when the pair is sound, so the value holds two numbers and no component is
+    /// negative. On a negative pair, the method adds one <see cref="DefinitionErrorKind.InvalidValue"/> error at the
+    /// attribute. A value that is not a pair keeps its error from <see cref="TryReadPair"/>.</returns>
+    private bool TryReadSize(DefinitionValue value, string name, out float2 pair)
+    {
+        if (!TryReadPair(value, out pair))
+        {
+            return false;
+        }
+
+        if (pair.X < 0f || pair.Y < 0f)
+        {
+            AddError(
+                DefinitionErrorKind.InvalidValue,
+                $"'{value.Text}' holds a negative number. Write numbers of 0 or more for '{name}'.",
+                value.Line,
+                value.Column);
+            return false;
+        }
+
         return true;
     }
 
