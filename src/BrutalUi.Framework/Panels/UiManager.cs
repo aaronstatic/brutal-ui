@@ -151,7 +151,12 @@ public sealed class UiManager
     private const string SecondWindowManagerMessage =
         "The UiManager already has a window manager. Create one WindowManager for each UiManager.";
 
-    /// <summary>One registered panel: its controller, the slot that holds its root now, and the slot of the next mode.</summary>
+    /// <summary>The message of a panel of a mode that a window holds.</summary>
+    private const string WindowHoldsPanelMessage =
+        "A mode names a panel that a window holds. Put the panel in one window or in one mode slot.";
+
+    /// <summary>One registered panel: its controller, the slot that holds its root now, the slot of the next
+    /// mode, and the window flag.</summary>
     private struct PanelEntry
     {
         /// <summary>The controller of the panel.</summary>
@@ -162,6 +167,10 @@ public sealed class UiManager
 
         /// <summary>The slot of the next mode, or <see langword="null"/> when the next mode holds no panel.</summary>
         public SlotContainer? Next;
+
+        /// <summary><see langword="true"/> when a window holds the panel. <see cref="ClaimPanel"/> sets it once,
+        /// and no call clears it.</summary>
+        public bool InWindow;
     }
 
     /// <summary>One registered layout: its definition and the root that its factory built at register time.</summary>
@@ -424,16 +433,18 @@ public sealed class UiManager
     /// </para>
     /// <para>
     /// The check rule: each check comes before a change. A <see langword="null"/> definition, a name that the manager
-    /// holds, and a name of a layout, a slot, or a panel that the manager cannot resolve change nothing, so the game
-    /// can fix the definition and call <c>Register</c> again. A call during the mode diff throws.
+    /// holds, a name of a layout, a slot, or a panel that the manager cannot resolve, and a panel that a window holds
+    /// change nothing, so the game can fix the definition and call <c>Register</c> again. A call during the mode diff
+    /// throws.
     /// </para>
     /// <para>The call allocates. Use it at build time.</para>
     /// </remarks>
     /// <param name="mode">The definition of the mode. It must not be <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="mode"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// The manager holds a mode with the name of <paramref name="mode"/>, or it cannot resolve the layout name, a slot
-    /// name, or a panel name of <paramref name="mode"/>. The <see cref="ArgumentException.ParamName"/> is <c>mode</c>.
+    /// The manager holds a mode with the name of <paramref name="mode"/>, it cannot resolve the layout name, a slot
+    /// name, or a panel name of <paramref name="mode"/>, or a window holds a panel of <paramref name="mode"/>. The
+    /// <see cref="ArgumentException.ParamName"/> is <c>mode</c>.
     /// </exception>
     /// <exception cref="InvalidOperationException">The manager runs the mode diff. See the error rule in the remarks.</exception>
     public void Register(ModeDefinition mode)
@@ -476,6 +487,13 @@ public sealed class UiManager
                 if (panel < 0)
                 {
                     throw new ArgumentException(UnknownPanelMessage, nameof(mode));
+                }
+
+                // The panel rule: one panel sits in one window or in one mode slot. The mode stays unstored here,
+                // so a rejected call changes nothing.
+                if (_panels[panel].InWindow)
+                {
+                    throw new ArgumentException(WindowHoldsPanelMessage, nameof(mode));
                 }
 
                 placements[at] = new Placement { Panel = panel, Slot = slot, Index = i };
@@ -575,6 +593,50 @@ public sealed class UiManager
     /// it for the window step and for the open of a window.
     /// </summary>
     internal int CurrentModeIndex => _current;
+
+    /// <summary>
+    /// Gets the window manager attached to this manager, or <see langword="null"/> when none is attached.
+    /// <see cref="DefinitionLoadResult.RegisterTo(UiManager)"/> reads it for the window check.
+    /// </summary>
+    internal WindowManager? Windows => _windows;
+
+    /// <summary>
+    /// Tells whether a registered mode holds the panel. <see cref="WindowManager.Register(WindowDefinition)"/> reads
+    /// it for the conflict check. The scan covers the registered modes only, so the value needs no mode to be current.
+    /// </summary>
+    /// <param name="panel">The index of the panel entry, from <see cref="FindPanel"/>.</param>
+    /// <returns><see langword="true"/> when a registered mode holds the panel.</returns>
+    internal bool IsPanelInMode(int panel)
+    {
+        for (int m = 0; m < _modeCount; m++)
+        {
+            Placement[] placements = _modes[m].Placements;
+            for (int i = 0; i < placements.Length; i++)
+            {
+                if (placements[i].Panel == panel)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Tells whether a window holds the panel. <see cref="WindowManager.Register(WindowDefinition)"/> reads it for
+    /// the conflict check.
+    /// </summary>
+    /// <param name="panel">The index of the panel entry, from <see cref="FindPanel"/>.</param>
+    /// <returns><see langword="true"/> when a window holds the panel.</returns>
+    internal bool IsPanelInWindow(int panel) => _panels[panel].InWindow;
+
+    /// <summary>
+    /// Marks the panel as held by a window, so no later mode and no second window can take it.
+    /// <see cref="WindowManager.Register(WindowDefinition)"/> calls it as its last change.
+    /// </summary>
+    /// <param name="panel">The index of the panel entry, from <see cref="FindPanel"/>.</param>
+    internal void ClaimPanel(int panel) => _panels[panel].InWindow = true;
 
     /// <summary>
     /// Counts the panels of a mode over all its slots.

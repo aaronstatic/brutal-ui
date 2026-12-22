@@ -16,9 +16,9 @@ namespace BrutalUi.Framework;
 /// </para>
 /// <para>
 /// <strong>The register order.</strong> <see cref="RegisterTo"/> registers the panels first, then the layouts, then
-/// the modes (Q6). This is the order in which the names must exist: a panel layout pair before the mode that names
-/// them. The method registers no window, because the window manager does not exist yet; see
-/// <see cref="Windows"/>.
+/// the modes, then the windows (Q6). This is the order in which the names must exist: a panel layout pair before the
+/// mode that names them, and each mode before the window that lists it. The method registers the windows through the
+/// <see cref="WindowManager"/> attached to the <see cref="UiManager"/>; see <see cref="Windows"/>.
 /// </para>
 /// <para>
 /// <strong>A name that the manager holds.</strong> The load checks duplicate names inside one text only (A6). A name
@@ -30,6 +30,11 @@ namespace BrutalUi.Framework;
 /// </remarks>
 public sealed class DefinitionLoadResult
 {
+    /// <summary>The message of <see cref="RegisterTo"/> when the records hold a window and the
+    /// <see cref="UiManager"/> has no window manager.</summary>
+    private const string NoWindowManagerMessage =
+        "The definitions hold a window, and the UiManager has no window manager. Create a WindowManager for the UiManager before RegisterTo.";
+
     /// <summary>Creates a result. The lists are the final content; the constructor wraps them.</summary>
     /// <param name="panels">The panel records, in text order.</param>
     /// <param name="layouts">The layout records, in text order.</param>
@@ -63,8 +68,8 @@ public sealed class DefinitionLoadResult
     public IReadOnlyList<ModeDefinition> Modes { get; }
 
     /// <summary>Gets the window records, in the order of the text. The list is empty when
-    /// <see cref="Errors"/> holds one error or more. <see cref="RegisterTo"/> registers no window until the
-    /// window-manager feature adds that step.</summary>
+    /// <see cref="Errors"/> holds one error or more. <see cref="RegisterTo"/> registers these records last, through
+    /// the <see cref="WindowManager"/> of the <see cref="UiManager"/>.</summary>
     public IReadOnlyList<WindowDefinition> Windows { get; }
 
     /// <summary>Gets the errors, sorted by line, then column. The list is empty when the load succeeded.</summary>
@@ -112,14 +117,19 @@ public sealed class DefinitionLoadResult
             errors);
     }
 
-    /// <summary>Registers the records on a manager: the panels, then the layouts, then the modes. Gives the
-    /// controllers of the panels, in the order of <see cref="Panels"/>. The method registers no window until the
-    /// window-manager feature adds that step.</summary>
+    /// <summary>Registers the records on a manager: the panels, then the layouts, then the modes, then the windows.
+    /// Gives the controllers of the panels, in the order of <see cref="Panels"/>.</summary>
     /// <remarks>
     /// <para>
     /// The method registers nothing for a failed result. It throws with one <see cref="DefinitionError.ToString"/>
     /// line for each error, separated by LF. This is the form of
     /// <see cref="BrutalUi.Markup.TemplateLoadResult.GetRootOrThrow"/>.
+    /// </para>
+    /// <para>
+    /// The window rule: when the result holds a window and the <see cref="UiManager"/> has no
+    /// <see cref="WindowManager"/>, the method throws <see cref="InvalidOperationException"/> before it registers
+    /// anything. Else the method registers each window of <see cref="Windows"/> last, through the window manager. The
+    /// call opens no window.
     /// </para>
     /// <para>
     /// The list serves <see cref="PanelController.EnsureRoot"/> before the first frame: the caller builds each
@@ -136,7 +146,8 @@ public sealed class DefinitionLoadResult
     /// <param name="ui">The manager that takes the records.</param>
     /// <returns>The controller of each panel, in the order of <see cref="Panels"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="ui"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidOperationException">The result holds one error or more. Nothing registers.</exception>
+    /// <exception cref="InvalidOperationException">The result holds one error or more, or the result holds a window
+    /// and the <see cref="UiManager"/> has no window manager. Nothing registers.</exception>
     /// <exception cref="ArgumentException">The <see cref="UiManager"/> holds the name of a record already. The
     /// records before the clash stay registered, and the call gives no list.</exception>
     public IReadOnlyList<PanelController> RegisterTo(UiManager ui)
@@ -159,6 +170,11 @@ public sealed class DefinitionLoadResult
             throw new InvalidOperationException(text.ToString());
         }
 
+        if (Windows.Count > 0 && ui.Windows is null)
+        {
+            throw new InvalidOperationException(NoWindowManagerMessage);
+        }
+
         PanelController[] controllers = new PanelController[Panels.Count];
         for (int i = 0; i < Panels.Count; i++)
         {
@@ -173,6 +189,11 @@ public sealed class DefinitionLoadResult
         foreach (ModeDefinition mode in Modes)
         {
             ui.Register(mode);
+        }
+
+        foreach (WindowDefinition window in Windows)
+        {
+            ui.Windows!.Register(window);
         }
 
         return new ReadOnlyCollection<PanelController>(controllers);

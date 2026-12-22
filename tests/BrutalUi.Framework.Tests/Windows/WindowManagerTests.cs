@@ -570,7 +570,8 @@ public sealed class WindowManagerTests
     public void ARegisterFromABindingHandlerIsValid()
     {
         WindowScene scene = new();
-        AddBinding(scene.Context, () => scene.Windows.Register(NewWindow("d"u8, "a.panel"u8)));
+        scene.Ui.Register(new PanelDefinition("d.panel"u8, "none"u8, new ContentFactory().Create));
+        AddBinding(scene.Context, () => scene.Windows.Register(NewWindow("d"u8, "d.panel"u8)));
 
         scene.Settle();
 

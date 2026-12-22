@@ -37,8 +37,18 @@ internal sealed class WindowScene
     /// <summary>A point with no window and no panel.</summary>
     public static readonly float2 OverNothing = new(600f, 500f);
 
-    /// <summary>Creates the scene and registers each layout, panel, mode, and window.</summary>
+    /// <summary>Creates the scene and registers each layout, panel, mode, and window. No window holds a mode list.</summary>
     public WindowScene()
+        : this(false)
+    {
+    }
+
+    /// <summary>
+    /// Creates the scene, with one mode list on window <c>b</c> when asked. The twenty-sixth allocation gate needs a
+    /// fixture window that the mode step hides in <c>map</c>. The default scene keeps all three windows unlisted.
+    /// </summary>
+    /// <param name="bInPlay"><see langword="true"/> registers window <c>b</c> with the mode list <c>play</c>.</param>
+    internal WindowScene(bool bInPlay)
     {
         Context = new UiContext(new UiContext.CreateInfo { Measurer = new RecordingRenderer() })
         {
@@ -66,7 +76,8 @@ internal sealed class WindowScene
 
         Windows = new WindowManager(new WindowManager.CreateInfo { Ui = Ui });
         A = AddWindow("a"u8, "a.panel"u8, new float2(50f, 50f));
-        B = AddWindow("b"u8, "b.panel"u8, new float2(150f, 100f));
+        WindowMode[]? bModes = bInPlay ? [new WindowMode("play"u8)] : null;
+        B = AddWindow("b"u8, "b.panel"u8, new float2(150f, 100f), bModes);
         C = AddWindow("c"u8, "c.panel"u8, new float2(250f, 150f));
     }
 
@@ -193,8 +204,9 @@ internal sealed class WindowScene
     /// <param name="name">The name of the window.</param>
     /// <param name="panel">The name of the content panel.</param>
     /// <param name="position">The position of the window.</param>
+    /// <param name="modes">The modes that the window opens in, or <see langword="null"/> for no list.</param>
     /// <returns>The content factory.</returns>
-    private ContentFactory AddWindow(ReadOnlySpan<byte> name, ReadOnlySpan<byte> panel, float2 position)
+    private ContentFactory AddWindow(ReadOnlySpan<byte> name, ReadOnlySpan<byte> panel, float2 position, WindowMode[]? modes = null)
     {
         ContentFactory factory = new();
         Ui.Register(new PanelDefinition(panel, "none"u8, factory.Create));
@@ -204,6 +216,7 @@ internal sealed class WindowScene
             Panel = panel,
             DefaultPosition = position,
             DefaultSize = new float2(200f, 150f),
+            Modes = modes,
         }));
         Windows.GetChrome(name).TitleBar.Inline.Height = 24;
         return factory;

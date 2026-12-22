@@ -1,7 +1,7 @@
 # windows/window-manager - Context & Decisions
 
-**Last Updated:** 2026-12-22 15:45
-**Current Phase:** Phase 3 verified. Phase 4 - XML Windows, Conflicts, and the Gate comes next.
+**Last Updated:** 2026-12-22 16:40
+**Current Phase:** Phase 4 verified (PASS, Demo PASS). All 21 tasks are done; the end-of-feature cross-phase review and the docs step come next.
 **Status:** 🟡 In Progress
 
 ---
@@ -18,9 +18,16 @@
 - ✅ Phase 3 group 1, tasks 3.1 and 3.2: the window step in the `UiManager` diff (`CurrentModeIndex`, internal `FindMode`, the `_windows?.ApplyMode(_current)` call, the three remark rules) and the mode list in `WindowManager` (check 7, `WindowEntry.Modes`, `IsAllowed`, `ApplyMode`, the gated `Open`). Build: 0 warnings, 0 errors. Tests: total 3655, failed 0, skipped 4. The group adds no test file; group 2 brings them.
 - ✅ Phase 3 group 2, tasks 3.3 and 3.4: `WindowModeTests.cs` (15 tests), the mode list on `hello.notes` in the sample, the two runbooks, and the design doc (the frame-order window step, the diff bullet, "Window manager"). Build: 0 warnings, 0 errors. Tests: total 3670, failed 0, skipped 4 (15 new tests). `ModeDiffTests` 9/9, `LayoutSwapTests` 5/5, and `ModeHistoryTests` 9/9 pass with no edit. The `--window` run on display `:99` rendered 6499 frames, switched the mode two times with F1, and closed with 0 bytes after warm-up.
 - Phase 3 check: PASS, Demo PASS
+- ✅ Phase 4 group 1, tasks 4.1 and 4.2: the panel-conflict checks. `UiManager.cs` gained `PanelEntry.InWindow`, the internal `Windows`, `IsPanelInMode`, `IsPanelInWindow`, and `ClaimPanel`, and the mode-side check in `Register(ModeDefinition)`. `WindowManager.Register` gained checks 5 and 6 and the `ClaimPanel` call. Wrote `WindowConflictTests.cs` (5 tests). Build: 0 warnings, 0 errors. Tests: total 3675, failed 0, skipped 4 (5 new tests). `WindowManagerTests`, `WindowOpenCloseTests`, `WindowModeTests`, and `ModeDiffTests` pass solo.
+- ✅ Phase 4 group 2, task 4.3: `RegisterTo` registers the loaded windows through `ui.Windows`. The order is: the `null` check, the `Succeeded` check, the new window-manager check, the panels, the layouts, the modes, then one `Register` per window. Corrected the class remarks, the `Windows` comment, the `RegisterTo` summary, its window-rule remarks, and its exception docs. Fixed the two stale sentences in `docs/technical-design.md` ("Window definitions" bullet, "Definition format" comment). Replaced the interim `DefinitionWindowTests` register test with two tests (class now 9 facts). Build: 0 warnings, 0 errors. Tests: total 3676, failed 0, skipped 4 (net +1 test).
+
+- ✅ Phase 4 group 3, task 4.4: `WindowManagerAllocationTests.cs`, the twenty-sixth allocation gate (2 tests). Added a `WindowScene` constructor overload with a `bInPlay` flag, so the fixture window `b` can register with the mode list `play`; the default `new WindowScene()` is unchanged. Build: 0 warnings, 0 errors. Tests: total 3678, failed 0, skipped 4 (2 new tests). The gate measures 0 bytes over 100 steps, and the plant in `BringToFront` failed it with 7200 bytes before the byte-for-byte restore. `WindowManagerTests` 43, `WindowOpenCloseTests` 26, `WindowModeTests` 15, `WindowConflictTests` 5, and `ModeDiffAllocationTests` 4 pass solo.
+
+- ✅ Phase 4 group 4, task 4.5: the docs finish, no code file changed. `docs/technical-design.md`: the `WindowManager` components row, the `RegisterTo` note in "Window definitions", the conflict checks and the claim in "Window manager", the mode-side check in "Mode set", the internal `Windows` read, the section 14 test bullets and the twenty-sixth gate with its plant, and the Phase 4 text of section 16. `README.md`: the `RegisterTo` order comment names windows. `CHANGELOG.md`: one `windows/window-manager` line at the end of `### Added`. Build: 0 warnings, 0 errors. Tests: total 3678, failed 0, skipped 4 (the group adds no test). `WindowConflictTests` 5, `DefinitionWindowTests` 9, `WindowManagerAllocationTests` 2, and `RootOrderTests` 17 pass solo. See Decision 12.
+- Phase 4 check: PASS, Demo PASS
 
 **What's Next:**
-- 📋 Phase 4: XML Windows, Conflicts, and the Gate (tasks 4.1 to 4.5).
+- 📋 The end-of-feature cross-phase review and the docs step (`/update-feature`, `/update-master`), then the coordinator merge. All 21 tasks of the plan are done.
 
 **Blockers:**
 - None.
@@ -36,7 +43,7 @@
 - `src/BrutalUi.Framework/Windows/WindowManager.cs` - new. The stack, the layer, the commands, and the report.
 - `src/BrutalUi.Framework/Panels/UiManager.cs` - gets the attach point, the layer order, the window step, and the conflict check.
 - `src/BrutalUi.Core/Tree/UiContext.cs` - gets `MoveRoot` and `IsBinding`.
-- `src/BrutalUi.Framework/Templates/DefinitionLoadResult.cs` - `RegisterTo` registers the loaded windows in phase 4.
+- `src/BrutalUi.Framework/Templates/DefinitionLoadResult.cs` - `RegisterTo` registers the loaded windows last, after the modes (phase 4).
 - `samples/HelloPanel/HelloWindow.cs` - the demo windows of `--window`.
 - `docs/features/windows/window-manager/implementation.md` - the plan with the API, the check tables, and the algorithms.
 
@@ -114,6 +121,48 @@
 - The sample: `hello.notes` lists `HelloModes.MainName`. `Program.cs` needs no change, because `HelloModes.Register` ran before `new HelloWindow(...)`, so check 7 resolves the name, and `SetMode(hello.main)` runs at the first update, which is where `hello.notes` joins the layer. `hello.size` keeps no list.
 - No source fault showed in this group. `src/BrutalUi.Framework/Windows/WindowManager.cs` and `src/BrutalUi.Framework/Panels/UiManager.cs` are unchanged.
 
+### Decision 9: Details that the plan left open in phase 4 group 1
+**Date:** 2026-12-22
+- Checks 5 and 6 sit between check 4 and check 7 in `WindowManager.Register` and reuse the `panel` index of check 4, so the checks keep the table order and all of them run before the first change. The claim, `Ui.ClaimPanel(panel)`, runs after the three command adds and before the entry store, as change step 4 of the plan.
+- The mode-side check reads `_panels[panel].InWindow` directly in the placement loop of `Register(ModeDefinition)`, right after the `UnknownPanelMessage` fault. The placements live in a local array until the store, so a rejected mode changes nothing.
+- New constants: `WindowHoldsPanelMessage` in `UiManager`, and `ModeHoldsPanelMessage` plus `WindowHoldsPanelMessage` in `WindowManager`. Each message matches the table word for word.
+- The internal members sit after `CurrentModeIndex`: the `Windows` property, `IsPanelInMode` (a nested loop over the stored `_modes[m].Placements`), `IsPanelInWindow`, and `ClaimPanel`. `Windows` has no reader yet; task 4.3 uses it in `RegisterTo`. `IsPanelInMode` reads the registered modes only, so the reject-before-first-mode path needs no special case.
+- The remarks of both `Register` methods gained the panel rule sentence, and the `ArgumentException` docs each gained the conflict clauses.
+- One phase 1 test needed an edit: `ARegisterFromABindingHandlerIsValid` in `WindowManagerTests` registered its window `d` on the fixture panel `a.panel`. Phase 4 makes that an error (check 6), so the test now registers a dedicated `d.panel` first and binds the same `Register` call on it. The guard rule under test is unchanged. The other fixture-panel uses (`ARegisterInTheModeDiffThrows`, `ADuplicateNameThrows`) throw earlier checks, so they pass with no edit.
+- `WindowConflictTests` holds 5 facts: window on a mode panel (the fixture `play.panel`), mode on a claimed panel (a test window and, in the fifth fact, the fixture window `a`), two windows on one panel, and a mode that repeats another mode's panel, which stays valid. Each rejected call is followed by the same name on a free panel, with the command count (fixture 9, re-register +3), `Contains` for the three command names, and an `IsOpen` fault for a rejected window. The valid cases prove the mode stored through `SetMode`, `Settle`, and `CurrentMode`.
+- Checked the allocation rule by reading: the new checks are reads, and `ClaimPanel` writes one struct field. No new allocation on any path. The full gate stays task 4.4.
+
+### Decision 10: Details that the plan left open in phase 4 group 2
+**Date:** 2026-12-22
+- `RegisterTo` follows the plan order: the new check sits after the `Succeeded` check and before the panels, so a text with a window on a manager with no `WindowManager` registers nothing. The window loop is the last loop, and uses `ui.Windows!`, which is non-null after the check for a non-empty list.
+- The fault message is the private const `NoWindowManagerMessage` at the top of the class, in the style of the `WindowManager` message consts: a doc comment above, and the single literal on one continuation line.
+- The remarks of `RegisterTo` gained one "window rule" paragraph after the failed-result paragraph. The `InvalidOperationException` exception doc keeps one entry and names both causes; the call stays not atomic, and the paragraph states that the call opens no window.
+- The two tests create the manager through `new WindowManager(new WindowManager.CreateInfo { Ui = ui })`, because the Framework tests see public members only. The first test holds the `UiContext`: `SetMode` only takes the target, so one `context.Update(0f)` runs the diff with its window step before the `IsShown` asserts (the same reason `WindowScene.Settle` exists).
+- The first test asserts the A7 pair before the first mode (`chat` listed and hidden, `bag` unlisted and shown), which is why the `IsShown` path needs the mode. "Both windows registered" reads through the public members: the three name members accept both names, each open gives a non-null `chrome.Content`, and the `chat` title `Chat` stands on the chrome.
+- The second test folds in the no-window case, because no other `DefinitionWindowTests` fact held it: the plain text registers panels, layouts, and modes on a manager with no `WindowManager`, gives two controllers, and applies the mode after one update (`CurrentMode` check). The free panel name after the throw proves that nothing registered.
+- Grep proof after the fixes: `registers no window` and `no window until` match nothing under `src`, `tests`, `README.md`, or `docs/technical-design.md` outside build output. Remaining `no window` hits name other rules (the open/close no-window rule, the GLFW test seam, the headless harness).
+- Left for task 4.5 on purpose: the `README.md` order comment of the `RegisterTo` line and the "Definition format" prose stay in that task's file list; both name a no-window text order and no stale "no window" claim.
+
+### Decision 11: Details that the plan left open in phase 4 group 3
+**Date:** 2026-12-22
+- The `WindowScene` knob: the public constructor chains to a new `internal WindowScene(bool bInPlay)`, and `AddWindow` takes an optional `WindowMode[]? modes = null`. With `bInPlay` the constructor registers `b` with `[new WindowMode("play"u8)]`. `new WindowScene()` registers no list, so the phase 1 to 3 order asserts stand unchanged (all three suites pass solo with the same counts).
+- The gate reads the layer through `GetChrome("a"u8).Parent`: `WindowManager.Layer` is internal, and the Framework tests see public members only. Window `a` stands in the layer at each count point, because the step opens it again before the first update.
+- The draw renderer is a second `RecordingRenderer` built at scene build time: `WindowScene` does not store its measurer. The measurer and the renderer both use font id 0, so the draw rule of `UiContext` holds.
+- The static name fields use `"a"u8.ToArray()`, because a `u8` literal has type `ReadOnlySpan<byte>`, not `byte[]`. The command name `window.toggle.c` stands in one static array and never builds in the step.
+- Step shape: the brief runs both last presses inside one `Context.Update`. The step records the layer order after the first press (231) and after that shared update (123). The code 123 proves both raises: without the raise of `b` the shared update would leave 213. The five counts after the updates are 3, 3, 2, 3, and 3, so the step work sum is 14.
+- Report arithmetic: `BuildScene` ends with the three opens and one step, so the counter stands at 9; the next step takes it to 15. The real-work test asserts both.
+- Plant check: `GC.KeepAlive(new object());` as the first line of `BringToFront` failed the 0-byte test with 7200 bytes (100 steps, three raises for each step, 24 bytes each) and left `TheMeasuredBodyDoesRealWork` passing, so the sum is the body's only allocation read. After the restore the sha256 of `WindowManager.cs` matched the value before the plant (`0118d139`), and the gate passed with 0 bytes.
+
+### Decision 12: Details that the plan left open in phase 4 group 4
+**Date:** 2026-12-22
+- Section 10 `WindowManager` components row: the Change column names the shipped manager (the layer, the stack, the three commands per window, the mode list, and the panel conflict checks) before the standing persistence sentence. Persistence is the later window-persistence feature.
+- The "Window definitions" `RegisterTo` note now states the exact throw condition: the text holds a window and the `UiManager` has no manager attached. The old sentence ("Without a window manager, the call throws") suggested a throw even for a text with no window.
+- The "Window manager" register rule names the eight checks in the table order of "Register", names the claim, and states the reject for a later mode or window. The intro bullet adds the internal `Windows` attach read with `DefinitionLoadResult.RegisterTo` as its reader. The mode-side check sits in the "Mode set" register rule, where `Register(ModeDefinition)` stands documented, with an invariant sentence that points to "Window manager".
+- Section 14: the new bullets "**Root order tests.**", "**Window manager tests.**", and "**A twenty-sixth allocation gate.**" sit after "Window definition tests" and before "Package test". The window-definition bullet keeps its historical record with two fixes: the class reads "(8 tests, now 9: see the window manager bullets)", and the total sentence reads "The clean run before the window-manager work gave the solution total 3569". The gate bullet carries the current total 3678, confirmed with one full run.
+- `RootOrderTests` holds 17 cases: 7 facts, a theory of 5 moves, and a theory of 5 bad-index pairs. The solo run confirms 17, 0 failed. The number fits the phase 1 record: 60 new tests minus `WindowManagerTests` 43.
+- The `README.md` status paragraph (line 7) holds a separate stale line: "the suite runs 2921 tests", and it calls the XML markup loader unwritten although markup shipped. The line is not in the task 4.5 file list, so it stands for a later docs step.
+- Final sweep: `grep -rni "no window" src tests README.md docs/technical-design.md` leaves no text that says `RegisterTo` registers no window. The remaining hits name other rules: the open/close no-window rule, the mode-step and diff rules, the GLFW test seam, and the headless harness.
+
 ### Blast radius of phase 1
 - `UiContext.MoveRoot` changes the order that the hit walk, the paint walk, the focus walk, and the passes read. Each one reads the roots at its start and holds no index between two calls.
 - `UiManager.Apply` calls `PlaceBelowWindows` after each layout add. With no window manager it changes nothing, so the tests in `Panels` pass with no edit.
@@ -135,8 +184,8 @@ The technical decisions 1 to 6 are in `implementation.md`, under "Key Technical 
 - To stop a `--window` run on a virtual display: this host has no `xdotool` and no `wmctrl`. Send the `WM_DELETE_WINDOW` client message with `libX11` through `ctypes`. Build the event as a `ctypes.Structure` with the fields `int type`, `unsigned long serial`, `int send_event`, `void* display`, `unsigned long window`, `unsigned long message_type`, `int format`, `long data[5]`; the hand-packed offsets in the Xlib header differ from the wire layout, and a wrong offset sends a message that GLFW drops. The sample then prints its summary line and exits. `libXtst` `XTestFakeKeyEvent` drives a key after `XSetInputFocus`.
 
 **Follow-up (not in the file list of phase 1):**
-- The internal docs of `HitWalk`, `FocusWalk`, and `PaintWalk` still say "the roots in the order of add". After `MoveRoot`, the order of `UiContext.Roots` is correct.
-- Section 14 of `docs/technical-design.md` does not list `RootOrderTests` and `WindowManagerTests`, and its test total is old.
+- The internal docs of `HitWalk`, `FocusWalk`, and `PaintWalk` still say "the roots in the order of add". After `MoveRoot`, the order of `UiContext.Roots` is correct. (Code comments; not in the task 4.5 file list.)
+- Resolved by task 4.5: section 14 of `docs/technical-design.md` now lists `RootOrderTests` and the window-manager classes with the twenty-sixth gate, and the total reads 3678.
 
 ---
 
@@ -146,6 +195,7 @@ The technical decisions 1 to 6 are in `implementation.md`, under "Key Technical 
 - [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --window`, sees two overlapping windows from `WindowManager` above the panels, presses the rear window, and sees it come to the front.
 - [ ] Phase 2 demo: a person runs the sample with `-- --window`, drags `Demo Window`, clicks the `X` button in its title bar, and sees it go. The person presses F3 and sees it come back in front at the same place and size. Steps 15 and 16 of section 8 in `docs/testing-linux.md` hold the checks.
 - [ ] Phase 3 demo: a person runs the sample with `-- --window` and presses F1. `Notes` goes, and `Demo Window` stays above the panels. F1 again brings `Notes` back at its place in the stack, behind `Demo Window` after the drag, with the place and size it had. Steps 15 of section 8 in `docs/testing-linux.md` and 22 in `docs/testing-windows.md` hold the checks. An agent drove F1 twice on Xvfb `:99` with a synthetic key: the log read `modes: switches 2, detail frames 1391`, and the run kept 0 bytes after warm-up. No person has done the check.
+- [ ] Phase 4 demo: a person runs the test class `DefinitionWindowTests`, and it passes: a text with two `<ui:Window>` entries registers through `RegisterTo`, and each window opens by its name with its content. The verifier ran the class solo (9 tests, 0 failed) and read both register tests; `human-testing.md` stays for the coordinator after the merge.
 
 ---
 
@@ -203,3 +253,35 @@ The technical decisions 1 to 6 are in `implementation.md`, under "Key Technical 
 - Verifier (`phase-3-verify.md`): PASS, Demo PASS, no file changed, one round, no fix brief. Build 0 warnings, 0 errors. Suite 3670 total, 0 failed, 4 skipped (3655 + 15 new). Solo: `*WindowModeTests` 15/15, `ModeDiffTests` 9/9, `LayoutSwapTests` 5/5, `ModeHistoryTests` 9/9, `WindowManagerTests` 43/43, `WindowOpenCloseTests` 26/26, each with no edit. Hygiene: `git status --porcelain` lists only the nine phase files.
 - Demo on Xvfb `:99` with synthetic F1 presses and no pointer press: the first F1 removed the `Notes` bands, kept `Demo Window` above the detail panels, and changed the panels; the second F1 brought `Notes` back at its initial place. The full-frame pixel diff of the initial and final screenshots is 0 changed pixels. The app log reads `modes: switches 2` and `bytes after warm-up: Update and Draw 0`. Evidence under `/tmp/opencode/wm-verify-p3/`.
 - Inbox: no open line; no builder or verifier reported an `Inbox:` message. The Phase 3 demo line stands in Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.
+
+### 2026-12-22 15:55
+- Built phase 4 group 1: tasks 4.1 and 4.2. `UiManager.cs` gained `PanelEntry.InWindow`, `WindowHoldsPanelMessage`, the mode-side check in `Register(ModeDefinition)`, and the internal `Windows`, `IsPanelInMode`, `IsPanelInWindow`, and `ClaimPanel`. `WindowManager.Register` gained checks 5 and 6, `ModeHoldsPanelMessage`, `WindowHoldsPanelMessage`, and the `ClaimPanel` call as change step 4. Extended the exception docs and the check-rule remarks of both methods.
+- Wrote `tests/BrutalUi.Framework.Tests/Windows/WindowConflictTests.cs` with 5 facts: the three rejections with free re-register, the command-count rule (fixture 9, rejected call +0, re-register +3), the no-command check per rejected window, and the valid mode-on-mode repetition. See Decision 9.
+- One phase 1 test edit: `ARegisterFromABindingHandlerIsValid` in `WindowManagerTests.cs` moved from the fixture panel `a.panel` to a dedicated `d.panel`, because phase 4 makes a panel in two windows an error. Decision 9 holds the reason.
+- Build: 0 warnings, 0 errors. Tests: total 3675, failed 0, skipped 4 (3670 + 5 new). Solo: `WindowConflictTests` 5/5, `WindowManagerTests` 43/43, `WindowOpenCloseTests` 26/26, `WindowModeTests` 15/15, `ModeDiffTests` 9/9.
+- The sample is safe: `hello.size.panel` and `hello.notes.panel` stand in no mode and in one window each, so the new checks accept the `--window` run unchanged. No run was needed; the full suite covers `Register`.
+
+### 2026-12-22 16:03
+- Built phase 4 group 2: task 4.3. `DefinitionLoadResult.RegisterTo` now runs the window-manager check after the `Succeeded` check and registers `Windows` through `ui.Windows` after the modes, and opens no window. Corrected the class remarks, the `Windows` comment, the `RegisterTo` summary, its remarks, and its exception docs. Replaced `RegisterToWithAWindowGivesOneControllerPerPanel` with `RegisterToWithAWindowManagerRegistersBothWindows` and `RegisterToWithoutAWindowManagerThrowsAndANoWindowTextStillRegisters`. Fixed the two stale `RegisterTo` sentences in `docs/technical-design.md`. See Decision 10.
+- Build: 0 warnings, 0 errors. Tests: total 3676, failed 0, skipped 4 (3675 + 1 net: one interim test became two). `DefinitionWindowTests` 9/9 solo (was 8).
+- Grep proof: `rg "registers no window|no window until"` over `src`, `tests`, `README.md`, and `docs/technical-design.md` matches nothing outside build output.
+- No source fault showed outside `DefinitionLoadResult.cs`. Tasks 4.4 and 4.5 come next.
+
+### 2026-12-22 16:16
+- Built phase 4 group 3: task 4.4. Wrote `tests/BrutalUi.Framework.Tests/Windows/WindowManagerAllocationTests.cs` (the twenty-sixth allocation gate, 2 tests) in the manner of `ModeDiffAllocationTests`, and added the `bInPlay` constructor overload to `WindowScene.cs`. One step: close and open of `a`, two toggles of `b`, two invokes of `window.toggle.c`, a press on the bar of `a`, the swap to `map` and back to `play`, presses on the bars of `b` and `c` in one update, and a draw. The step gives 6 reports, ends in the start order, and adds the layer child counts 3, 3, 2, 3, and 3.
+- Build: 0 warnings, 0 errors. Gate solo: 2 tests, 0 failed, the 0-byte test measures 0. Plant in `BringToFront`: failed the 0-byte test with 7200 bytes (three raises for each step); after the restore the file hash matched the value before the plant and the gate passed. `WindowManagerTests` 43, `WindowOpenCloseTests` 26, `WindowModeTests` 15, `WindowConflictTests` 5, and `ModeDiffAllocationTests` 4 pass solo.
+- Tests: total 3678, failed 0, skipped 4 (3676 + 2 new). See Decision 11 for the fixture knob and the step reads.
+- No source change. `src/BrutalUi.Framework/Windows/WindowManager.cs` is byte-identical to its state before the plant. Task 4.5 (docs finish) comes next.
+
+### 2026-12-22 16:27 (Phase 4 group 4)
+- Built phase 4 group 4: task 4.5, the docs finish. No code change. `docs/technical-design.md`: the section 10 `WindowManager` components row names the shipped manager; the "Window definitions" `RegisterTo` note states the attached-manager path and the exact throw; the "Window manager" register rule names checks 5 and 6 and the claim, and the intro bullet names the internal `Windows` read; the "Mode set" register rule names the mode-side conflict; section 14 gained "Root order tests", "Window manager tests", and "A twenty-sixth allocation gate" with the plant in `BringToFront`, and the total reads 3678; section 16 Phase 4 names `WindowManager` complete. `README.md`: the `RegisterTo` order comment names windows. `CHANGELOG.md`: one `WindowManager` line at the end of `### Added`. See Decision 12.
+- The two interim "registers no window" claims (the "Definition format" code comment and the earlier "Window definitions" sentence) were corrected by group 2; group 4 confirmed the sweep and left no stale text.
+- Build: 0 warnings, 0 errors. Tests: total 3678, failed 0, skipped 4 (the group adds no test). Solo: `WindowConflictTests` 5, `DefinitionWindowTests` 9, `WindowManagerAllocationTests` 2, `RootOrderTests` 17, each 0 failed.
+- Grep sweep clean: no text under `src`, `tests`, `README.md`, or `docs/technical-design.md` says `RegisterTo` registers no window. The remaining `no window` hits name other rules.
+- Marked 4.5 `[x]` in `tasks.md`; Phase 4 is 5/5, progress 16/21. No git write. Next: the Phase 4 verify and the end-of-feature cross-phase review.
+
+### 2026-12-22 16:40 (Phase 4 verify)
+- Verifier (`phase-4-verify.md`): PASS, Demo PASS, no file changed, one round, no fix brief. Build 0 warnings, 0 errors. Suite 3678 total, 0 failed, 4 skipped (3670 + 8 new). Solo: `*WindowConflictTests` 5/5, `*DefinitionWindowTests` 9/9, `*WindowManagerAllocationTests` 2/2 with 0 bytes, `*WindowManagerTests` 43/43, `*WindowOpenCloseTests` 26/26, `*WindowModeTests` 15/15, `*ModeDiffTests` 9/9, `*LayoutSwapTests` 5/5, `*ModeHistoryTests` 9/9, `*ModeDiffAllocationTests` 4/4, and the Panels classes and `*HelloPanelSheetTests` 10/10 with no edit.
+- Guards: the `BringToFront` plant left no trace (`grep KeepAlive` empty, restore byte-for-byte); the only pre-phase-4 test edit is the known `ARegisterFromABindingHandlerIsValid` move to `d.panel` (Decision 9), and it still proves register-inside-a-binding-handler; no text under `src`, `tests`, `README.md`, or `docs/technical-design.md` says `RegisterTo` registers no window; the section 14 counts match the suite run; `git status --porcelain` lists exactly the thirteen phase files.
+- Demo: the verifier ran the class as a person does (`--filter-class '*DefinitionWindowTests'`, 9 tests, 0 failed) and read both register tests: a text with two `<ui:Window>` entries registers through `RegisterTo`, and each window opens by its name with its content.
+- Inbox: no open line; no builder or verifier reported an `Inbox:` message. The Phase 4 demo line went to Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.

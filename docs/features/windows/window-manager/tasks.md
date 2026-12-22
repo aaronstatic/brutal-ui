@@ -1,7 +1,7 @@
 # windows/window-manager - Task Checklist
 
-**Last Updated:** 2026-12-22 15:45
-**Progress:** 14/21 tasks complete (67%)
+**Last Updated:** 2026-12-22 16:27
+**Progress:** 16/21 tasks complete (76%)
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`.
 
@@ -110,32 +110,32 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
-## Phase 4: XML Windows, Conflicts, and the Gate (0/5 complete)
+## Phase 4: XML Windows, Conflicts, and the Gate (5/5 complete)
 
 **Demo:** a person runs the test class `DefinitionWindowTests`, and it passes: a text with two `<ui:Window>` entries registers through `RegisterTo`, and each window opens by its name with its content.
 **Needs:** Phase 3
 
-- [ ] **4.1 Add the conflict checks in both directions**
+- [x] **4.1 Add the conflict checks in both directions**
   - Description: Add `InWindow`, `IsPanelInMode`, `IsPanelInWindow`, `ClaimPanel`, `Windows`, and the conflict check of `Register(ModeDefinition)` to `UiManager.cs`. Add checks 5 and 6 and the claim to `WindowManager.Register`. Extend the exception docs of both methods.
   - File(s): `src/BrutalUi.Framework/Panels/UiManager.cs`, `src/BrutalUi.Framework/Windows/WindowManager.cs`
   - Estimate: 7 steps
 
-- [ ] **4.2 Write the conflict tests**
+- [x] **4.2 Write the conflict tests**
   - Description: Write `WindowConflictTests.cs`: a mode and then a window, a window and then a mode, two windows with one panel, and a mode that repeats the panel of another mode, which stays valid. After each rejected call, the rejected name registers with another panel, and no command of the rejected window exists.
   - File(s): `tests/BrutalUi.Framework.Tests/Windows/WindowConflictTests.cs`
   - Estimate: 6 steps
 
-- [ ] **4.3 Register the loaded windows in `RegisterTo`**
+- [x] **4.3 Register the loaded windows in `RegisterTo`**
   - Description: Change `RegisterTo` in `DefinitionLoadResult.cs` by "RegisterTo (phase 4)", and correct its remarks, its exception docs, the class remarks, and the comment of `Windows`. In `DefinitionWindowTests.cs`, replace `RegisterToWithAWindowGivesOneControllerPerPanel` with two tests: with a window manager, one controller for each panel and both windows open by name, and with none, `InvalidOperationException` with the full message and a manager that still takes each record.
   - File(s): `src/BrutalUi.Framework/Templates/DefinitionLoadResult.cs`, `tests/BrutalUi.Framework.Tests/Templates/DefinitionWindowTests.cs`
   - Estimate: 7 steps
 
-- [ ] **4.4 Write the twenty-sixth allocation gate**
+- [x] **4.4 Write the twenty-sixth allocation gate**
   - Description: Write `WindowManagerAllocationTests.cs`, the twenty-sixth allocation gate, in the manner of `ModeDiffAllocationTests`. Use `WindowScene` with `a` and `c` with no list and `b` with the list `play`. The start state is the mode `play` and the order `a, b, c`. `OpenChanged` holds one handler that counts. One step is: close and open `a`, toggle `b` two times, invoke `window.toggle.c` two times, `Update`, press and release at (200, 60) on `a`, `Update`, `SetMode("map")` (a layout swap) and `Update`, `SetMode("play")` and `Update`, press and release at (300, 110) on `b` and then at (400, 160) on `c`, `Update`, and `Draw`. The step ends in the start order. Store the command name in a static byte array. The 0-byte test runs 2 warm-up rounds and 100 steps after `AllocationGate.ReleaseAllocationContext()`, and asserts 0 bytes and a fixed sum of the layer child counts. `TheMeasuredBodyDoesRealWork` checks 6 reports for each step, 2 shown windows in `map`, 3 in `play`, the order after each press, and one factory call for each panel. Then plant `GC.KeepAlive(new object());` as the first line of `BringToFront`, see the gate fail, and restore the file.
   - File(s): `tests/BrutalUi.Framework.Tests/Windows/WindowManagerAllocationTests.cs`
   - Estimate: 12 steps
 
-- [ ] **4.5 Finish the docs**
+- [x] **4.5 Finish the docs**
   - Description: Finish the docs. `docs/technical-design.md`: the `WindowManager` row in section 10, the `RegisterTo` note in "Window definitions", the comment and the text of `RegisterTo` in "Definition format", the test classes and the twenty-sixth gate with its plant in section 14, and the Phase 4 text of section 16. `README.md`: the order comment of the `RegisterTo` line. `CHANGELOG.md`: one line at the end of `### Added` in `## [Unreleased]`, with `WindowManager`, the commands, `MoveRoot`, `IsBinding`, and the new `RegisterTo` rule.
   - File(s): `docs/technical-design.md`, `README.md`, `CHANGELOG.md`
   - Estimate: 8 steps

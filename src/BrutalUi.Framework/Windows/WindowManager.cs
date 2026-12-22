@@ -83,6 +83,14 @@ public sealed class WindowManager
     /// <summary>The message of a panel name of a window that the <see cref="UiManager"/> cannot resolve.</summary>
     private const string UnknownPanelMessage = "A window names a panel that the UiManager has not registered.";
 
+    /// <summary>The message of a panel of a window that a registered mode holds.</summary>
+    private const string ModeHoldsPanelMessage =
+        "A registered mode holds the panel of this window. Put the panel in one window or in one mode slot.";
+
+    /// <summary>The message of a panel of a window that another window holds.</summary>
+    private const string WindowHoldsPanelMessage =
+        "Another window holds the panel of this window. Give each window its own panel.";
+
     /// <summary>The message of a mode name of a window that the <see cref="UiManager"/> cannot resolve.</summary>
     private const string UnknownModeMessage = "A window names a mode that the UiManager has not registered.";
 
@@ -231,7 +239,9 @@ public sealed class WindowManager
     /// </para>
     /// <para>
     /// The check rule: each check comes before a change. A rejected call leaves the name free, so the game can fix the
-    /// definition and call <c>Register</c> again.
+    /// definition and call <c>Register</c> again. The panel rule: one panel sits in one window or in one mode slot.
+    /// The call throws when a registered mode holds the panel of <paramref name="window"/>, or when another window
+    /// holds it. The manager claims the panel at the end of a successful register, and no call frees it.
     /// </para>
     /// <para>
     /// The command rule: the call registers three commands in <see cref="PanelContext.Commands"/>: <c>window.open.</c>,
@@ -252,9 +262,10 @@ public sealed class WindowManager
     /// <exception cref="InvalidOperationException">The mode diff runs.</exception>
     /// <exception cref="ArgumentException">
     /// The manager holds a window with the name of <paramref name="window"/>, the <see cref="UiManager"/> holds no
-    /// panel with the panel name of <paramref name="window"/>, the <see cref="UiManager"/> holds no mode with a mode
-    /// name of <paramref name="window"/>, or the <see cref="CommandRegistry"/> holds one of the three command names
-    /// of the window. The <see cref="ArgumentException.ParamName"/> is <c>window</c>.
+    /// panel with the panel name of <paramref name="window"/>, a registered mode or another window holds that panel,
+    /// the <see cref="UiManager"/> holds no mode with a mode name of <paramref name="window"/>, or the
+    /// <see cref="CommandRegistry"/> holds one of the three command names of the window. The
+    /// <see cref="ArgumentException.ParamName"/> is <c>window</c>.
     /// </exception>
     public void Register(WindowDefinition window)
     {
@@ -277,6 +288,18 @@ public sealed class WindowManager
         if (panel < 0)
         {
             throw new ArgumentException(UnknownPanelMessage, nameof(window));
+        }
+
+        // The panel rule: one panel sits in one window or in one mode slot. The manager claims the panel at the end
+        // of a successful register, and no call frees it.
+        if (Ui.IsPanelInMode(panel))
+        {
+            throw new ArgumentException(ModeHoldsPanelMessage, nameof(window));
+        }
+
+        if (Ui.IsPanelInWindow(panel))
+        {
+            throw new ArgumentException(WindowHoldsPanelMessage, nameof(window));
         }
 
         // Check 7 resolves every listed mode name before the first change, so a rejected register changes nothing.
@@ -323,6 +346,7 @@ public sealed class WindowManager
         commands.Register(open, s_open, entry);
         commands.Register(close, s_close, entry);
         commands.Register(toggle, s_toggle, entry);
+        Ui.ClaimPanel(panel);
         _entries[_count] = entry;
         _count++;
     }
