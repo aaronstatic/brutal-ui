@@ -1,0 +1,471 @@
+{
+  "schema": 1,
+  "beastModeVersion": "6.5.2",
+  "harness": "opencode",
+  "harnessRoot": ".opencode",
+  "generated": "2026-12-22T06:23:03.969Z",
+  "files": [
+    {
+      "destination": ".opencode/skills/audit-feature/SKILL.md",
+      "source": "templates/skills/audit-feature/SKILL.md",
+      "sha256": "f5ff4715c3952ca9728df612bfdb26eaf65e00127ec692f9654f90c90ee5bbe5",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/audit-feature.md",
+      "source": "templates/skills/audit-feature/SKILL.md",
+      "sha256": "d193bbd70ca7240927f77d9aec7502bf2901a05cdfbd77d54b22d89e8c8d804e",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/autorun-epic/SKILL.md",
+      "source": "templates/skills/autorun-epic/SKILL.md",
+      "sha256": "d9ee3de8cbd6d71072cb5c8d1c9e72821caff860b774acc7d6ab0e75bca9a5e4",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/autorun-epic.md",
+      "source": "templates/skills/autorun-epic/SKILL.md",
+      "sha256": "92b5ace8479b63838ddf8e58bb1f5f1d5b389a4ced53211536643086da1b4e18",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/autorun-feature/SKILL.md",
+      "source": "templates/skills/autorun-feature/SKILL.md",
+      "sha256": "19956952e59218037cc1231b65d81b6bc124ca08f9b7e44013a0e6a89c444d27",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/autorun-feature.md",
+      "source": "templates/skills/autorun-feature/SKILL.md",
+      "sha256": "2844a1fe06863d733273d3dbfd51f8718299ffaeda07a921a20e6dadf44a8345",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/continue-feature/SKILL.md",
+      "source": "templates/skills/continue-feature/SKILL.md",
+      "sha256": "403da6d227849f5245a7d7e8c8267739acf80f12123814d884e3ad7a1871d8f3",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/continue-feature.md",
+      "source": "templates/skills/continue-feature/SKILL.md",
+      "sha256": "5de0932a1b2dbe6fa9e2350f50b1ff8f637d7d73b94224c422944ec42b32c8e7",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/create-epic/SKILL.md",
+      "source": "templates/skills/create-epic/SKILL.md",
+      "sha256": "774f88de09aaf956a48d5664007f8a72688b38cae665e75a2c9e01571fcf8534",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/create-epic.md",
+      "source": "templates/skills/create-epic/SKILL.md",
+      "sha256": "d6301714a3c004704f7dd0b4e91917d434b58d113312b22453212ee6325d2870",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/discover-feature/SKILL.md",
+      "source": "templates/skills/discover-feature/SKILL.md",
+      "sha256": "cfc3e08906abe2700d7bf2affd44be0d3a10f64a81a22a01b824da0e37d50432",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/discover-feature.md",
+      "source": "templates/skills/discover-feature/SKILL.md",
+      "sha256": "d8d2ad58154f24c44c7f823e72b07e681c38358dcc38c1c6db86b1b542c3f697",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/evaluate-feature/SKILL.md",
+      "source": "templates/skills/evaluate-feature/SKILL.md",
+      "sha256": "a1abc3a302699712a15606bc2bdb93cd0c1bab4d0ce46de48c2d8486b64f2b2d",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/evaluate-feature.md",
+      "source": "templates/skills/evaluate-feature/SKILL.md",
+      "sha256": "9c315f4d3e69f249a3a90dcf8ef5941b021ac7ea260eb0d39b73a6066525688f",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/fix-bug/SKILL.md",
+      "source": "templates/skills/fix-bug/SKILL.md",
+      "sha256": "1ca1227cdc4deccc37d459a7b4d69d5409ae227df6dc7e6035c0d3859dbd0993",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/fix-bug.md",
+      "source": "templates/skills/fix-bug/SKILL.md",
+      "sha256": "5adf61be1373395d4c3a2951c7d9b08b5781d18307a35028beac106664602972",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/fix-feature/SKILL.md",
+      "source": "templates/skills/fix-feature/SKILL.md",
+      "sha256": "e1db6d416f13667c190a326d6f0afa49119c9c24e6c84ee546f32b797f695319",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/fix-feature.md",
+      "source": "templates/skills/fix-feature/SKILL.md",
+      "sha256": "43ca59e643ebeb7dd1da9b4ee11fdfba2ccff636fa337fa8f9f380016e61ca65",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/orca-epic/SKILL.md",
+      "source": "templates/skills/orca-epic/SKILL.md",
+      "sha256": "14c8855cdb4d93894f62a5c665fd86235f5162af19e5bfdc018aeb06f06c2af9",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/orca-epic.md",
+      "source": "templates/skills/orca-epic/SKILL.md",
+      "sha256": "8ce2b9f5628014e91689ddb48bef27d21e90f284bd13be8dcbd5d05945079e4c",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/orca-feature/SKILL.md",
+      "source": "templates/skills/orca-feature/SKILL.md",
+      "sha256": "41e80820c9b3dd918cd099e1f6b0fb20fe7633e8c14df77210e9a7cd242ba1ac",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/orca-feature.md",
+      "source": "templates/skills/orca-feature/SKILL.md",
+      "sha256": "6619826d2a1e08188600a5e68d10d9bfb2ff973a60d5780c809dd63c489e681f",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/orca-setup/SKILL.md",
+      "source": "templates/skills/orca-setup/SKILL.md",
+      "sha256": "a2e89a136a1a59122daa391c3495fdef4c049449bb9373b88f8bb2598a03c5e9",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/orca-setup.md",
+      "source": "templates/skills/orca-setup/SKILL.md",
+      "sha256": "a27ca2f0cb94ad5cbfd00320154be3f98122ddf0b3dc46ea77678d81e89f0842",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/plan-epic/SKILL.md",
+      "source": "templates/skills/plan-epic/SKILL.md",
+      "sha256": "9c95f88665f4ec6441b35715f172fab521f8e8cec6788e2e4fbd7265711a0846",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/plan-epic.md",
+      "source": "templates/skills/plan-epic/SKILL.md",
+      "sha256": "0c9cd7da8c115f73138541923445c5d2473e764dd017365299f5db9bce500d4f",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/plan-feature/SKILL.md",
+      "source": "templates/skills/plan-feature/SKILL.md",
+      "sha256": "15a19782ac14ecc3198e439da05c28390ed44c3e26e2e734dbe1fd0f5cde8970",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/plan-feature.md",
+      "source": "templates/skills/plan-feature/SKILL.md",
+      "sha256": "ba5b4c0b3c3dd299261ce59c6b14913ca5db8f4758ff4ac07d4280faf8f11700",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/proceed/SKILL.md",
+      "source": "templates/skills/proceed/SKILL.md",
+      "sha256": "cdde50d7e570a73b8af99d09e04d22b4a10bab975f4ca44f42b143f82fdea7bb",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/proceed.md",
+      "source": "templates/skills/proceed/SKILL.md",
+      "sha256": "0c01e62775fdae58d9b0295f66a21dc8ddaa7af5ee7bd37e36921c2abf3b55af",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/proceed-advanced/SKILL.md",
+      "source": "templates/skills/proceed-advanced/SKILL.md",
+      "sha256": "bd5b9875ebbabe41da03058c1a53917e2f16653e1c6060100871a07cfd3fa37d",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/proceed-advanced.md",
+      "source": "templates/skills/proceed-advanced/SKILL.md",
+      "sha256": "296b224ef439c54d9ce51001fa1428e25e98063f2a21a0ddd67296042073691c",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/review-epic/SKILL.md",
+      "source": "templates/skills/review-epic/SKILL.md",
+      "sha256": "65efe7668d291c5846df62602b0fbe6427269f9c6229646b2481932c5e5c869a",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/review-epic.md",
+      "source": "templates/skills/review-epic/SKILL.md",
+      "sha256": "2a3a9f268836d82f36cf321df3110ff988cbf6ea523bc8988883c0c46b5e01ce",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/review-feature/SKILL.md",
+      "source": "templates/skills/review-feature/SKILL.md",
+      "sha256": "b47371299839be637ff33261dc9f458dec08160f3707211188c1ef1ff6eff9d6",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/review-feature.md",
+      "source": "templates/skills/review-feature/SKILL.md",
+      "sha256": "54017cfbf8c617c244d40dddb31e252599e57b22ddef3d972e6232abb2fcbf6a",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/review-mobile/SKILL.md",
+      "source": "templates/skills/review-mobile/SKILL.md",
+      "sha256": "e32fa504883f5cbfc2385bca9a3f57be687c17477faaa964201b8db8575dee30",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/review-mobile.md",
+      "source": "templates/skills/review-mobile/SKILL.md",
+      "sha256": "7a7eca346e98e8e439a790c770e1296889ee4e2d85d8616c9700879a4a99e0c3",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/review-pr/SKILL.md",
+      "source": "templates/skills/review-pr/SKILL.md",
+      "sha256": "d09f195967a3e6aa9841729c4756415a639f200e4adfb23c77113a489d97f80e",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/review-pr.md",
+      "source": "templates/skills/review-pr/SKILL.md",
+      "sha256": "362cbbb4b9916867686763b25b5aa161177e7cbf3bad5abf23d228f3a9ef190f",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/review-session/SKILL.md",
+      "source": "templates/skills/review-session/SKILL.md",
+      "sha256": "225f44edf3ae6bbd03affabe500571df98f16a3469ab278c72f4ec4edad45014",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/review-session.md",
+      "source": "templates/skills/review-session/SKILL.md",
+      "sha256": "9a816973f423b5568589217d0d1990559267711522793838c3497e376fa36b06",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/review-ui/SKILL.md",
+      "source": "templates/skills/review-ui/SKILL.md",
+      "sha256": "556cc552d401a7cb57bb5f7189962f47150c4c24a9a80da2bf4db6c9bdf675fb",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/review-ui.md",
+      "source": "templates/skills/review-ui/SKILL.md",
+      "sha256": "311175d05e751d3e60d9205848a620af0cfb1de5ddfbb5755ff27bc1211d707e",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/review-ux/SKILL.md",
+      "source": "templates/skills/review-ux/SKILL.md",
+      "sha256": "fc71f3ae9ef30d9afc17e0b101e71836bab6b8996c9e93fc1bfd9fb588ee6894",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/review-ux.md",
+      "source": "templates/skills/review-ux/SKILL.md",
+      "sha256": "00da3db6b3dc0482b8517b13abea87767809cf464830cc57d2121e3c63ec20dd",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/start-feature/SKILL.md",
+      "source": "templates/skills/start-feature/SKILL.md",
+      "sha256": "a391dae889ef5fdae1a4df257396e1148e58b21a31cbfdf3d56ab5224463e490",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/start-feature.md",
+      "source": "templates/skills/start-feature/SKILL.md",
+      "sha256": "f3f897f41387fd0f249dc2659826678482733d5525d533072dcd2cc4c9870524",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/suggest-epic/SKILL.md",
+      "source": "templates/skills/suggest-epic/SKILL.md",
+      "sha256": "6c5c75ff61b402a6129989b81c1316253297d07a49af36340f3427b4cd2f57e3",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/suggest-epic.md",
+      "source": "templates/skills/suggest-epic/SKILL.md",
+      "sha256": "b2d52b303e6cec3ed2b1a646cbf56cf99bb039fa9623036a07e8720cd62787da",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/suggest-feature/SKILL.md",
+      "source": "templates/skills/suggest-feature/SKILL.md",
+      "sha256": "bf6f36ef19a4cb015b13e073563328a2ee357f7c17802d7eae6e499916930cc8",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/suggest-feature.md",
+      "source": "templates/skills/suggest-feature/SKILL.md",
+      "sha256": "98788033f9c595b77930d1ba3cdcf26f856dae44cdcf4145f83167cd8d689720",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/token-report/SKILL.md",
+      "source": "templates/skills/token-report/SKILL.md",
+      "sha256": "e0ce331ff2fbe0e77800ecfa580a81118664c01cc026db8e8a66d8d685fd6c68",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/token-report.md",
+      "source": "templates/skills/token-report/SKILL.md",
+      "sha256": "283a2703456c503ade0f7e5c43174020e2a48435cbedaf1d568257a6073c02f7",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/update-epic/SKILL.md",
+      "source": "templates/skills/update-epic/SKILL.md",
+      "sha256": "2e751cacee1267396afe9d7b9267aea03ba872bd40a645ac46ba37176e948a6e",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/update-epic.md",
+      "source": "templates/skills/update-epic/SKILL.md",
+      "sha256": "542a63b4fbca3efc4b50100a67c020e9148c1bb792a796bcd9aa3d8167fed2f8",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/update-feature/SKILL.md",
+      "source": "templates/skills/update-feature/SKILL.md",
+      "sha256": "c86520061d30a92d3b38d74d5ebe53870d454d51b37d57a0cb5cb605b3c575b4",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/update-feature.md",
+      "source": "templates/skills/update-feature/SKILL.md",
+      "sha256": "bd323372303168e957a631f15805c7903b5bdcba62531679c632fe6f1a0c43af",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/update-master/SKILL.md",
+      "source": "templates/skills/update-master/SKILL.md",
+      "sha256": "ffe573ed5e058141d61d2a227be7d8975c111521042fcbf96bbca2c55ca6546f",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/update-master.md",
+      "source": "templates/skills/update-master/SKILL.md",
+      "sha256": "f9954211a573fa261de364ed041cc72079cf5a130c5fc492279b76409476cb8d",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/agents/feature-orchestrator.md",
+      "source": "templates/agents/feature-orchestrator.md",
+      "sha256": "83efb19ec41fb8cf7b2c15aa99a932fc54185cd2156c706dbcc05c81d8c3b5a2",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/agents/solution-architect.md",
+      "source": "templates/agents/solution-architect.md",
+      "sha256": "75fc44f03603282d46f1d7d272eb0b9ec7b7e0142ae01c1a4a7d1d6f308e2b57",
+      "owned": true
+    },
+    {
+      "destination": ".beast-mode/templates/context.md",
+      "source": "templates/dev-docs/context.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    },
+    {
+      "destination": ".beast-mode/templates/epic-overview.md",
+      "source": "templates/dev-docs/epic-overview.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    },
+    {
+      "destination": ".beast-mode/templates/epic-requirements.md",
+      "source": "templates/dev-docs/epic-requirements.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    },
+    {
+      "destination": ".beast-mode/templates/human-testing.md",
+      "source": "templates/dev-docs/human-testing.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    },
+    {
+      "destination": ".beast-mode/templates/implementation.md",
+      "source": "templates/dev-docs/implementation.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    },
+    {
+      "destination": ".beast-mode/templates/inbox.md",
+      "source": "templates/dev-docs/inbox.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    },
+    {
+      "destination": ".beast-mode/templates/tasks.md",
+      "source": "templates/dev-docs/tasks.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    },
+    {
+      "destination": ".beast-mode/agent-structure-example.md",
+      "source": "templates/formats/agent-structure-example.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    },
+    {
+      "destination": ".beast-mode/epic-resolution.md",
+      "source": "templates/formats/epic-resolution.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    },
+    {
+      "destination": ".beast-mode/interview.md",
+      "source": "templates/formats/interview.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    },
+    {
+      "destination": ".beast-mode/mission-statement-template.md",
+      "source": "templates/formats/mission-statement-template.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    },
+    {
+      "destination": ".beast-mode/orca-coordinator.md",
+      "source": "templates/formats/orca-coordinator.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    },
+    {
+      "destination": ".beast-mode/phase-handoff.md",
+      "source": "templates/formats/phase-handoff.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    },
+    {
+      "destination": ".beast-mode/technical-design-template.md",
+      "source": "templates/formats/technical-design-template.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    },
+    {
+      "destination": ".beast-mode/tool-rules.md",
+      "source": "templates/formats/tool-rules.md",
+      "owned": false,
+      "reason": "the file already existed at install time"
+    }
+  ]
+}

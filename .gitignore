@@ -4,6 +4,7 @@
 .beast-mode/briefs/
 .agents/.beast-mode-backup-*/
 .agent/.beast-mode-backup-*/
+.opencode/.beast-mode-backup-*/
 
 # .NET
 bin/

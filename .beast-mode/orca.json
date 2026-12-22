@@ -1,25 +1,29 @@
 {
   "version": 1,
   "agents": {
-    "dsh": {
-      "command": "dsh-personal"
-    },
-    "claude-fable": {
+    "claude-opus": {
       "harness": "claude",
-      "args": [
-        "--model",
-        "claude-fable-5-2"
-      ]
+      "model": "opus",
+      "effort": "medium"
+    },
+    "claude-sonnet": {
+      "harness": "claude",
+      "model": "sonnet",
+      "effort": "medium"
+    },
+    "opencode-flash": {
+      "harness": "opencode",
+      "model": "qwen-token-plan/qwen3.8-flash"
     }
   },
   "orchestration": {
     "stages": {
-      "plan": "claude-fable",
-      "implement": "dsh",
-      "implementAdvanced": "claude",
-      "verify": "dsh",
-      "review": "claude",
-      "docs": "dsh"
+      "plan": "claude-opus",
+      "implement": "opencode-flash",
+      "implementAdvanced": "claude-sonnet",
+      "verify": "opencode-flash",
+      "review": "claude-opus",
+      "docs": "opencode-flash"
     },
     "commit": "phase",
     "concurrent": true,

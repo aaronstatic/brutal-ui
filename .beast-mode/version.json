@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "beastModeVersion": "6.5.2",
-  "generated": "2026-12-22T05:55:51.916Z",
+  "generated": "2026-12-22T06:23:03.972Z",
   "harnesses": {
     "antigravity": {
       "harnessRoot": ".agent",
@@ -20,6 +20,12 @@
       "version": "6.5.2",
       "installed": "2026-11-07T18:24:37.146Z",
       "updated": "2026-12-22T05:55:51.916Z"
+    },
+    "opencode": {
+      "harnessRoot": ".opencode",
+      "version": "6.5.2",
+      "installed": "2026-12-22T06:23:03.972Z",
+      "updated": "2026-12-22T06:23:03.972Z"
     }
   }
 }
