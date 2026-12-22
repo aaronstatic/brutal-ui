@@ -152,7 +152,7 @@ foreach (DefinitionError error in result.Errors)
     Console.Error.WriteLine(error.ToString());                      // one line per fault, exit 1
 }
 
-IReadOnlyList<PanelController> controllers = result.RegisterTo(manager);   // panels, then layouts, then modes
+IReadOnlyList<PanelController> controllers = result.RegisterTo(manager);   // panels, then layouts, then modes, then windows
 ```
 
 A game with its own `[TemplateElement]` types references `BrutalUi.Markup` and adds the generator analyzer line to its project, because the packed `BrutalUi.Framework` package excludes the Markup analyzers.

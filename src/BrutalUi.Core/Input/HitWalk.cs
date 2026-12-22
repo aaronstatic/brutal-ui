@@ -125,7 +125,7 @@ internal static class HitWalk
     /// <summary>
     /// Finds the top-most element whose border box holds a point.
     /// </summary>
-    /// <param name="roots">The roots in the order of add.</param>
+    /// <param name="roots">The roots in the order of <see cref="UiContext.Roots"/>.</param>
     /// <param name="point">The point in viewport pixels.</param>
     /// <param name="stack">The frame stack. The walk replaces it with a larger array when it is full.</param>
     /// <returns>The hit element, or <see langword="null"/> when no element holds the point.</returns>

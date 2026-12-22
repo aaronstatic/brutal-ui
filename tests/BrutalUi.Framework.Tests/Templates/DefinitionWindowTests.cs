@@ -24,7 +24,7 @@ namespace BrutalUi.Framework.Tests;
 /// </para>
 /// <para>
 /// One <see cref="DefinitionLoader"/> serves one <see cref="TemplateLoader"/>, so each load makes its own pair.
-/// The <c>RegisterTo</c> test creates a manager the way <c>DefinitionParityTests</c> does.
+/// The <c>RegisterTo</c> tests create a manager the way <c>DefinitionParityTests</c> does.
 /// </para>
 /// </remarks>
 public sealed class DefinitionWindowTests
@@ -260,11 +260,13 @@ public sealed class DefinitionWindowTests
     }
 
     /// <summary>
-    /// <c>RegisterTo</c> with two windows throws nothing and gives one controller for each panel: it registers no
-    /// window until the window-manager feature adds that step.
+    /// <c>RegisterTo</c> on a manager with a <c>WindowManager</c> gives one controller for each panel and registers
+    /// both windows: each name opens with its content. Before the first mode the listed window <c>chat</c> stays
+    /// hidden and records open (A7), so the test applies the mode <c>play</c> with one update before it asserts
+    /// <c>IsShown</c>.
     /// </summary>
     [Fact]
-    public void RegisterToWithAWindowGivesOneControllerPerPanel()
+    public void RegisterToWithAWindowManagerRegistersBothWindows()
     {
         const string Text = """
             <ui:Definitions xmlns:ui="brutal-ui">
@@ -279,13 +281,90 @@ public sealed class DefinitionWindowTests
         DefinitionLoadResult result = Load(CreateLoader(), Text);
         Assert.True(result.Succeeded);
 
-        UiManager ui = CreateManager(CreateContext());
+        UiContext context = CreateContext();
+        UiManager ui = CreateManager(context);
+        WindowManager windows = new(new WindowManager.CreateInfo { Ui = ui });
         IReadOnlyList<PanelController> controllers = result.RegisterTo(ui);
 
-        Assert.Equal(result.Panels.Count, controllers.Count);
         Assert.Equal(2, controllers.Count);
         Assert.NotNull(controllers[0]);
         Assert.NotNull(controllers[1]);
+
+        // Each window member accepts the two names, so both records registered. Each open builds the content root.
+        windows.Open("chat"u8);
+        windows.Open("bag"u8);
+        Assert.True(windows.IsOpen("chat"u8));
+        Assert.True(windows.IsOpen("bag"u8));
+        Assert.NotNull(windows.GetChrome("chat"u8).Content);
+        Assert.NotNull(windows.GetChrome("bag"u8).Content);
+        Assert.True(windows.GetChrome("chat"u8).Title.SequenceEqual("Chat"u8));
+
+        // A7: before the first mode, the window with a list stays hidden, and the window with no list shows.
+        Assert.False(windows.IsShown("chat"u8));
+        Assert.True(windows.IsShown("bag"u8));
+
+        // SetMode takes the target, and the update runs the diff with its window step: chat lists play, and bag
+        // lists no mode, so both stand in the layer after it.
+        ui.SetMode("play"u8);
+        context.Update(0f);
+        Assert.True(windows.IsShown("chat"u8));
+        Assert.True(windows.IsShown("bag"u8));
+    }
+
+    /// <summary>
+    /// <c>RegisterTo</c> on a manager with no <c>WindowManager</c> throws <see cref="InvalidOperationException"/>
+    /// with the full message for the two-window text and registers nothing: the panel name of the text stays free.
+    /// The same manager without a window manager still takes each record of a text with no window: one controller
+    /// for each panel, and the mode of the text applies.
+    /// </summary>
+    [Fact]
+    public void RegisterToWithoutAWindowManagerThrowsAndANoWindowTextStillRegisters()
+    {
+        const string WindowText = """
+            <ui:Definitions xmlns:ui="brutal-ui">
+            <ui:Panel name="chat.panel" slot="none" template="bag.panel" />
+            <ui:Panel name="bag.panel" slot="none" template="bag.panel" />
+            <ui:Layout name="game" template="game.layout" />
+            <ui:Mode name="play" layout="game" />
+            <ui:Window name="chat" panel="chat.panel" title="Chat"><ui:ModeRef name="play" /></ui:Window>
+            <ui:Window name="bag" panel="bag.panel" title="Bag" />
+            </ui:Definitions>
+            """;
+        const string PlainText = """
+            <ui:Definitions xmlns:ui="brutal-ui">
+            <ui:Panel name="chat.panel" slot="none" template="bag.panel" />
+            <ui:Panel name="bag.panel" slot="none" template="bag.panel" />
+            <ui:Layout name="game" template="game.layout" />
+            <ui:Mode name="play" layout="game" />
+            </ui:Definitions>
+            """;
+        DefinitionLoadResult windowResult = Load(CreateLoader(), WindowText);
+        Assert.True(windowResult.Succeeded);
+
+        UiManager ui = CreateManager(CreateContext());
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => windowResult.RegisterTo(ui));
+        Assert.Equal(
+            "The definitions hold a window, and the UiManager has no window manager. Create a WindowManager for the UiManager before RegisterTo.",
+            error.Message);
+
+        // The check sits before the panels, so the name of one text panel stays free.
+        PanelController free = ui.Register(new PanelDefinition("chat.panel"u8, "none"u8, static _ => new Element()));
+        Assert.NotNull(free);
+
+        // A manager with no window manager still takes each record of a text with no window.
+        DefinitionLoadResult plainResult = Load(CreateLoader(), PlainText);
+        Assert.True(plainResult.Succeeded);
+        UiContext plainContext = CreateContext();
+        UiManager plain = CreateManager(plainContext);
+        IReadOnlyList<PanelController> plainControllers = plainResult.RegisterTo(plain);
+
+        Assert.Equal(2, plainControllers.Count);
+
+        // The update runs the diff, so the mode of the text is current after it.
+        plain.SetMode("play"u8);
+        plainContext.Update(0f);
+        Assert.True(plain.CurrentMode!.Name.SequenceEqual("play"u8));
     }
 
     /// <summary>Compares two window records getter by getter, because the generated equality compares the name

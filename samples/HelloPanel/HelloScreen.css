@@ -23,8 +23,9 @@
  * the slider, of the scroll view, and of the text field.
  *
  * The six window rules close the sheet. The WindowChrome rule gives the size, the border, and the fill of the
- * demo window of the --window flag. The four class rules style the parts that the window constructor builds.
- * The sheet reaches the window by the type WindowChrome, so the layer holds no class.
+ * demo windows of the --window flag. The four class rules style the parts that the window constructor builds.
+ * The sheet reaches each window by the type WindowChrome. WindowManager gives its layer the class window-layer, and
+ * this sheet needs no rule for it.
  */
 
 :root {
@@ -287,7 +288,7 @@ TextField:focus {
 }
 
 /*
- * The demo window of the --window flag. The element sets its inline position and column direction. This rule gives
+ * The demo windows of the --window flag. The element sets its inline position and column direction. This rule gives
  * the size, the border, and the fill. Right and Bottom are Auto inline, so a drag moves the window and sizes nothing.
  */
 WindowChrome {

@@ -1,46 +1,62 @@
 using System;
 using System.Globalization;
+using Brutal.GlfwApi;
 using Brutal.Numerics;
 using BrutalUi.Core;
+using BrutalUi.Framework;
 
 namespace HelloPanel;
 
 /// <summary>
-/// The demo window of the <c>--window</c> flag: one layer root that holds one <see cref="WindowChrome"/> with a
-/// title and one label as content.
+/// The demo windows of the <c>--window</c> flag: a window that shows its own size, and a window with a note. A
+/// <see cref="WindowManager"/> holds both.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The layer is a plain root with <see cref="Element.IsPickable"/> set to <see langword="false"/>, like the layout
-/// root of <c>UiManager</c>. The window sits at (760, 120), right of the panels. The sheet gives the size, the
-/// border, and the fill of the window and the look of each part. The content label is not pickable, so a press on
-/// it reaches the content area and starts no drag. The create-info sets the code minimum to 240 x 120, so a drag
-/// of an edge stops there.
+/// The windows <c>hello.size</c> at (700, 140) and <c>hello.notes</c> at (860, 240) sit right of the panels and
+/// overlap. <c>hello.notes</c> opens last, so it starts in front. The sheet gives the size, the border, and the fill of
+/// each window and the look of each part. A content label is not pickable, so a press on it reaches the content area
+/// and starts no drag. The definition of <c>hello.size</c> sets the minimum to 240 x 120, so a drag of an edge stops
+/// there.
 /// </para>
 /// <para>
-/// <c>Program.RunFrames</c> adds <see cref="Layer"/> with <see cref="UiContext.AddRoot(Element)"/> right after
-/// frame 0. <c>UiManager</c> adds its layout root in the first <see cref="UiContext.Update(float)"/>, so an earlier
-/// add puts this layer below the panels. The draw runs the roots in the order of the add, and the hit walk reads
-/// them in reverse. The window is therefore above each panel, and a press on the title bar reaches the bar.
+/// The <see cref="WindowManager"/> keeps its layer above the layout root of the <see cref="UiManager"/>, so the windows
+/// are above each panel in each mode. A person presses the rear window to bring it to the front, drags a title bar to
+/// move a window, and drags an edge or a corner to resize it. <see cref="WindowChrome"/> holds the drag and resize
+/// rules. The class sets <see cref="WindowChrome.Resized"/> of <c>hello.size</c> to <see cref="ShowSize"/>, which writes
+/// the new size into the content label.
 /// </para>
 /// <para>
-/// A person drags the title bar to move the window, and drags an edge or a corner to resize it.
-/// <see cref="WindowChrome"/> holds the drag and resize rules. The class sets <see cref="WindowChrome.Resized"/>
-/// to <see cref="ShowSize"/>, which writes the new size into the content label. A person clicks the close button
-/// to hide the window: the class sets <see cref="WindowChrome.CloseRequested"/>, and that handler writes
-/// <see cref="Display.None"/> into the inline display of the window. The window never closes itself, and the layer
-/// keeps its child, so a game can show the window again with <see cref="Display.Flex"/>.
+/// Each title bar holds an <c>X</c> close button. <see cref="WindowManager"/> holds one close handler, so a click
+/// closes the window and the chrome keeps its content, its place, and its size. The constructor also adds the action
+/// <c>hello.window</c> to the map for the command <c>window.toggle.hello.size</c> and binds it to <c>F3</c>. F3
+/// closes <c>hello.size</c> when it is open, and brings it back in front at the same place and size when it is closed.
+/// A run without <c>--window</c> builds no <see cref="HelloWindow"/>, so it adds no action and no bind. The bind
+/// lands in the default scheme, as the <c>F1</c> and <c>F2</c> binds of <see cref="HelloModes"/> do.
+/// </para>
+/// <para>
+/// The mode rule: the definition of <c>hello.notes</c> lists the mode <c>hello.main</c>, and <c>hello.size</c> lists no
+/// mode. The window step of the mode diff hides <c>hello.notes</c> in <c>hello.detail</c> and shows it again in
+/// <c>hello.main</c>, at its place in the stack. The window keeps its content, its place, and its size, and the hide and
+/// the show report nothing. The <c>F1</c> action of <see cref="HelloModes"/> runs the switch. The constructor opens the
+/// windows before the first mode applies, so <c>hello.notes</c> joins the layer at the first update.
 /// </para>
 /// </remarks>
 internal sealed class HelloWindow
 {
-    /// <summary>The title text of the window.</summary>
-    private const string WindowTitle = "Demo Window";
+    /// <summary>The text of the label in <c>hello.size</c>.</summary>
+    private const string SizeText = "Drag an edge, a corner, or the title bar.";
 
-    /// <summary>The text of the content label.</summary>
-    private const string ContentText = "Drag an edge, a corner, or the title bar.";
+    /// <summary>The text of the label in <c>hello.notes</c>.</summary>
+    private const string NotesText = "Press a window to bring it to the front.";
 
-    /// <summary>The smallest size that a resize gives, from code: 240 x 120 pixels.</summary>
+    /// <summary>The start position of <c>hello.size</c> in viewport pixels, right of the panels.</summary>
+    private static readonly float2 SizePosition = new(700f, 140f);
+
+    /// <summary>The start position of <c>hello.notes</c> in viewport pixels. The window covers a part of <c>hello.size</c>.</summary>
+    private static readonly float2 NotesPosition = new(860f, 240f);
+
+    /// <summary>The smallest size that a resize gives to <c>hello.size</c>, from code: 240 x 120 pixels.</summary>
     private static readonly float2 CodeMinimumSize = new(240f, 120f);
 
     /// <summary>The prefix of the size text.</summary>
@@ -54,44 +70,57 @@ internal sealed class HelloWindow
     /// </summary>
     private static readonly byte[] SizeScratch = new byte[32];
 
-    /// <summary>The start position of the window in viewport pixels, right of the panels.</summary>
-    private static readonly float2 WindowPosition = new(760f, 120f);
-
     /// <summary>
-    /// Builds the window, its content label, its close and resize handlers, and its layer. Call this at build
-    /// time, before the frame loop. The drag and the resize live in the window parts, and the class adds only the
-    /// two report handlers.
+    /// Registers the two content panels, creates the window manager, registers and opens the two windows, and binds F3
+    /// of the <c>hello.size</c> toggle. Call this at build time, before the frame loop, because each open runs a panel
+    /// factory.
     /// </summary>
-    internal HelloWindow()
+    /// <param name="ui">The manager of the panels. It must have no window manager.</param>
+    /// <param name="map">The action map of the sample. The method adds the <c>hello.window</c> action to it.</param>
+    internal HelloWindow(UiManager ui, UiActionMap map)
     {
-        WindowChrome window = new(new WindowChrome.CreateInfo
+        // No mode mounts these panels, so the default slot names no slot.
+        ui.Register(new PanelDefinition("hello.size.panel"u8, "none"u8, static _ => NewLabel(SizeText)));
+        ui.Register(new PanelDefinition("hello.notes.panel"u8, "none"u8, static _ => NewLabel(NotesText)));
+
+        WindowManager windows = new(new WindowManager.CreateInfo { Ui = ui });
+        windows.Register(new WindowDefinition(new WindowDefinition.CreateInfo
         {
-            Title = WindowTitle,
-            Position = WindowPosition,
+            Name = "hello.size"u8,
+            Panel = "hello.size.panel"u8,
+            Title = "Demo Window"u8,
+            DefaultPosition = SizePosition,
             MinimumSize = CodeMinimumSize,
-        });
-        window.CloseRequested = HideWindow;
-        window.Resized = ShowSize;
+        }));
+        windows.Register(new WindowDefinition(new WindowDefinition.CreateInfo
+        {
+            Name = "hello.notes"u8,
+            Panel = "hello.notes.panel"u8,
+            Title = "Notes"u8,
+            DefaultPosition = NotesPosition,
 
-        Label content = new(new Label.CreateInfo { Text = ContentText }) { IsPickable = false };
-        window.Content = content;
+            // The mode list. hello.notes shows in hello.main only, so F1 hides it and F1 again brings it back at
+            // its place in the stack. hello.size keeps no list, so it shows in each mode.
+            Modes = [new WindowMode(HelloModes.MainName)],
+        }));
+        windows.GetChrome("hello.size"u8).Resized = ShowSize;
 
-        Layer = new Element { IsPickable = false };
-        Layer.Children.Add(window);
+        // The F3 toggle. Register gave the command registry of the panel context the three commands of
+        // hello.size, and the panel context shares the registry of the map. F3 closes the window and opens it again
+        // in front, at the place and with the size it had.
+        map.AddAction("hello.window"u8, "window.toggle.hello.size"u8);
+        map.BindKey("hello.window"u8, (int)GlfwKey.F3);
+
+        windows.Open("hello.size"u8);
+        windows.Open("hello.notes"u8);
     }
 
-    /// <summary>Gets the layer root. <c>Program.RunFrames</c> adds it to the context after frame 0.</summary>
-    internal Element Layer { get; }
-
-    /// <summary>
-    /// The close handler. It writes <see cref="Display.None"/> into the inline display of the window, so the
-    /// window takes no space, shows nothing, and catches no input. The delegate is static, so the build allocates
-    /// nothing.
-    /// </summary>
-    /// <param name="window">The window that was closed.</param>
-    private static void HideWindow(WindowChrome window)
+    /// <summary>Creates a content label that is not pickable.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The label.</returns>
+    private static Label NewLabel(string text)
     {
-        window.Inline.Display = Display.None;
+        return new Label(new Label.CreateInfo { Text = text }) { IsPickable = false };
     }
 
     /// <summary>
