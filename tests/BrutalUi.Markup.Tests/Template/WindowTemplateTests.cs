@@ -18,10 +18,10 @@ namespace BrutalUi.Markup.Tests.Template;
 /// the qualified name after the <c>&lt;</c>, and an attribute error at the first character of the attribute name.
 /// </para>
 /// <para>
-/// <see cref="TreeCompare"/> holds the <see cref="WindowChrome"/> case from task 3.6: it compares
-/// <see cref="WindowChrome.Position"/>, <see cref="WindowChrome.Moved"/>, and
-/// <see cref="WindowChrome.CloseRequested"/>. It compares no inline style, so
-/// <see cref="P:BrutalUi.Core.WindowChrome.Closable"/> is read back in <c>BuiltInTypeTests</c>.
+/// <see cref="TreeCompare"/> holds the <see cref="WindowChrome"/> case from task 3.6, extended by review fix
+/// CR-4: it compares <see cref="WindowChrome.Position"/>, <see cref="WindowChrome.Closable"/>,
+/// <see cref="WindowChrome.Moved"/>, and <see cref="WindowChrome.CloseRequested"/>. <c>BuiltInTypeTests</c> still
+/// reads the <c>closable</c> attribute back on its own.
 /// </para>
 /// </remarks>
 public sealed class WindowTemplateTests

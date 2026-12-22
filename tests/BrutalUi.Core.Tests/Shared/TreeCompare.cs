@@ -246,6 +246,9 @@ internal static class TreeCompare
             string? difference = DiffUnless(
                 expectedWindow.Position.Equals(actualWindow.Position),
                 Diff(path, "Position", Show(expectedWindow.Position), Show(actualWindow.Position)));
+            difference ??= DiffUnless(
+                expectedWindow.Closable == actualWindow.Closable,
+                Diff(path, "Closable", Show(expectedWindow.Closable), Show(actualWindow.Closable)));
             difference ??= SlotDiff(path, "Moved", expectedWindow.Moved, actualWindow.Moved);
             difference ??= SlotDiff(path, "CloseRequested", expectedWindow.CloseRequested, actualWindow.CloseRequested);
             return difference;

@@ -959,7 +959,7 @@ internal static class Program
         // The counter value after the last release of the allocation context, or -1 before the first release.
         long releasedBytes = -1;
 
-        // The demo window of the --window flag. The constructor builds three elements before the first frame.
+        // The demo window of the --window flag. The constructor builds its tree before the first frame.
         HelloWindow? demoWindow = showWindow ? new HelloWindow() : null;
         while (frameLimit == NoFrameLimit || framesRendered < frameLimit)
         {

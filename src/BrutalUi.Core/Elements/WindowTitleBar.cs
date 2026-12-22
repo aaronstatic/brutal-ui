@@ -30,9 +30,9 @@ namespace BrutalUi.Core;
 /// <para>
 /// The disabled rule: a window that holds <see cref="PseudoStates.Disabled"/> starts no drag, continues no drag, and
 /// captures no move. The two <see cref="WidgetInput"/> checks read the bar itself, and the bar's handlers read the
-/// window. A disable during a drag ends the drag at once, and the next move clears the anchor, so re-enabling inside
-/// the same gesture starts no drag from a stale anchor. A disabled window does not disable its close button: the bit
-/// blocks user input on the element that holds it only.
+/// window. A disable during a drag ends the drag at once, and the capture query of the next move clears the anchor,
+/// also when the pointer is off the bar, so re-enabling inside the same gesture starts no drag from a stale anchor.
+/// A disabled window does not disable its close button: the bit blocks user input on the element that holds it only.
 /// </para>
 /// <para>
 /// The bar takes no focus and no key, and it sets no cursor shape. The game adds no child to the bar: the window
@@ -78,13 +78,27 @@ internal sealed class WindowTitleBar : Element, IDragCapture
 
     /// <summary>
     /// Gets a value that tells if the bar takes the moves of its drag: <see langword="true"/> unless the bar or its
-    /// window is disabled.
+    /// window is disabled, or the bar is hidden. A <see langword="false"/> result also clears the grab anchor.
     /// </summary>
     /// <remarks>
-    /// A bar that holds <see cref="PseudoStates.Disabled"/>, or a bar whose window holds it, captures no move. The
-    /// move then walks to the hit.
+    /// The context reads this property for each move while the bar holds the left press, also when the pointer is
+    /// off the bar. A disabled or hidden bar gets no move, so this query is the last place where the bar can clear
+    /// the anchor. The clear stops a re-enable or a show inside the same gesture from dragging from a stale anchor
+    /// (CR-1, Decision 29).
     /// </remarks>
-    bool IDragCapture.CapturesMoves => (States & PseudoStates.Disabled) == 0 && !WindowIsDisabled;
+    bool IDragCapture.CapturesMoves
+    {
+        get
+        {
+            if ((States & PseudoStates.Disabled) != 0 || WindowIsDisabled || !FocusWalk.IsShown(this))
+            {
+                _grab = NoAnchor;
+                return false;
+            }
+
+            return true;
+        }
+    }
 
     /// <summary>Gets the window that this bar moves, for the close handler of the window.</summary>
     internal WindowChrome Window => _window;

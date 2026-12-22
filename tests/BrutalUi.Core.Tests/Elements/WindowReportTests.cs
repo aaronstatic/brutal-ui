@@ -302,6 +302,100 @@ public sealed class WindowReportTests
     }
 
     /// <summary>
+    /// A disable of the window or of the bar inside a drag ends the drag, even when the next move is off the bar.
+    /// A re-enable inside the same gesture sets a fresh anchor on the next move, so the window never jumps to the
+    /// pointer from a stale anchor (CR-1, Decision 29).
+    /// </summary>
+    /// <param name="disableWindow"><see langword="true"/> to disable the window, <see langword="false"/> to disable the bar.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ADisableOffTheBarDuringADragEndsTheDragAndAReEnableSetsAFreshAnchor(bool disableWindow)
+    {
+        WindowTree tree = new();
+        tree.Settle();
+
+        int moved = 0;
+        tree.Window.Moved = _ => moved++;
+
+        // The drag runs: (150, 110) presses, (180, 140) moves to the position (130, 130). The anchor is (50, 10).
+        tree.Context.PushEvent(PointerTree.Down(WindowTree.OverBar, PointerButton.Left));
+        tree.Context.PushEvent(PointerTree.Move(WindowTree.MoveTo));
+        tree.Context.Update(0f);
+        Assert.Equal(new float2(130f, 130f), tree.Window.Position);
+        Assert.Equal(1, moved);
+
+        // The disable during the drag, and the next move off the bar: the bar captures nothing, and no move reaches
+        // it. The capture query must still clear the anchor.
+        Element disabled = disableWindow ? tree.Window : tree.Window.TitleBar;
+        disabled.States |= PseudoStates.Disabled;
+        tree.Context.PushEvent(PointerTree.Move(WindowTree.OverNothing));
+        tree.Context.Update(0f);
+        Assert.Equal(new float2(130f, 130f), tree.Window.Position);
+        Assert.Equal(1, moved);
+
+        // The re-enable: the next move only sets a fresh anchor, at (471, 370) from the shown place (130, 130).
+        // Without the clear, the stale anchor (50, 10) would drag the window to (551, 490).
+        disabled.States &= ~PseudoStates.Disabled;
+        tree.Context.PushEvent(PointerTree.Move(new float2(601f, 500f)));
+        tree.Context.Update(0f);
+        Assert.Equal(new float2(130f, 130f), tree.Window.Position);
+        Assert.Equal(1, moved);
+
+        // The move after that drags from the fresh anchor: (611, 510) minus (471, 370) gives (140, 140).
+        tree.Context.PushEvent(PointerTree.Move(new float2(611f, 510f)));
+        tree.Context.Update(0f);
+        Assert.Equal(new float2(140f, 140f), tree.Window.Position);
+        Assert.Equal(2, moved);
+    }
+
+    /// <summary>
+    /// A <see cref="Display.None"/> on the window inside a drag ends the drag, even when the next move is off the
+    /// bar. A show inside the same gesture sets a fresh anchor on the next move, so the window never jumps to the
+    /// pointer from a stale anchor (CR-1, Decision 29).
+    /// </summary>
+    [Fact]
+    public void AHideOffTheBarDuringADragEndsTheDragAndAShowSetsAFreshAnchor()
+    {
+        WindowTree tree = new();
+        tree.Settle();
+
+        int moved = 0;
+        tree.Window.Moved = _ => moved++;
+
+        // The drag runs to the position (130, 130). The anchor is (50, 10).
+        tree.Context.PushEvent(PointerTree.Down(WindowTree.OverBar, PointerButton.Left));
+        tree.Context.PushEvent(PointerTree.Move(WindowTree.MoveTo));
+        tree.Context.Update(0f);
+        Assert.Equal(new float2(130f, 130f), tree.Window.Position);
+        Assert.Equal(1, moved);
+
+        // The hide during the drag, and the next move off the bar. The capture query reads the shown state after
+        // the last update, so the test settles between the style change and the move.
+        tree.Window.Inline.Display = Display.None;
+        tree.Settle();
+        tree.Context.PushEvent(PointerTree.Move(WindowTree.OverNothing));
+        tree.Context.Update(0f);
+        Assert.Equal(new float2(130f, 130f), tree.Window.Position);
+        Assert.Equal(1, moved);
+
+        // The show: the next move only sets a fresh anchor, at (471, 370) from the shown place (130, 130). Without
+        // the clear, the stale anchor (50, 10) would drag the window to (551, 490).
+        tree.Window.Inline.Display = Display.Flex;
+        tree.Settle();
+        tree.Context.PushEvent(PointerTree.Move(new float2(601f, 500f)));
+        tree.Context.Update(0f);
+        Assert.Equal(new float2(130f, 130f), tree.Window.Position);
+        Assert.Equal(1, moved);
+
+        // The move after that drags from the fresh anchor: (611, 510) minus (471, 370) gives (140, 140).
+        tree.Context.PushEvent(PointerTree.Move(new float2(611f, 510f)));
+        tree.Context.Update(0f);
+        Assert.Equal(new float2(140f, 140f), tree.Window.Position);
+        Assert.Equal(2, moved);
+    }
+
+    /// <summary>
     /// The three <c>SetTitle</c> forms write the title, and a set clears <see cref="WindowChrome.LocalizedTitle"/>.
     /// <see cref="UiContext.RefreshLocalizedText"/> reaches the title label (Decision 17).
     /// </summary>
@@ -405,7 +499,8 @@ public sealed class WindowReportTests
 
     /// <summary>
     /// A sheet rule that hides the button does not change <see cref="WindowChrome.Closable"/>: the property reads
-    /// the inline value only.
+    /// the inline value only. A set to <see langword="true"/> clears that value, so the rule keeps its hold, and a set
+    /// to <see langword="false"/> writes it again (CR-2, Decision 30).
     /// </summary>
     [Fact]
     public void ASheetRuleThatHidesTheButtonChangesNothingOfClosable()
@@ -423,6 +518,57 @@ public sealed class WindowReportTests
         Assert.Equal(new float4(), tree.Window.CloseButton.Layout.Rect);
         Assert.True(tree.Window.Closable);
         Assert.Equal(Display.Flex, tree.Window.CloseButton.Inline.Display);
+        Assert.False(tree.Window.CloseButton.Inline.IsSet(StyleProperty.Display));
+
+        // A set to true writes no inline value, so the button stays hidden: the rule keeps its hold.
+        tree.Window.Closable = true;
+        tree.Settle();
+        Assert.Equal(new float4(), tree.Window.CloseButton.Layout.Rect);
+        Assert.True(tree.Window.Closable);
+        Assert.False(tree.Window.CloseButton.Inline.IsSet(StyleProperty.Display));
+
+        // A set to false writes the inline value, and the button stays hidden.
+        tree.Window.Closable = false;
+        tree.Settle();
+        Assert.Equal(new float4(), tree.Window.CloseButton.Layout.Rect);
+        Assert.False(tree.Window.Closable);
+        Assert.True(tree.Window.CloseButton.Inline.IsSet(StyleProperty.Display));
+
+        // A set back to true clears the inline value again, so the rule holds, and the property stays true.
+        tree.Window.Closable = true;
+        tree.Settle();
+        Assert.Equal(new float4(), tree.Window.CloseButton.Layout.Rect);
+        Assert.True(tree.Window.Closable);
+        Assert.False(tree.Window.CloseButton.Inline.IsSet(StyleProperty.Display));
+    }
+
+    /// <summary>
+    /// A set of <see cref="WindowChrome.Closable"/> to <see langword="false"/> stops every close report at once. The
+    /// input pass runs before the style pass and the layout pass of the same update, so the hit test and the focus
+    /// check still see the shown button: the close handler tests the property instead (CR-3, Decision 30).
+    /// </summary>
+    [Fact]
+    public void ACloseInputBeforeTheNextUpdateReportsNothing()
+    {
+        WindowTree tree = new();
+        tree.Settle();
+        Assert.True(tree.Context.SetFocus(tree.Window.CloseButton));
+
+        int closes = 0;
+        tree.Window.CloseRequested = _ => closes++;
+        int moved = 0;
+        tree.Window.Moved = _ => moved++;
+
+        // No update runs between the set and the input, so the button still holds its old style and its old rect.
+        tree.Window.Closable = false;
+        tree.Context.PushEvent(PointerTree.Down(WindowTree.OverClose, PointerButton.Left));
+        tree.Context.PushEvent(PointerTree.Up(WindowTree.OverClose, PointerButton.Left));
+        tree.Context.PushEvent(PointerTree.Key(UiEventType.KeyDown, WidgetInput.EnterKey, UiModifiers.None));
+        tree.Context.Update(0f);
+
+        Assert.Equal(0, closes);
+        Assert.Equal(0, moved);
+        Assert.Equal(WindowTree.StartPosition, tree.Window.Position);
     }
 
     /// <summary>

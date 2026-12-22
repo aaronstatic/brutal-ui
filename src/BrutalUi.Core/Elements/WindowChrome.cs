@@ -44,7 +44,9 @@ namespace BrutalUi.Core;
 /// The close button: a click on it, or Enter or Space on it, calls <see cref="CloseRequested"/>. The window never
 /// closes itself. The constructor writes one handler into <see cref="Button.Clicked"/> of the button, so add a
 /// handler of your own with <c>+=</c>: a set with <c>=</c> removes the report. Set <see cref="Closable"/> to
-/// <see langword="false"/> to hide the button, so the full bar drags and no close reports come.
+/// <see langword="false"/> to hide the button, so the full bar drags and no close reports come. The handler reads
+/// that property, so a report never comes after a set to <see langword="false"/>. A sheet rule that hides the button
+/// keeps its hold: a set of <see cref="Closable"/> to <see langword="true"/> clears only the inline value.
 /// </para>
 /// <para>
 /// The reports: <see cref="Moved"/> runs after a drag writes a new position, and <see cref="CloseRequested"/> runs
@@ -159,7 +161,7 @@ public sealed class WindowChrome : Element
     /// <summary>Gets the title bar: the drag area of the window.</summary>
     /// <remarks>
     /// The bar holds the title and the close button. The game adds no child to it. Set
-    /// <see cref="PseudoStates.Disabled"/> on the bar, or on the window, or clear it with a sheet, to stop the drag.
+    /// <see cref="PseudoStates.Disabled"/> on the bar or on the window to stop the drag.
     /// </remarks>
     public Element TitleBar => _titleBar;
 
@@ -181,21 +183,34 @@ public sealed class WindowChrome : Element
     /// <remarks>
     /// <para>
     /// <see langword="false"/> writes <see cref="Display.None"/> into the inline <see cref="InlineStyle.Display"/> of
-    /// the button, and <see langword="true"/> restores <see cref="Display.Flex"/>. A hidden button takes no space and
-    /// has a rect of 0, so the clamp gives the full bar as the drag area, and no press hits the button:
-    /// <see cref="CloseRequested"/> stays silent. A display change marks the layout dirty, so the next update lays out
-    /// again.
+    /// the button, and <see langword="true"/> clears that inline value. A member with no inline value reads as
+    /// <see cref="Display.Flex"/>, so the button shows again. A hidden button takes no space and has a rect of 0, so
+    /// the clamp gives the full bar as the drag area, and no press hits the button. A display change marks the layout
+    /// dirty, so the next update lays out again.
     /// </para>
     /// <para>
-    /// The getter reads the inline value. A sheet rule that hides the button does not change the value, and the
-    /// property does not clear such a rule. The create-info has no member for this, and the builder has no method.
+    /// The getter reads the inline value. A sheet rule that hides the button does not change the value, and a set to
+    /// <see langword="true"/> does not clear such a rule: it removes only the inline value, so the rule keeps its
+    /// hold. The close handler reads this property, so a set to <see langword="false"/> stops every report at once.
+    /// The next update handles the input before it computes the new style. The create-info has no member for this,
+    /// and the builder has no method.
     /// </para>
     /// </remarks>
     public bool Closable
     {
         get => _closeButton.Inline.Display != Display.None;
 
-        set => _closeButton.Inline.Display = value ? Display.Flex : Display.None;
+        set
+        {
+            if (value)
+            {
+                _closeButton.Inline.Clear(StyleProperty.Display);
+            }
+            else
+            {
+                _closeButton.Inline.Display = Display.None;
+            }
+        }
     }
 
     /// <summary>Gets or sets the content root, or <see langword="null"/> when the window shows no content.</summary>
@@ -535,16 +550,19 @@ public sealed class WindowChrome : Element
 
     /// <summary>
     /// The close handler of each window. It finds the window through the parent of the button, which is the
-    /// <see cref="WindowTitleBar"/>, and calls that window's <see cref="CloseRequested"/>.
+    /// <see cref="WindowTitleBar"/>, and calls that window's <see cref="CloseRequested"/> only while the window is
+    /// <see cref="Closable"/>.
     /// </summary>
     /// <remarks>
-    /// The button is a direct child of the bar, so the parent is always a bar of a window. The method allocates
-    /// nothing on the call path.
+    /// The button is a direct child of the bar, so the parent is always a bar of a window. The input pass runs before
+    /// the style pass and the layout pass, so the hit test and the focus check can still reach a button that a set of
+    /// <see cref="Closable"/> hid. The property test covers that case. It reads the inline value, so it has no delay.
+    /// The method allocates nothing on the call path.
     /// </remarks>
     /// <param name="button">The close button that was clicked.</param>
     private static void ReportClose(Button button)
     {
-        if (button.Parent is WindowTitleBar bar)
+        if (button.Parent is WindowTitleBar bar && bar.Window.Closable)
         {
             bar.Window.CloseRequested?.Invoke(bar.Window);
         }

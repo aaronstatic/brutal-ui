@@ -135,6 +135,16 @@ public sealed class TreeCompareTests
             WithChild(new WindowChrome(new WindowChrome.CreateInfo { Position = new float2(40f, 61f) })));
     }
 
+    /// <summary>A <c>Closable</c> difference gives the path and the member name. The create-info has no member for it.</summary>
+    [Fact]
+    public void AClosableDifferenceGivesThePath()
+    {
+        AssertOneDifference(
+            "Closable",
+            WithChild(new WindowChrome(default(WindowChrome.CreateInfo)) { Closable = false }),
+            WithChild(new WindowChrome(default(WindowChrome.CreateInfo))));
+    }
+
     /// <summary>A delegate count difference gives the path and the slot member.</summary>
     [Fact]
     public void ADelegateCountDifferenceGivesThePath()
