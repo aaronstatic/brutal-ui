@@ -1,0 +1,187 @@
+using System;
+using Brutal.Numerics;
+
+namespace BrutalUi.Core;
+
+/// <summary>
+/// An invisible resize grip of a <see cref="WindowChrome"/>: one edge or one corner. A left press on the grip and a
+/// pointer move resize the window with the pointer.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The rect: the grip holds no size of its own. <see cref="WindowChrome.Place"/> writes the rect of each grip after
+/// it places the window, from the grip table of the plan. A rect counts from the border box of the window, so the
+/// band reaches 4 pixels outside the border, and a corner reaches past the corner of the window. The window of this
+/// build holds one grip: the bottom-right corner.
+/// </para>
+/// <para>
+/// The inline values: the constructor writes <see cref="PositionType.Absolute"/> with a size of 0, and locks the
+/// paint values: <see cref="Core.Display.Flex"/>, an opacity of 1, a transparent background, and a border of 0. The
+/// first three keep the grip out of the flex flow and skip its measurement. The other four stop a rule with only a
+/// state, such as <c>:hover</c>, from the paint or the hide of a grip.
+/// </para>
+/// <para>
+/// The type: the grip overrides <see cref="Element.TypeId"/> with the interned name <c>WindowResizeGrip</c>, so a
+/// rule for the type <c>Element</c> does not match it. The grip has no class and no children. A sheet does not
+/// style it. The grip is not focusable, so the Tab order does not change.
+/// </para>
+/// <para>
+/// The drag: the grip implements <see cref="IDragCapture"/>, as the title bar does. The press stores the pointer
+/// anchor and the shown rect of the window as the start. Each drag move computes the new size from the start and the
+/// total delta, so two moves in one drain give the same result as two updates. A move that is not a drag move writes
+/// no anchor and walks on, so a stale anchor does not live to the next gesture. A drag with no anchor stores the
+/// anchor and changes nothing. The press and each drag move stop the walk, because the grip uses the event.
+/// </para>
+/// <para>
+/// The anchor rule follows <see cref="WindowTitleBar"/>. A press on the grip clears the keyboard focus, as a press
+/// on the bar does, because the grip takes no focus.
+/// </para>
+/// </remarks>
+internal sealed class WindowResizeGrip : Element, IDragCapture
+{
+    /// <summary>The width of the grab band inside the border of the window, in pixels.</summary>
+    internal const float BandInside = 4f;
+
+    /// <summary>The width of the grab band outside the border of the window, in pixels.</summary>
+    internal const float BandOutside = 4f;
+
+    /// <summary>The width and the height of a corner grip, in pixels.</summary>
+    internal const float CornerSize = 16f;
+
+    /// <summary>The type id of each grip.</summary>
+    private static readonly ElementTypeId s_typeId = ElementType.Intern("WindowResizeGrip");
+
+    /// <summary>
+    /// The press handler of each grip. The delegate has no target, so each grip shares it, and the constructor
+    /// allocates no delegate.
+    /// </summary>
+    private static readonly UiEventHandler<PointerEvent> s_pointerDown = HandlePointerDown;
+
+    /// <summary>
+    /// The move handler of each grip. The delegate has no target, so each grip shares it, and the constructor
+    /// allocates no delegate.
+    /// </summary>
+    private static readonly UiEventHandler<PointerEvent> s_pointerMove = HandlePointerMove;
+
+    /// <summary>The value of <see cref="_anchor"/> that means no anchor: both components are NaN.</summary>
+    private static readonly float2 NoAnchor = new(float.NaN, float.NaN);
+
+    /// <summary>The window that this grip resizes.</summary>
+    private readonly WindowChrome _window;
+
+    /// <summary>The edges that this grip drags.</summary>
+    private readonly WindowEdges _edges;
+
+    /// <summary>
+    /// The pointer position at the press, or <see cref="NoAnchor"/>. It is data only: the press target of the
+    /// context tells if a drag runs.
+    /// </summary>
+    private float2 _anchor;
+
+    /// <summary>
+    /// The shown position and the shown size of the window at the press: X, Y, width, and height. A drag move reads
+    /// this start with the total delta, so a stale layout rect inside a drain changes nothing.
+    /// </summary>
+    private float4 _start;
+
+    /// <summary>Creates the grip of a window, and writes the inline values and the two drag handlers.</summary>
+    /// <param name="window">The window that this grip resizes.</param>
+    /// <param name="edges">The edges that this grip drags.</param>
+    internal WindowResizeGrip(WindowChrome window, WindowEdges edges)
+    {
+        _window = window;
+        _edges = edges;
+        _anchor = NoAnchor;
+        OnPointerDown = s_pointerDown;
+        OnPointerMove = s_pointerMove;
+
+        Inline.Position = PositionType.Absolute;
+        Inline.Width = 0f;
+        Inline.Height = 0f;
+        Inline.Display = Display.Flex;
+        Inline.Opacity = 1f;
+        Inline.BackgroundColor = Rgba8.Transparent;
+        Inline.BorderWidth = LengthEdges.All(0f);
+    }
+
+    /// <summary>Gets the edges of this grip, for the rect table of <see cref="WindowChrome"/>.</summary>
+    internal WindowEdges Edges => _edges;
+
+    /// <summary>Gets the type id of the grip: <c>WindowResizeGrip</c>.</summary>
+    public override ElementTypeId TypeId => s_typeId;
+
+    /// <summary>
+    /// Gets a value that tells if the grip takes the moves of its drag: <see langword="true"/> unless the grip is
+    /// hidden. A <see langword="false"/> result also clears the anchor.
+    /// </summary>
+    /// <remarks>
+    /// The context reads this property for each move while the grip holds the left press, also when the pointer is
+    /// off the grip. A hidden grip gets no move, so this query is the last place where the grip can clear the anchor.
+    /// The clear stops a show inside the same gesture from dragging from a stale anchor, as the bar does.
+    /// </remarks>
+    bool IDragCapture.CapturesMoves
+    {
+        get
+        {
+            if (!FocusWalk.IsShown(this))
+            {
+                _anchor = NoAnchor;
+                return false;
+            }
+
+            return true;
+        }
+    }
+
+    /// <summary>Stores the pointer anchor and the shown start rect of the window.</summary>
+    /// <param name="position">The pointer position in viewport pixels.</param>
+    private void SetAnchor(float2 position)
+    {
+        float2 place = _window.AppliedPosition();
+        float2 size = _window.AppliedSize();
+        _anchor = position;
+        _start = new float4(place.X, place.Y, size.X, size.Y);
+    }
+
+    /// <summary>The press handler. It stores the anchor and the start rect. The window does not resize at the press.</summary>
+    /// <param name="e">The press event.</param>
+    private static void HandlePointerDown(ref PointerEvent e)
+    {
+        if (e.Header.CurrentTarget is not WindowResizeGrip grip
+            || !WidgetInput.IsDragStart(grip, in e))
+        {
+            return;
+        }
+
+        e.Header.StopPropagation();
+        grip.SetAnchor(e.Position);
+    }
+
+    /// <summary>
+    /// The move handler. It resizes the window by the total delta from the anchor while the grip holds the left
+    /// press. It stops the walk also when the window does not resize.
+    /// </summary>
+    /// <param name="e">The move event.</param>
+    private static void HandlePointerMove(ref PointerEvent e)
+    {
+        if (e.Header.CurrentTarget is not WindowResizeGrip grip)
+        {
+            return;
+        }
+
+        if (!WidgetInput.IsDragMove(grip, in e))
+        {
+            grip._anchor = NoAnchor;
+            return;
+        }
+
+        e.Header.StopPropagation();
+        if (float.IsNaN(grip._anchor.X))
+        {
+            grip.SetAnchor(e.Position);
+            return;
+        }
+
+        grip._window.ResizeTo(grip._edges, in grip._start, e.Position - grip._anchor);
+    }
+}

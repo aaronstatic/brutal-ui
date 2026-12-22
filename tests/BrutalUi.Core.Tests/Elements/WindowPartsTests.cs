@@ -36,7 +36,7 @@ public sealed class WindowPartsTests
     {
         WindowTree tree = new();
 
-        Assert.Equal(2, tree.Window.Children.Count);
+        Assert.Equal(3, tree.Window.Children.Count);
         Assert.Same(tree.Window.TitleBar, tree.Window.Children[0]);
         Assert.Same(tree.Window.ContentArea, tree.Window.Children[1]);
         Assert.Same(tree.Window, tree.Window.TitleBar.Parent);

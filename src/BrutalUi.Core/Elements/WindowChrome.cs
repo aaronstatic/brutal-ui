@@ -11,7 +11,9 @@ namespace BrutalUi.Core;
 /// <remarks>
 /// <para>
 /// The parts: the constructor builds a fixed tree. The title bar (a <see cref="WindowTitleBar"/>) is child 0 and the
-/// content area is child 1. The bar holds the title <see cref="Label"/> at index 0 and the close <see cref="Button"/>
+/// content area is child 1. A resize grip (a <see cref="WindowResizeGrip"/>, an internal type) follows the content
+/// area: this build holds the bottom-right corner at child 2, and a later phase adds each other edge and corner at
+/// children 3 to 9. The bar holds the title <see cref="Label"/> at index 0 and the close <see cref="Button"/>
 /// at index 1. The parts carry the classes <c>window-title-bar</c>, <c>window-title</c>, <c>window-close</c>, and
 /// <c>window-content</c>, so a sheet reaches each part. The title and the content area get <c>flex-grow: 1</c> from
 /// the sheet, so the title fills the bar and the content fills the window.
@@ -100,6 +102,22 @@ public sealed class WindowChrome : Element
     private readonly Element _contentArea;
 
     /// <summary>
+    /// The edges of the grips that the constructor adds, in child order. This build holds the one value
+    /// <see cref="WindowEdges.Right"/> with <see cref="WindowEdges.Bottom"/>. A later phase holds the eight rows of
+    /// the grip table.
+    /// </summary>
+    private static readonly WindowEdges[] s_gripEdges = { WindowEdges.Right | WindowEdges.Bottom };
+
+    /// <summary>The resize grips. The constructor fills the array after it adds the content area.</summary>
+    private readonly WindowResizeGrip[] _grips;
+
+    /// <summary>
+    /// The size of the containing block, from the last <see cref="Place"/> call. It is NaN on both axes before the
+    /// first layout.
+    /// </summary>
+    private float2 _bounds = new(float.NaN, float.NaN);
+
+    /// <summary>
     /// The smallest applied position, from the last <see cref="Place"/> call. It is minus infinity before the first
     /// layout.
     /// </summary>
@@ -115,7 +133,7 @@ public sealed class WindowChrome : Element
     /// The constructor checks the two titles of the create-info first, so the message names the create-info before any
     /// part exists. It then writes the inline values of the window, builds the parts with their classes, writes the
     /// cached close handler into the button, and joins the tree: the bar at index 0 with the title and the close
-    /// button, and the content area at index 1.
+    /// button, the content area at index 1, and the resize grips after the content area.
     /// </remarks>
     /// <param name="info">The create-info.</param>
     /// <exception cref="ArgumentException"><see cref="CreateInfo.Title"/> and <see cref="CreateInfo.LocalizedTitle"/> are both set.</exception>
@@ -153,6 +171,14 @@ public sealed class WindowChrome : Element
         _titleBar.Children.Add(_closeButton);
         Children.Add(_titleBar);
         Children.Add(_contentArea);
+
+        _grips = new WindowResizeGrip[s_gripEdges.Length];
+        for (int i = 0; i < s_gripEdges.Length; i++)
+        {
+            WindowResizeGrip grip = new(this, s_gripEdges[i]);
+            _grips[i] = grip;
+            Children.Add(grip);
+        }
     }
 
     /// <summary>Gets the type id of the window: <c>WindowChrome</c>.</summary>
@@ -369,6 +395,9 @@ public sealed class WindowChrome : Element
     /// <summary>Gets the content area part, for the tests.</summary>
     internal Element ContentArea => _contentArea;
 
+    /// <summary>Gets the resize grips, for the tests. The child index of a grip is 2 plus its index here.</summary>
+    internal WindowResizeGrip[] Grips => _grips;
+
     /// <summary>Gives the position that the layout shows: <see cref="Position"/> after the clamp (Decision 2).</summary>
     /// <remarks>
     /// The method clamps with the range of the last <see cref="Place"/> call. On each axis the minimum wins over the
@@ -382,9 +411,31 @@ public sealed class WindowChrome : Element
         return ClampToRange(Position);
     }
 
+    /// <summary>Gives the shown size with the newest inline values, in the manner of <see cref="AppliedPosition"/>.</summary>
+    /// <remarks>
+    /// On each axis: an inline pixel value of 0 or more gives the value, bound by <c>LayoutMath.BoundAxis</c> with the
+    /// style limits and the bounds of the axis; another value gives the width or the height of the last layout. The
+    /// drag reads this one source, so it compares with the newest inline size while the layout rect is stale inside
+    /// a drain.
+    /// </remarks>
+    /// <returns>The applied size in pixels.</returns>
+    internal float2 AppliedSize()
+    {
+        Length width = Inline.Width;
+        Length height = Inline.Height;
+        float x = IsPixelSize(width)
+            ? LayoutMath.BoundAxis(Style, FlexDirection.Row, width.Value, _bounds.X, _bounds.X)
+            : Layout.Rect.Z;
+        float y = IsPixelSize(height)
+            ? LayoutMath.BoundAxis(Style, FlexDirection.Column, height.Value, _bounds.Y, _bounds.X)
+            : Layout.Rect.W;
+        return new float2(x, y);
+    }
+
     /// <summary>
-    /// Stores the range that keeps the title bar reachable, and writes the shown place into X and Y of the layout rect.
-    /// The layout engine calls it after it gives the window and its parts their sizes.
+    /// Stores the range that keeps the title bar reachable, writes the shown place into X and Y of the layout rect,
+    /// and writes the rect of each grip. The layout engine calls it after it gives the window and its parts their
+    /// sizes.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -457,6 +508,12 @@ public sealed class WindowChrome : Element
     /// The clamp protects the title bar only. A top border or a top padding of the window can go above the containing
     /// block. The method marks no dirty bit and calls nothing.
     /// </para>
+    /// <para>
+    /// The grips: the method stores <paramref name="bounds"/>, then calls <see cref="PlaceGrips"/> at its end. The
+    /// engine laid out the grips before this call, and <see cref="PlaceGrips"/> replaces the result with the grip
+    /// table. On a cache hit of the window, this method writes the same values again. On a cache hit of the parent,
+    /// no code writes, and the rects are still valid.
+    /// </para>
     /// </remarks>
     /// <param name="bounds">
     /// The size of the containing block: the padding box of the parent, or the available size for a root. <c>NaN</c>
@@ -466,6 +523,7 @@ public sealed class WindowChrome : Element
     /// <param name="margin">The left and the top margin of the window, in pixels.</param>
     internal void Place(float2 bounds, float2 parentBorder, float2 margin)
     {
+        _bounds = bounds;
         float4 bar = _titleBar.Layout.ComputedRect;
         float4 close = _closeButton.Layout.ComputedRect;
         float barWidth = bar.Z;
@@ -518,6 +576,54 @@ public sealed class WindowChrome : Element
         ref LayoutNode layout = ref Layout;
         layout.ComputedRect.X = applied.X + parentBorder.X + margin.X;
         layout.ComputedRect.Y = applied.Y + parentBorder.Y + margin.Y;
+        PlaceGrips();
+    }
+
+    /// <summary>
+    /// Writes the rect of each grip from the grip table, counted from the border box of the window. The method reads
+    /// Z and W of the own <see cref="LayoutNode.ComputedRect"/>, the final size of the window.
+    /// </summary>
+    /// <remarks>
+    /// A rect holds pixels from the outer top-left corner of the window, so the table holds for each border width,
+    /// each padding, each direction, a window in a layer, and a window that is a root. A band is
+    /// <see cref="WindowResizeGrip.BandInside"/> pixels inside the border and <see cref="WindowResizeGrip.BandOutside"/>
+    /// pixels outside it. A corner is <see cref="WindowResizeGrip.CornerSize"/> pixels wide. The method allocates
+    /// nothing.
+    /// </remarks>
+    private void PlaceGrips()
+    {
+        float width = Layout.ComputedRect.Z;
+        float height = Layout.ComputedRect.W;
+        foreach (WindowResizeGrip grip in _grips)
+        {
+            grip.Layout.ComputedRect = GripRect(grip.Edges, width, height);
+        }
+    }
+
+    /// <summary>Gives the rect of one row of the grip table.</summary>
+    /// <param name="edges">The edges of the grip.</param>
+    /// <param name="width">The width of the window.</param>
+    /// <param name="height">The height of the window.</param>
+    /// <returns>X, Y, the width, and the height, in pixels from the outer top-left corner of the window.</returns>
+    private static float4 GripRect(WindowEdges edges, float width, float height)
+    {
+        const float Outside = WindowResizeGrip.BandOutside;
+        const float Band = WindowResizeGrip.BandInside + WindowResizeGrip.BandOutside;
+        const float Corner = WindowResizeGrip.CornerSize;
+        const float CornerStart = WindowResizeGrip.CornerSize - WindowResizeGrip.BandOutside;
+
+        return edges switch
+        {
+            WindowEdges.Top => new float4(-Outside, -Outside, width + Band, Band),
+            WindowEdges.Bottom => new float4(-Outside, height - Outside, width + Band, Band),
+            WindowEdges.Left => new float4(-Outside, -Outside, Band, height + Band),
+            WindowEdges.Right => new float4(width - Outside, -Outside, Band, height + Band),
+            WindowEdges.Left | WindowEdges.Top => new float4(-Outside, -Outside, Corner, Corner),
+            WindowEdges.Right | WindowEdges.Top => new float4(width - CornerStart, -Outside, Corner, Corner),
+            WindowEdges.Left | WindowEdges.Bottom => new float4(-Outside, height - CornerStart, Corner, Corner),
+            WindowEdges.Right | WindowEdges.Bottom => new float4(width - CornerStart, height - CornerStart, Corner, Corner),
+            _ => new float4(-Outside, -Outside, 0f, 0f),
+        };
     }
 
     /// <summary>
@@ -546,6 +652,66 @@ public sealed class WindowChrome : Element
 
         Position = clamped;
         Moved?.Invoke(this);
+    }
+
+    /// <summary>
+    /// Writes a dragged size into the inline width and height of the window, from the press start and the total
+    /// delta. A delta component that is not finite gives nothing.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The math of this build: the right edge gives the width <c>max(0, start width + delta.X)</c>, and the bottom
+    /// edge gives the height <c>max(0, start height + delta.Y)</c>. The only limit is 0 or more on each axis. The
+    /// method compares each dragged axis with <see cref="AppliedSize"/>, returns when no dragged axis changed, and
+    /// else writes only a changed axis, so an auto value of the other axis stays auto. Each move reads the same start
+    /// and the total delta from the anchor, so two moves in one drain equal two updates. A later phase adds the other
+    /// edges, the reach, the position of a left and a top edge, and the reports.
+    /// </para>
+    /// <para>
+    /// The method calls nothing. The inline write marks <see cref="DirtyFlags.Style"/>, so the next update lays out
+    /// again.
+    /// </para>
+    /// </remarks>
+    /// <param name="edges">The edges of the grip that runs the drag.</param>
+    /// <param name="start">The shown position and the shown size at the press: X, Y, width, and height.</param>
+    /// <param name="delta">The total pointer distance from the anchor, in pixels.</param>
+    internal void ResizeTo(WindowEdges edges, in float4 start, float2 delta)
+    {
+        if (!float.IsFinite(delta.X) || !float.IsFinite(delta.Y))
+        {
+            return;
+        }
+
+        float2 applied = AppliedSize();
+        float2 size = applied;
+        bool resizeWidth = (edges & WindowEdges.Right) != 0;
+        bool resizeHeight = (edges & WindowEdges.Bottom) != 0;
+        if (resizeWidth)
+        {
+            size.X = MathF.Max(0f, start.Z + delta.X);
+        }
+
+        if (resizeHeight)
+        {
+            size.Y = MathF.Max(0f, start.W + delta.Y);
+        }
+
+        bool widthChanged = resizeWidth && size.X != applied.X;
+        bool heightChanged = resizeHeight && size.Y != applied.Y;
+        if (!widthChanged && !heightChanged)
+        {
+            return;
+        }
+
+        if (widthChanged)
+        {
+            Inline.Width = size.X;
+        }
+
+        if (heightChanged)
+        {
+            Inline.Height = size.Y;
+        }
     }
 
     /// <summary>
@@ -594,6 +760,14 @@ public sealed class WindowChrome : Element
     private static float PixelValue(Length length)
     {
         return length.Unit == LengthUnit.Pixel && float.IsFinite(length.Value) ? length.Value : 0f;
+    }
+
+    /// <summary>Tells if a length holds a usable pixel size: unit pixel, finite, and 0 or more.</summary>
+    /// <param name="length">The inline length.</param>
+    /// <returns><see langword="true"/> when the length gives a pixel size.</returns>
+    private static bool IsPixelSize(Length length)
+    {
+        return length.Unit == LengthUnit.Pixel && float.IsFinite(length.Value) && length.Value >= 0f;
     }
 
     /// <summary>Gives the value, or 0 when the value is not finite.</summary>

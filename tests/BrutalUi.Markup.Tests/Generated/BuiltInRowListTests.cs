@@ -102,7 +102,7 @@ public sealed class BuiltInRowListTests
     }
 
     /// <summary>Loads a <see cref="WindowChrome"/> with one <see cref="Element"/> child, and expects the child in
-    /// <see cref="WindowChrome.Content"/>. The window keeps its two built parts in <see cref="Element.Children"/>,
+    /// <see cref="WindowChrome.Content"/>. The window keeps its built parts in <see cref="Element.Children"/>,
     /// so <see cref="AssertTakesAChild"/> cannot read this type.</summary>
     private static void AssertTakesOneContentChild()
     {
@@ -112,7 +112,7 @@ public sealed class BuiltInRowListTests
         Element root = loader.Load(Bytes(template), "rows.xml").GetRootOrThrow();
         WindowChrome window = Assert.IsType<WindowChrome>(root);
         Assert.NotNull(window.Content);
-        Assert.Equal(2, window.Children.Count);
+        Assert.Equal(3, window.Children.Count);
     }
 
     /// <summary>Loads one unknown <c>probe</c> attribute, and compares the whole row list of the type.</summary>

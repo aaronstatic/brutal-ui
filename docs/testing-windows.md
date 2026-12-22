@@ -81,6 +81,7 @@ Do each item in this order. Each item states one action and one result. This lis
 20. Run `$LASTEXITCODE`. It prints `0`.
 21. Run `Get-Process HelloPanel -ErrorAction SilentlyContinue`. It prints nothing.
 22. Run `dotnet run --project samples/HelloPanel/HelloPanel.csproj --no-build -- --window`. Press the title bar of the demo window with the left button and drag. The window follows the pointer. Close the window.
+23. Start the sample again with `--no-build -- --window`. Press the bottom-right corner of the demo window with the left button and drag. The window grows and shrinks with the pointer, and it keeps its place. Close the window.
 
 ## 5. The report block
 
@@ -111,6 +112,7 @@ test script: <the PASS line, or the FAIL lines>
 20 LASTEXITCODE after the close is 0: <yes or no, and the value>
 21 no HelloPanel process: <yes or no>
 22 --window shows a draggable demo window: <yes or no>
+23 --window corner drag resizes the demo window: <yes or no>
 time from the pull to this block (second run): <minutes>
 ctrl+c exit code (optional): <the value of $LASTEXITCODE after Ctrl+C>
 ctrl+c full output (optional): <copy the full output after Ctrl+C, with the line test-windows: FAIL at <step>: interrupted>

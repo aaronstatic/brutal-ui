@@ -142,5 +142,6 @@ Do the items in order. Each item has one action and one result. The panel loses 
 13. Type letters until the text is wider than the field. Result: the text moves left, and the caret stays inside the field.
 14. Click an empty part of the root, then press Tab five times. Result: the focus visits the panel, then `Click me`, the toggle, the slider, and the text field, each with a yellow border. The disabled button and the list take no focus.
 15. Close the first window. Start the sample with `-- --window`. Press the title bar of the demo window with the left button and drag. Result: the window follows the pointer, and the panels stay.
+16. Press the bottom-right corner of the demo window with the left button and drag. Result: the window grows and shrinks with the pointer, and it keeps its place.
 
 Close the window when you finish. The sample exits with code 0.

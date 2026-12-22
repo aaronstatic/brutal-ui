@@ -33,7 +33,7 @@ internal sealed class HelloWindow
     private const string WindowTitle = "Demo Window";
 
     /// <summary>The text of the content label.</summary>
-    private const string ContentText = "Drag the title bar.";
+    private const string ContentText = "Drag an edge, a corner, or the title bar.";
 
     /// <summary>The start position of the window in viewport pixels, right of the panels.</summary>
     private static readonly float2 WindowPosition = new(760f, 120f);
