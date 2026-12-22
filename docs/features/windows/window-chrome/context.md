@@ -1,8 +1,8 @@
 # windows/window-chrome - Context & Decisions
 
-**Last Updated:** 2026-12-22 10:02
-**Current Phase:** Phase 4 - The XML Form
-**Status:** 🟢 Phase 4 check PASS, Demo PASS. All 25 tasks are done. `/update-feature` and the merge stay for the coordinator.
+**Last Updated:** 2026-12-22 10:10
+**Current Phase:** Complete (phases 1 to 4, the cross-phase review, and the review fixes are done)
+**Status:** ✅ Ready for Review. The docs step ran: 25/25 tasks, five review findings closed, one review-fix verifier PASS, suite 3304. The merge and the person checks stay for the coordinator and a person.
 
 ---
 
@@ -22,9 +22,13 @@
 - ✅ Task 4.3 and 4.4 (Phase 4, Group 2): `WindowChromeDeclaration` in `BuiltInElements.cs` with the two title create rows and the `ContentProperty` marker, and `TryReadText` with the attribute names as parameters. New `WindowTemplateTests` (8 tests) plus rows in the five named classes and the two generator classes. Suite: 3299 total, 0 failed, 3 skipped (+17).
 - ✅ Task 4.5 (Phase 4, Group 3): `technical-design.md` sections 10, 11, 14, and 16 (Decision 28) and the three `CHANGELOG.md` bullets. `scripts/test-linux.sh` passed every step to `package` and stopped at `gpu` for the recorded driver mismatch (Decision 8); the lavapipe smoke equals the Decision 8 counts with 0 bytes. Suite: 3299 total, 0 failed, 3 skipped.
 - Phase 4 check: PASS, Demo PASS
+- ✅ Cross-phase review (`/review-feature`, Orca worker `task_c16fb91e7373`): `code-review.md` holds 5 findings — 0 CRITICAL, 0 HIGH, 2 MEDIUM (CR-1, CR-2), 3 LOW (CR-3 to CR-5) — and reads `Resolved - 5 findings, 5 fixed`. No allocation fault and no API break; the feature is sound.
+- ✅ Review fixes, groups 1 to 3: CR-1 clears the grab anchor at the `CapturesMoves` query in `WindowTitleBar.cs` (Decision 29); CR-2 makes `Closable = true` clear the inline `Display`, and CR-3 makes `ReportClose` test `Closable` (Decision 30); CR-4 adds `Closable` to the `TreeCompare` window case; CR-5 fixes the two untrue comments. Five new or extended tests move the suite from 3299 to 3304 (0 failed, 3 skipped). See the review-fix group notes below.
+- ✅ Review-fix verifier: PASS, Demo none, no file changed. Build 0 warnings, 0 errors; solo `*WindowReportTests` 17, `*WindowDragTests` 9, `*WindowClampTests` 44, `*TreeCompareTests` 7, `*WindowTemplateTests` 8, `*WindowAllocationTests` 3, `*HelloPanelSheetTests` 10, each 0 failed.
+- ✅ Docs step (`/update-feature windows/window-chrome`): this file, `tasks.md`, and the `implementation.md` header hold the close state, with the review and the review fixes folded in. `inbox.md` holds no open line; no bug needed promotion to `docs/bugs/`.
 
 **What's Next:**
-- 📋 `/update-feature windows/window-chrome`, then the coordinator copies the Needs Human Verification lines to `human-testing.md` after the merge into the epic branch.
+- 📋 The coordinator: merge `feat/windows/window-chrome` into the epic branch, copy the four Needs Human Verification lines to `docs/features/windows/human-testing.md` as a `## window-chrome` section, then run `/update-epic windows` and `/update-master`. The `epic-overview.md` row still reads Planned, and `/update-epic windows` owns it.
 - 📋 A person drags the demo window on a real display and clicks the close button (acceptance A4 of the brief; Phases 1 to 3 demos), and repeats `scripts/test-linux.sh` after the nvidia driver reload.
 
 **Blockers:**
@@ -236,6 +240,7 @@
 - HelloPanel adds its window layer after frame 0, because `UiManager` adds the layout root in the first `Update`.
 - A capture slot still gets a press on the title bar. window-manager needs that to raise a window.
 - With a disabled bar or window, each move walks to the hit and not to the bar. The bar still clears its anchor at the capture query (Decision 29), also when no move reaches it. A test that pins the clear no longer must keep the pointer on the bar while disabled.
+- `ScrollView` clears its anchor in the move handler only (`ScrollView.cs:362-364`), so it keeps the stale-anchor gap that review CR-1 closed for the title bar. New drag code follows the capture-query rule of `WindowTitleBar`, not the `ScrollView` pattern (Decision 29, `tasks.md` Technical Debt).
 - A second left `Down` while the first left press is still down is a chord with no press target. A test that follows a drag with a click must send the release first.
 - The `WindowTree` root has a fixed 800 x 600 size. A viewport-change test needs the auto-size root of `WindowClampTests.Create`, or the containing block never shrinks.
 - The engine adds the relative offsets of a context root, so a window that is a root shows at `Position` even in Phase 1 (Decision 7).
@@ -377,3 +382,12 @@ Phase work can start with the plan as it stands. A person can change each of the
 - Solo classes, all 0 failed: `*WindowReportTests` 17, `*WindowDragTests` 9, `*WindowClampTests` 44, `*TreeCompareTests` 7, `*WindowTemplateTests` 8, `*WindowAllocationTests` 3, `*HelloPanelSheetTests` 10.
 - Guards passed: the change set equals the nine fix files plus `code-review.md`; no live "restores `Display.Flex`" claim; the lavapipe `--window` run reaches its timeout with a clean stderr; `--window --frames 5` prints the usage line with exit 2.
 - All five findings are ticked in `code-review.md`.
+
+### 2026-12-22 10:10 (docs step, `/update-feature windows/window-chrome`)
+- The docs step closed the feature record. All 25 tasks are done, the cross-phase review and its fix run are folded into `tasks.md` (review-fix record, progress line) and into this file (Quick Status, one Technical Debt line for the `ScrollView` anchor gap, one Gotcha). `implementation.md` now reads `Status: Ready for Review` with a new Last Updated; its plan text and task counts are unchanged, and no source file changed in this step.
+- Inbox (section 12 rule 7): no open line, no `bug` line, so nothing was promoted to `docs/bugs/`. Folded done items:
+- Inbox change medium: Interview answer of the user, which came after the plan tab ended. Q5 Close: Must this feature let a game hide the close button? Answer: "Yes, a Closable property and a closable attribute". The plan holds the other choice (no new setting), so it must change. The user also confirmed the planned choice for Q1, Q2, Q3, Q4, and Q6. (user answer of 2026-12-22 08:12 — build the Closable property in Phase 3 (task 3.8) and the closable attribute in Phase 4 (tasks 4.3 and 4.4); the plan is edited, Decision 19)
+- Inbox change medium: Answer of the user for Phase 3 and the open Closable inbox line: "Add Closable in Phase 3". First edit the plan, then build the Closable property in Phase 3, and put the closable attribute into Phase 4 (the XML form). This settles the scope question of the open Closable line, so do not ask it again. (plan edited — task 3.8 in Phase 3, closable rows in Phase 4 tasks 4.3 and 4.4, Q5 and the Public API rewritten, Decision 19; the Group 2 brief carried the build)
+- State at the close: branch `feat/windows/window-chrome`, clean working tree before this step, git owned by the coordinator. Build 0 warnings, 0 errors. Suite total 3304, 0 failed, 3 skipped. `scripts/test-linux.sh` passes to `package` and stops at `gpu` for the driver mismatch (Decision 8).
+- Open for a person: the four Needs Human Verification demo lines, and the open questions O1 to O5 (the user confirmed Q1 to Q6; A1 to A9 were not confirmed one by one, Decision 1).
+- Focus of the next session: the coordinator merges, copies the demo lines to `docs/features/windows/human-testing.md`, and runs `/update-epic windows` and `/update-master`. No further code work is planned for this feature.

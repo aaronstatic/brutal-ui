@@ -1,7 +1,7 @@
 # windows/window-chrome - Task Checklist
 
-**Last Updated:** 2026-12-22 09:55
-**Progress:** 25/25 tasks complete (100%)
+**Last Updated:** 2026-12-22 10:10
+**Progress:** 25/25 tasks complete (100%) — four phases built and gate-verified, the cross-phase review closed (5 findings, 5 fixed), and the review fixes verified
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`. A file name with no path is a test file in the folder of the section "File Tree".
 
@@ -161,13 +161,17 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
+**Review-fix run (2026-12-22, groups 1 to 3, one verifier PASS, not counted in the 25 tasks):** CR-1 to CR-5 of `code-review.md` closed. Group 1 (CR-1): `IDragCapture.CapturesMoves` in `WindowTitleBar.cs` clears the grab anchor for a disabled bar, a disabled window, or a hidden bar (Decision 29); two new `WindowReportTests` cases pin the clear with the pointer off the bar (+3, suite 3302). Group 2 (CR-2, CR-3, CR-5): the `Closable` setter clears the inline `Display` with `Inline.Clear(StyleProperty.Display)` for `true`, `ReportClose` tests `Closable` before it calls the slot (Decision 30), and the two untrue comments are corrected; new `ACloseInputBeforeTheNextUpdateReportsNothing` and an extension of `ASheetRuleThatHidesTheButtonChangesNothingOfClosable` (+1, suite 3303; `WindowReportTests` 17). Group 3 (CR-4): `TreeCompare.cs` compares `Closable`; new `TreeCompareTests.AClosableDifferenceGivesThePath` (+1); section 14 of `technical-design.md` and `CHANGELOG.md` move to `WindowReportTests` (17 tests) and the total 3304. Verifier: PASS, Demo none, no file changed; solo `*WindowReportTests` 17, `*WindowAllocationTests` 3, `*TreeCompareTests` 7, `*HelloPanelSheetTests` 10, each `failed: 0`. Final counts: build `0 Warning(s)`, `0 Error(s)`; solution 3304 (0 failed, 3 skipped). The review added five tests on top of the 3299 of Phase 4.
+
+---
+
 ## Bugs & Issues
 
-None.
+None. The five review findings (CR-1 to CR-5) are fixed, ticked in `code-review.md`, and verified.
 
 ## Technical Debt
 
-None.
+- `ScrollView.cs:362-364` clears its drag anchor in the move handler only, so it keeps the stale-anchor gap that review CR-1 closed for the title bar. The code is older than this feature and was left untouched (Decision 29). Later window features must copy the capture-query rule of `WindowTitleBar`, not the `ScrollView` pattern.
 
 ---
 
