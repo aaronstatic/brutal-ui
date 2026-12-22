@@ -30,7 +30,8 @@ namespace BrutalUi.Core;
 /// <para>
 /// The drag: a left press on the title bar and a pointer move move the window, as long as no other button is down.
 /// <see cref="WindowTitleBar"/> holds the drag rule. A <see cref="PseudoStates.Disabled"/> title bar takes no press and
-/// captures no move, so it stops the drag.
+/// captures no move, so it stops the drag. A <see cref="PseudoStates.Disabled"/> window does the same: it starts no
+/// drag, continues no drag, and captures no move.
 /// </para>
 /// <para>
 /// The clamp: the layout shows the window at a place that keeps the title bar reachable. The full height of the bar
@@ -40,7 +41,14 @@ namespace BrutalUi.Core;
 /// stores the clamped place. <see cref="Place"/> holds the formula.
 /// </para>
 /// <para>
-/// The close button: a click on it runs nothing yet. The <c>CloseRequested</c> slot arrives in a later step.
+/// The close button: a click on it, or Enter or Space on it, calls <see cref="CloseRequested"/>. The window never
+/// closes itself. The constructor writes one handler into <see cref="Button.Clicked"/> of the button, so add a
+/// handler of your own with <c>+=</c>: a set with <c>=</c> removes the report. Set <see cref="Closable"/> to
+/// <see langword="false"/> to hide the button, so the full bar drags and no close reports come.
+/// </para>
+/// <para>
+/// The reports: <see cref="Moved"/> runs after a drag writes a new position, and <see cref="CloseRequested"/> runs
+/// after a click or a key on the close button. Only user input calls them. A set from code calls nothing.
 /// </para>
 /// <para>
 /// The window takes no focus and no key. The game adds it to a layer that covers the viewport, or to the context as a
@@ -63,6 +71,12 @@ public sealed class WindowChrome : Element
 
     /// <summary>The class of the content area part.</summary>
     private static readonly ClassId s_classContent = ClassName.Intern("window-content");
+
+    /// <summary>
+    /// The close handler of each window. The delegate has no target, so each window shares it, and the constructor
+    /// allocates no delegate.
+    /// </summary>
+    private static readonly Action<Button> s_closeClicked = ReportClose;
 
     /// <summary>The default text of the close button.</summary>
     private const string CloseText = "X";
@@ -97,8 +111,9 @@ public sealed class WindowChrome : Element
     /// <summary>Creates a window with its four parts.</summary>
     /// <remarks>
     /// The constructor checks the two titles of the create-info first, so the message names the create-info before any
-    /// part exists. It then writes the inline values of the window, builds the parts with their classes, and joins the
-    /// tree: the bar at index 0 with the title and the close button, and the content area at index 1.
+    /// part exists. It then writes the inline values of the window, builds the parts with their classes, writes the
+    /// cached close handler into the button, and joins the tree: the bar at index 0 with the title and the close
+    /// button, and the content area at index 1.
     /// </remarks>
     /// <param name="info">The create-info.</param>
     /// <exception cref="ArgumentException"><see cref="CreateInfo.Title"/> and <see cref="CreateInfo.LocalizedTitle"/> are both set.</exception>
@@ -127,6 +142,7 @@ public sealed class WindowChrome : Element
 
         _closeButton = new Button(new Button.CreateInfo { Text = CloseText });
         _closeButton.Classes.Add(s_classClose);
+        _closeButton.Clicked = s_closeClicked;
 
         _contentArea = new Element();
         _contentArea.Classes.Add(s_classContent);
@@ -143,16 +159,44 @@ public sealed class WindowChrome : Element
     /// <summary>Gets the title bar: the drag area of the window.</summary>
     /// <remarks>
     /// The bar holds the title and the close button. The game adds no child to it. Set
-    /// <see cref="PseudoStates.Disabled"/> on the bar, or clear it with a sheet, to stop the drag.
+    /// <see cref="PseudoStates.Disabled"/> on the bar, or on the window, or clear it with a sheet, to stop the drag.
     /// </remarks>
     public Element TitleBar => _titleBar;
 
     /// <summary>Gets the close button. Its default text is <c>X</c>.</summary>
     /// <remarks>
-    /// A click on the button runs no action yet. A later step adds the <c>CloseRequested</c> slot. Do not add a child
-    /// to the button.
+    /// <para>
+    /// The constructor writes one cached handler into <see cref="Button.Clicked"/>, so a click or a key on the button
+    /// calls <see cref="CloseRequested"/>. Add a handler of your own to the slot with <c>+=</c>, because <c>=</c>
+    /// removes the report. Do not add a child to the button.
+    /// </para>
+    /// <para>
+    /// A disabled window keeps its close button enabled: the <see cref="PseudoStates.Disabled"/> bit blocks user input
+    /// on the element that holds it, and a set on the window is not a set on the button.
+    /// </para>
     /// </remarks>
     public Button CloseButton => _closeButton;
+
+    /// <summary>Gets or sets a value that says whether the window shows its close button. The default is <see langword="true"/>.</summary>
+    /// <remarks>
+    /// <para>
+    /// <see langword="false"/> writes <see cref="Display.None"/> into the inline <see cref="InlineStyle.Display"/> of
+    /// the button, and <see langword="true"/> restores <see cref="Display.Flex"/>. A hidden button takes no space and
+    /// has a rect of 0, so the clamp gives the full bar as the drag area, and no press hits the button:
+    /// <see cref="CloseRequested"/> stays silent. A display change marks the layout dirty, so the next update lays out
+    /// again.
+    /// </para>
+    /// <para>
+    /// The getter reads the inline value. A sheet rule that hides the button does not change the value, and the
+    /// property does not clear such a rule. The create-info has no member for this, and the builder has no method.
+    /// </para>
+    /// </remarks>
+    public bool Closable
+    {
+        get => _closeButton.Inline.Display != Display.None;
+
+        set => _closeButton.Inline.Display = value ? Display.Flex : Display.None;
+    }
 
     /// <summary>Gets or sets the content root, or <see langword="null"/> when the window shows no content.</summary>
     /// <remarks>
@@ -231,6 +275,78 @@ public sealed class WindowChrome : Element
     /// Gets the localizable title, or <see langword="null"/> when the title comes from a string.
     /// </summary>
     public LString? LocalizedTitle => _titleLabel.LocalizedText;
+
+    /// <summary>Copies a UTF-8 text into the title and clears <see cref="LocalizedTitle"/>.</summary>
+    /// <remarks>
+    /// The method calls <see cref="Label.SetText(ReadOnlySpan{byte})"/> on the title label: the same bytes mark
+    /// nothing, other bytes mark layout and paint, and the buffer grows by doubling and never shrinks.
+    /// </remarks>
+    /// <param name="utf8">The UTF-8 text. An empty span gives an empty title.</param>
+    public void SetTitle(ReadOnlySpan<byte> utf8)
+    {
+        _titleLabel.SetText(utf8);
+    }
+
+    /// <summary>Encodes a text to UTF-8 into the title and clears <see cref="LocalizedTitle"/>.</summary>
+    /// <remarks>
+    /// The method calls <see cref="Label.SetText(string?)"/> on the title label: the same text marks nothing
+    /// (ordinal), and a text that fits the buffer allocates nothing.
+    /// </remarks>
+    /// <param name="text">The text. <see langword="null"/> gives an empty title.</param>
+    public void SetTitle(string? text)
+    {
+        _titleLabel.SetText(text);
+    }
+
+    /// <summary>Sets the localizable title. The window shows <see cref="LString.Localized"/> as it is.</summary>
+    /// <remarks>
+    /// <para>
+    /// The method calls <see cref="Label.SetText(LString?)"/> on the title label and keeps the
+    /// <see cref="LString"/> on it. The label reads it again at <see cref="UiContext.RefreshLocalizedText"/> only.
+    /// That walk reaches each label of each tree, so it reaches the title with no extra rule here. Call it after a
+    /// locale change.
+    /// </para>
+    /// <para>
+    /// An <see cref="LString"/> with replacement variables shows its localized template text. To show a formatted
+    /// title, format it and call <see cref="SetTitle(ReadOnlySpan{byte})"/>.
+    /// </para>
+    /// </remarks>
+    /// <param name="text">
+    /// The localizable text. <see langword="null"/> clears <see cref="LocalizedTitle"/> and gives an empty title.
+    /// </param>
+    public void SetTitle(LString? text)
+    {
+        _titleLabel.SetText(text);
+    }
+
+    /// <summary>Gets or sets the delegate that a drag move calls. The delegate gets the window as the sender.</summary>
+    /// <remarks>
+    /// <para>
+    /// Only the player calls the delegate, through a drag on the title bar. The window calls it after
+    /// <see cref="DragTo"/> writes a new clamped position, so the delegate reads the set <see cref="Position"/>, not
+    /// the shown place. After a viewport clamp, the first drag move can call the delegate while the shown window
+    /// stands still. A set from code, a clamp, and a move that changes nothing call nothing.
+    /// </para>
+    /// <para>
+    /// Register handlers at build time. <see cref="ElementBuilder.OnMoved(WindowChrome, Action{WindowChrome})"/> adds
+    /// with <c>+=</c>.
+    /// </para>
+    /// </remarks>
+    public Action<WindowChrome>? Moved { get; set; }
+
+    /// <summary>Gets or sets the delegate that a close request calls. The delegate gets the window as the sender.</summary>
+    /// <remarks>
+    /// <para>
+    /// A click on the close button, or Enter or Space on it, calls the delegate. The window never closes itself: the
+    /// game hides or removes it in the handler.
+    /// </para>
+    /// <para>
+    /// The constructor writes one cached <see cref="Action{Button}"/> into <see cref="Button.Clicked"/> of the close
+    /// button, and that handler calls this delegate. A game adds to the <see cref="Button.Clicked"/> slot of
+    /// <see cref="CloseButton"/> with <c>+=</c>, because <c>=</c> removes the report.
+    /// </para>
+    /// </remarks>
+    public Action<WindowChrome>? CloseRequested { get; set; }
 
     /// <summary>Gets the title label part, for the tests.</summary>
     internal Label TitleLabel => _titleLabel;
@@ -395,8 +511,8 @@ public sealed class WindowChrome : Element
     /// </summary>
     /// <remarks>
     /// The method writes only a new value, and the inline write marks <see cref="DirtyFlags.Style"/>. It stores the
-    /// clamped value, so a later growth of the viewport does not move a window that the player put at an edge. A later
-    /// step runs <c>Moved</c> after the write.
+    /// clamped value, so a later growth of the viewport does not move a window that the player put at an edge. The
+    /// method then calls <see cref="Moved"/> once, after the one write. A value that changes nothing calls nothing.
     /// </remarks>
     /// <param name="value">The new position in pixels.</param>
     internal void DragTo(float2 value)
@@ -414,6 +530,24 @@ public sealed class WindowChrome : Element
         }
 
         Position = clamped;
+        Moved?.Invoke(this);
+    }
+
+    /// <summary>
+    /// The close handler of each window. It finds the window through the parent of the button, which is the
+    /// <see cref="WindowTitleBar"/>, and calls that window's <see cref="CloseRequested"/>.
+    /// </summary>
+    /// <remarks>
+    /// The button is a direct child of the bar, so the parent is always a bar of a window. The method allocates
+    /// nothing on the call path.
+    /// </remarks>
+    /// <param name="button">The close button that was clicked.</param>
+    private static void ReportClose(Button button)
+    {
+        if (button.Parent is WindowTitleBar bar)
+        {
+            bar.Window.CloseRequested?.Invoke(bar.Window);
+        }
     }
 
     /// <summary>Clamps a position with the stored range. On each axis the minimum wins.</summary>

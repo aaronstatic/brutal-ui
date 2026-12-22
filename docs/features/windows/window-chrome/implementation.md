@@ -4,7 +4,7 @@
 **Status:** In Progress
 **Started:** 2026-12-22
 **Target Completion:** TBD
-**Last Updated:** 2026-12-22 06:35
+**Last Updated:** 2026-12-22 08:48
 
 ---
 
@@ -31,7 +31,7 @@ The title bar is an internal element type that implements `IDragCapture`. A drag
 
 `BrutalUi.Markup` gets one general rule: a type can name a content property. The one child of such a type goes into that property, and a second child gives `UnexpectedChild`. `WindowChrome` is the first type with the rule.
 
-The plan has 4 phases and 24 tasks.
+The plan has 4 phases and 25 tasks.
 
 ---
 
@@ -117,6 +117,7 @@ public sealed class WindowChrome : Element
 
     public Element TitleBar { get; }                       // the drag area. Disabled on it stops the drag
     public Button CloseButton { get; }                     // default text "X"
+    public bool Closable { get; set; }                     // default true; false hides the close button
     public Element? Content { get; set; }                  // one root. null removes it
 
     public float2 Position { get; set; }                   // the set position. A set calls nothing
@@ -319,19 +320,21 @@ This phase changes the layout engine. Change only the two hook places. Do not ch
 **Needs:** Phase 1 and Phase 2
 
 **Tasks:**
-- [ ] 3.1 Add `Moved` and `CloseRequested` to `WindowChrome.cs`. The constructor writes one cached static `Action<Button>` into `CloseButton.Clicked`. The handler finds the window through the parent of the button, which is the `WindowTitleBar`. Document the slot rule: a game adds to `CloseButton.Clicked` with `+=`, because `=` removes the report.
-- [ ] 3.2 Add the disabled rule to `WindowTitleBar.cs`: a window with `Disabled` starts no drag, continues no drag, and captures no move. `WidgetInput` checks the bar itself already. A disabled window does not disable its close button.
-- [ ] 3.3 Add the three `SetTitle` overloads. Each one calls the matching `SetText` of the title label.
-- [ ] 3.4 Add the builder methods of the Public API section to `ElementBuilder.Text.cs` and `ElementBuilder.Widgets.cs`.
-- [ ] 3.5 Write `WindowReportTests.cs`: one `Moved` call for each changed position with the window as the sender, no call for a set, for a clamp, and for a move that changes nothing. One `CloseRequested` call for a click and one for the Enter key, and the window stays in the tree. A hidden close button (`display: none`) reports nothing, and the full bar drags. A disabled window and a disabled bar do not drag, also when the state changes during a drag. The three title forms work, and `RefreshLocalizedText` reaches the title. Add a close click and a `Moved` handler to the step of `WindowAllocationTests`.
-- [ ] 3.6 Edit `TreeCompare.cs`: compare `Position`, `Moved`, and `CloseRequested` of a `WindowChrome`. Use public members only, because two other test projects link the file. Add the cases to `TreeCompareTests`. Add the new methods to the value test, the slot test, and the two null tests of `ElementBuilderWidgetTests`, and add a window to the trees of `BuilderTreeTests`.
-- [ ] 3.7 Set `CloseRequested` in `HelloWindow.cs`: the handler sets `Inline.Display = Display.None`. Edit section 5 and the two method lists of the Builder API in section 11 of `docs/technical-design.md`.
+- [x] 3.1 Add `Moved` and `CloseRequested` to `WindowChrome.cs`. The constructor writes one cached static `Action<Button>` into `CloseButton.Clicked`. The handler finds the window through the parent of the button, which is the `WindowTitleBar`. Document the slot rule: a game adds to `CloseButton.Clicked` with `+=`, because `=` removes the report.
+- [x] 3.2 Add the disabled rule to `WindowTitleBar.cs`: a window with `Disabled` starts no drag, continues no drag, and captures no move. `WidgetInput` checks the bar itself already. A disabled window does not disable its close button.
+- [x] 3.3 Add the three `SetTitle` overloads. Each one calls the matching `SetText` of the title label.
+- [x] 3.4 Add the builder methods of the Public API section to `ElementBuilder.Text.cs` and `ElementBuilder.Widgets.cs`.
+- [x] 3.5 Write `WindowReportTests.cs`: one `Moved` call for each changed position with the window as the sender, no call for a set, for a clamp, and for a move that changes nothing. One `CloseRequested` call for a click and one for the Enter key, and the window stays in the tree. A hidden close button (`display: none`) reports nothing, and the full bar drags. A disabled window and a disabled bar do not drag, also when the state changes during a drag. The three title forms work, and `RefreshLocalizedText` reaches the title. Add a close click and a `Moved` handler to the step of `WindowAllocationTests`.
+- [x] 3.6 Edit `TreeCompare.cs`: compare `Position`, `Moved`, and `CloseRequested` of a `WindowChrome`. Use public members only, because two other test projects link the file. Add the cases to `TreeCompareTests`. Add the new methods to the value test, the slot test, and the two null tests of `ElementBuilderWidgetTests`, and add a window to the trees of `BuilderTreeTests`.
+- [x] 3.7 Set `CloseRequested` in `HelloWindow.cs`: the handler sets `Inline.Display = Display.None`. Edit section 5 and the two method lists of the Builder API in section 11 of `docs/technical-design.md`.
+- [x] 3.8 Add `Closable` to `WindowChrome.cs` (user answer of 2026-12-22 08:12, which replaces the old Q5 choice). `false` writes `Display.None` to the inline `Display` of the close button, `true` restores `Display.Flex`, and the getter reads the inline value. A display change marks the layout dirty, as the `Display` remarks state. A hidden button has a rect of 0, so the rule of "The Clamp" gives the full bar as the drag area and `CloseRequested` stays silent. Document the property and the sheet note: a rule that hides the button does not change the value. No builder method and no `CreateInfo` member.
 
-**Estimated Steps:** about 45
+**Estimated Steps:** about 50
 
 **Acceptance Criteria:**
 - [ ] `WindowReportTests`, `TreeCompareTests`, `BuilderTreeTests`, and `ElementBuilderWidgetTests` pass.
 - [ ] `WindowAllocationTests` still reads 0 bytes with both delegates set.
+- [ ] `WindowReportTests` covers `Closable`: `false` hides the button, the full bar drags, and no close reports; a set back to `true` re-arms the button.
 
 ### Phase 4: The XML Form
 
@@ -342,8 +345,8 @@ This phase changes the layout engine. Change only the two hook places. Do not ch
 **Tasks:**
 - [ ] 4.1 Add `ContentSetter` and `SetContent` to `ElementTypeInfo.cs`, and copy the setter into `RegisteredType`. Add the leaf check to `TemplateLoader.Register`. Change the frame, step 2, and `Attach` of `TemplateReader` by "The Content Child in a Template". The message: `'{child}' is a second child of {parent}, and {parent} takes one child. Remove it, or put both children into one Element.`
 - [ ] 4.2 Add `ContentProperty` to `TemplateElementAttribute`, to `ReadNamedArguments`, and to `ElementModel`. Write the `SetContent` line only for a type that has one, so the output of each other type stays the same. A fault gives the existing `BRUTALUI0006` on the class name, with one of two causes: `the ContentProperty '{name}' is not a public settable property of type Element`, or `it is a leaf and has a ContentProperty`. The check walks the base types, and it refuses a static property, an indexer, and an `init` accessor (reuse `IsInit`).
-- [ ] 4.3 Add `WindowChromeDeclaration` to `BuiltInElements.cs` with the create rows `title` and `title-key`. Give `TryReadText` the two attribute names as parameters. The generator writes the set row `position` from the property. `Content`, `Moved`, and `CloseRequested` give no row, because no read supports their types. Change "eight" to "nine" in the comments.
-- [ ] 4.4 Write `WindowTemplateTests.cs`: the C# tree equals the XML tree with `title`, `position`, and one child, `title-key` gives a `LocalizedTitle`, the child is `Content`, a window with no child has no content, a second and a third child each give one `UnexpectedChild` at their position, a bad first child still counts, and an empty `title-key` gives `InvalidValue`. Add these rows to the existing tests. `BuiltInRowListTests`: the row list `name, class, pickable, focusable, title, title-key, position`, with its own child test, because `AssertTakesAChild` counts the direct children. `BuiltInTypeTests`: one test for each window row. `EightTypeTreeTests`: a window in both templates and in the C# tree. `CustomTypeTests`: a game type with `SetContent`, and the leaf fault. `GeneratorOutputTests`: the `SetContent` line. `RowAndTypeDiagnosticTests`: the two faults.
+- [ ] 4.3 Add `WindowChromeDeclaration` to `BuiltInElements.cs` with the create rows `title` and `title-key`. Give `TryReadText` the two attribute names as parameters. The generator writes the set rows `position` and `closable` from the properties. `Content`, `Moved`, and `CloseRequested` give no row, because no read supports their types. Change "eight" to "nine" in the comments.
+- [ ] 4.4 Write `WindowTemplateTests.cs`: the C# tree equals the XML tree with `title`, `position`, `closable`, and one child, `title-key` gives a `LocalizedTitle`, the child is `Content`, a window with no child has no content, a second and a third child each give one `UnexpectedChild` at their position, a bad first child still counts, and an empty `title-key` gives `InvalidValue`. Add these rows to the existing tests. `BuiltInRowListTests`: the row list `name, class, pickable, focusable, closable, title, title-key, position`, with its own child test, because `AssertTakesAChild` counts the direct children. `BuiltInTypeTests`: one test for each window row. `EightTypeTreeTests`: a window in both templates and in the C# tree. `CustomTypeTests`: a game type with `SetContent`, and the leaf fault. `GeneratorOutputTests`: the `SetContent` line. `RowAndTypeDiagnosticTests`: the two faults.
 - [ ] 4.5 Finish `docs/technical-design.md`. Section 10: remove `WindowChrome` and "Chrome is an element" from the Framework table. Section 11: `SetContent`, the element table, the `UnexpectedChild` row, `ContentProperty`, and the `BRUTALUI0006` row. Section 16: state that `WindowChrome` is in Core. Section 14: the new test classes. Add the feature to `## [Unreleased]` of `CHANGELOG.md`. Run `scripts/test-linux.sh`.
 
 **Estimated Steps:** about 45
@@ -365,7 +368,7 @@ The coordinator stopped before it answered the plan interview. The planner chose
 - Q2 How much stays in the viewport: the full height of the title bar, and at least 48 px of its drag area. The close button does not count.
 - Q3 A viewport that shrinks and grows again: the window goes back to its place. The element keeps the set position and clamps only the shown one.
 - Q4 When the moved slot fires: on each change of the position during a drag by the player. A set from code and a viewport clamp call nothing.
-- Q5 A hidden close button: no new setting. The element exposes its `CloseButton`, and a stylesheet can hide it with `display: none`.
+- Q5 A hidden close button: the user's post-plan answer of 2026-12-22 08:12 changed this line: the game sets a `Closable` property (Phase 3), and the markup reads a `closable` attribute (Phase 4). `Closable = false` hides the close button, so the full bar drags and no close reports. A stylesheet can still hide it with `display: none`.
 - Q6 The demo of phase 1: a person runs HelloPanel with a new `--window` flag, drags a window by its title bar, and sees it follow the pointer. A unit test covers the same drag. The default run and the smoke run do not change.
 - A1 `Position` is in pixels from the inner top-left corner of the containing block, and its default is (0, 0). It owns `Left` and `Top`, so a sheet value for them has no effect.
 - A2 `Position` returns the set position. `Layout.Rect` gives the shown position. A drag starts from the shown position.
@@ -441,7 +444,7 @@ An evaluator checks each item from the repository root on Linux, with no knowled
 - [ ] F2. A press on the close button or the content, a right press, and a chord move nothing (`WindowDragTests`).
 - [ ] F3. In a viewport of 800 x 600, the window of the example shows only at x -228 to 752 and y 0 to 576. Each row of the table of cases has a test (`WindowClampTests`).
 - [ ] F4. After a shrink, the shown window is in the range and `Position` is the same. After the growth, the window is back at `Position` (`WindowClampTests`).
-- [ ] F5. `Moved` runs one time for each changed position of a drag. A set and a clamp call nothing. A close click calls `CloseRequested` one time, and the window stays in the tree (`WindowReportTests`).
+- [ ] F5. `Moved` runs one time for each changed position of a drag. A set and a clamp call nothing. A close click calls `CloseRequested` one time, and the window stays in the tree. A window with `Closable` false hides the button, drags the full bar, and reports nothing (`WindowReportTests`).
 - [ ] F6. A sheet styles the window by type and each of the four parts by class (`WindowPartsTests`).
 - [ ] F7. The XML tree equals the C# tree. A second child gives `UnexpectedChild` (`WindowTemplateTests`).
 - [ ] F8. A drag, a clamp, and a close click allocate 0 bytes after warm-up (`WindowAllocationTests`).

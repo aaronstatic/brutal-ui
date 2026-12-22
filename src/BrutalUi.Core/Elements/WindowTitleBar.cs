@@ -24,8 +24,15 @@ namespace BrutalUi.Core;
 /// </para>
 /// <para>
 /// The capture rule: the bar implements <see cref="IDragCapture"/>. While the bar holds the left press with no chord,
-/// each pointer move with no target walks to the bar, also when the pointer leaves the bar. A disabled bar captures
-/// no move, so it stops the drag.
+/// each pointer move with no target walks to the bar, also when the pointer leaves the bar. A disabled bar or a
+/// disabled window captures no move, so it stops the drag.
+/// </para>
+/// <para>
+/// The disabled rule: a window that holds <see cref="PseudoStates.Disabled"/> starts no drag, continues no drag, and
+/// captures no move. The two <see cref="WidgetInput"/> checks read the bar itself, and the bar's handlers read the
+/// window. A disable during a drag ends the drag at once, and the next move clears the anchor, so re-enabling inside
+/// the same gesture starts no drag from a stale anchor. A disabled window does not disable its close button: the bit
+/// blocks user input on the element that holds it only.
 /// </para>
 /// <para>
 /// The bar takes no focus and no key, and it sets no cursor shape. The game adds no child to the bar: the window
@@ -69,20 +76,32 @@ internal sealed class WindowTitleBar : Element, IDragCapture
         _grab = NoAnchor;
     }
 
-    /// <summary>Gets a value that tells if the bar takes the moves of its drag: <see langword="true"/> unless disabled.</summary>
+    /// <summary>
+    /// Gets a value that tells if the bar takes the moves of its drag: <see langword="true"/> unless the bar or its
+    /// window is disabled.
+    /// </summary>
     /// <remarks>
-    /// A bar that holds <see cref="PseudoStates.Disabled"/> captures no move. The move then walks to the hit.
+    /// A bar that holds <see cref="PseudoStates.Disabled"/>, or a bar whose window holds it, captures no move. The
+    /// move then walks to the hit.
     /// </remarks>
-    bool IDragCapture.CapturesMoves => (States & PseudoStates.Disabled) == 0;
+    bool IDragCapture.CapturesMoves => (States & PseudoStates.Disabled) == 0 && !WindowIsDisabled;
+
+    /// <summary>Gets the window that this bar moves, for the close handler of the window.</summary>
+    internal WindowChrome Window => _window;
+
+    /// <summary>Gets a value that tells if the window holds <see cref="PseudoStates.Disabled"/>.</summary>
+    private bool WindowIsDisabled => (_window.States & PseudoStates.Disabled) != 0;
 
     /// <summary>
-    /// The press handler. It stores the grab when the press starts a drag on the bar. The window does not move at the
-    /// press.
+    /// The press handler. It stores the grab when the press starts a drag on the bar of a window that is not
+    /// disabled. The window does not move at the press.
     /// </summary>
     /// <param name="e">The press event.</param>
     private static void HandlePointerDown(ref PointerEvent e)
     {
-        if (e.Header.CurrentTarget is not WindowTitleBar bar || !WidgetInput.IsDragStart(bar, in e))
+        if (e.Header.CurrentTarget is not WindowTitleBar bar
+            || !WidgetInput.IsDragStart(bar, in e)
+            || bar.WindowIsDisabled)
         {
             return;
         }
@@ -93,7 +112,7 @@ internal sealed class WindowTitleBar : Element, IDragCapture
 
     /// <summary>
     /// The move handler. It moves the window by the pointer position minus the grab while the bar holds the left
-    /// press. It stops the walk also when the window does not move.
+    /// press and neither the bar nor the window is disabled. It stops the walk also when the window does not move.
     /// </summary>
     /// <param name="e">The move event.</param>
     private static void HandlePointerMove(ref PointerEvent e)
@@ -103,7 +122,7 @@ internal sealed class WindowTitleBar : Element, IDragCapture
             return;
         }
 
-        if (!WidgetInput.IsDragMove(bar, in e))
+        if (!WidgetInput.IsDragMove(bar, in e) || bar.WindowIsDisabled)
         {
             bar._grab = NoAnchor;
             return;

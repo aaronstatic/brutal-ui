@@ -240,6 +240,17 @@ internal static class TreeCompare
             return difference;
         }
 
+        if (expected is WindowChrome expectedWindow)
+        {
+            WindowChrome actualWindow = (WindowChrome)actual;
+            string? difference = DiffUnless(
+                expectedWindow.Position.Equals(actualWindow.Position),
+                Diff(path, "Position", Show(expectedWindow.Position), Show(actualWindow.Position)));
+            difference ??= SlotDiff(path, "Moved", expectedWindow.Moved, actualWindow.Moved);
+            difference ??= SlotDiff(path, "CloseRequested", expectedWindow.CloseRequested, actualWindow.CloseRequested);
+            return difference;
+        }
+
         return null;
     }
 

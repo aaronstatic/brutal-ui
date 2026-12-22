@@ -1,8 +1,8 @@
 # windows/window-chrome - Context & Decisions
 
-**Last Updated:** 2026-12-22 09:20
-**Current Phase:** Phase 2 - The Title Bar Stays Reachable
-**Status:** 🟡 In Progress
+**Last Updated:** 2026-12-22 08:48
+**Current Phase:** Phase 3 - The Window Reports and Takes a Title
+**Status:** 🟢 Phase 3 check PASS, Demo MANUAL
 
 ---
 
@@ -15,13 +15,16 @@
 - ✅ Task 1.5, 1.6, and 1.7 (Group 3): `samples/HelloPanel/HelloWindow.cs`, the `--window` flag in `Program.cs`, the six window rules in `HelloScreen.css`, the 39-rule pins in `HelloPanelSheetTests`, the **WindowChrome** paragraph in section 5, the rule counts in sections 5 and 14 of `technical-design.md`, and the `--window` items in `testing-linux.md` and `testing-windows.md`. Suite: 3221 total, 0 failed, 3 skipped. Usage check `--window --frames 5` gives the usage line and exit 2. The post-edit smoke run equals the baseline on every gate count (Decision 8).
 - Phase 1 check: PASS, Demo MANUAL
 - ✅ Task 2.1 to 2.5 (Phase 2, Group 1): the clamp, the two layout hooks, `WindowClampTests`, `WindowAllocationTests`, and the docs. Suite: 3268 total, 0 failed, 3 skipped.
+- ✅ Task 3.1 to 3.4 (Phase 3, Group 1): the `Moved` and `CloseRequested` slots with the cached close handler, the disabled window rule, the three `SetTitle` overloads, and the builder methods. Suite: 3268 total, 0 failed, 3 skipped (the same counts as the baseline; the group adds no tests).
+- ✅ Task 3.8, 3.5, 3.6, and 3.7 (Phase 3, Group 2): the `Closable` property, `WindowReportTests` (13 tests) with the close click and the two delegates in the `WindowAllocationTests` step, the `WindowChrome` case in `TreeCompare` with the builder-test additions, the demo close handler, and the docs. Suite: 3282 total, 0 failed, 3 skipped (+14).
+- Phase 3 check: PASS, Demo MANUAL
 
 **What's Next:**
-- 📋 The check of Phase 2 (`phase-2-verify.md`), then Phase 3.
-- 📋 A person drags the demo window on a real display (acceptance A4 of the brief).
+- 📋 Phase 4 - The XML Form: the last phase, after `/update-feature` closes this one.
+- 📋 A person drags the demo window on a real display and clicks the close button (acceptance A4 of the brief; Phases 1 to 3 demos).
 
 **Blockers:**
-- change medium 2026-12-22 07:00 (inbox): the user's post-plan Q5 answer asks for a `Closable` property and a `closable` attribute, and the plan (Q5) holds the opposite. It edits the plan, so it is a medium change. Scope question asked of the coordinator: (1, recommended) build Phase 1 as written and keep the change for the epic level; (2) add Closable to the Phase 1 briefs now; (3) hold until the user answers. Chosen: (1). The inbox line stays open for the epic-level plan edit before the close-behavior phases.
+- None open. The `change medium` `Closable` line (inbox 2026-12-22 07:00) is settled: the user answered at 08:12 to build the `Closable` property in Phase 3 (new task 3.8) and put the `closable` attribute into Phase 4 (tasks 4.3 and 4.4). The plan is edited (Decision 19), and both inbox lines are done.
 - None for the code. The pinned nvidia smoke command cannot run on this machine: the loaded kernel module is 595.99.02 and the user-space libraries are 595.112 (Decision 8). A reload needs a restart, which a build agent must not trigger. A person repeats the nvidia smoke after a driver reload.
 
 ---
@@ -114,11 +117,59 @@
 **Decision:** Each hook tests the sealed type `WindowChrome` and writes X and Y of that window only. The readers of the changed rect are `PaintWalk`, `HitWalk`, and `WidgetInput.ViewportOrigin`. They need no change. The hooks change no cache entry, no dirty bit, and no size.
 **Impact:** `AnotherAbsoluteElementGetsNoClamp` guards the type test. No file in `tests/BrutalUi.Core.Tests/Layout/` changed.
 
+### Decision 15: The close handler resolves the window through an internal `WindowTitleBar.Window`
+**Date:** 2026-12-22
+**Context:** Task 3.1 wires one cached static `Action<Button>` into `CloseButton.Clicked`. A static delegate has no target, so the handler must find the window from the button alone: `button.Parent`, which is the `WindowTitleBar`. The bar held its window in a private field.
+**Decision:** Add `internal WindowChrome Window => _window;` to `WindowTitleBar`. `WindowChrome.ReportClose` casts the parent to the bar and calls `bar.Window.CloseRequested`.
+**Impact:** One internal getter, no public API change. The handler allocates nothing, so a close click stays inside the allocation rule (Q3).
+
+### Decision 16: A window disabled during a drag clears the anchor
+**Date:** 2026-12-22
+**Context:** The brief states the disabled rule as three checks: start, continue, capture. The move handler's existing non-drag path writes `NoAnchor` and walks on, because a stale anchor must not live to the next gesture.
+**Decision:** `HandlePointerMove` treats a disabled window as the non-drag case: `!WidgetInput.IsDragMove(bar, in e) || bar.WindowIsDisabled` writes `NoAnchor` and returns without a stop. The press handler returns before the stop and before the grab. `IDragCapture.CapturesMoves` also reads the window bit.
+**Impact:** Re-enabling inside the same press does not resume a drag from a stale anchor: the first move sets a fresh anchor. A disabled window behaves exactly like a disabled bar, and its close button stays enabled.
+
+### Decision 17: `RefreshLocalizedText` reaches the title with no change
+**Date:** 2026-12-22
+**Context:** The brief requires the localized title to refresh. `UiContext.RefreshLocalizedText` walks each root's subtree and calls `Label.RefreshLocalized` on each `Label`.
+**Decision:** Change nothing. `SetTitle(LString?)` delegates to `Label.SetText(LString?)`, which keeps the `LString` on the title label, and the label is a child of the bar in the window tree. The existing walk covers it.
+**Impact:** No `UiContext` edit. Task 3.5 can assert the refresh through the public path.
+
 ### Decision 14: The docs no longer say that the window "is not a root"
 **Date:** 2026-12-22
 **Context:** The class remarks and section 5 said "It is not a root". A3 of the plan and the root hook allow a window that is a root.
 **Decision:** Both texts now say that the game adds the window to a layer that covers the viewport, or to the context as a root.
 **Impact:** Text only.
+
+### Decision 18: The blast radius of the Phase 3 group 1 edits
+**Date:** 2026-12-22
+**Context:** The constructor now writes `CloseButton.Clicked`, `DragTo` calls `Moved` after the write, and the bar's three checks read the window's disabled bit.
+**Decision:** Each new path is inert without the game: a null slot calls nothing, and a window without the bit passes the checks. A game that set `CloseButton.Clicked` with `=` after construction loses the close report; the docs on `CloseButton`, `CloseRequested`, and the class mandate `+=`. A person must note the same rule in any sample that wires the button (Task 3.7 sets `CloseRequested`, not the button slot).
+**Impact:** The suite equals the baseline (3268 total, 0 failed, 3 skipped). Task 3.5 covers the reports and the disabled cases with tests.
+
+### Decision 19: The user settled the Closable scope at Phase 3
+**Date:** 2026-12-22
+**Context:** The inbox `change medium` line of 07:00 asked for a `Closable` property and a `closable` attribute, against the old Q5 choice. The Phase 1 run asked the scope question; the coordinator relayed the answer at 08:12: add `Closable` in Phase 3, edit the plan first, and put the `closable` attribute into Phase 4.
+**Decision:** The plan now holds: Q5 rewritten, `public bool Closable { get; set; }` in the Public API (default `true`; false hides the close button through its inline `Display`), new Phase 3 task 3.8, the `closable` set row in Phase 4 tasks 4.3 and 4.4, and an F5 line in the Definition of Done. No builder method and no `CreateInfo` member. The property projects the inline display of the button, so the existing hidden-button rules of "The Clamp" (rect 0, full bar drags, no press hits) carry the behavior with no new branch.
+**Impact:** Phase 3 Group 2 builds the property and its tests; the plan task count is 25. Phase 4 adds one attribute row. The allocation rule is unchanged.
+
+### Decision 20: `Closable` is a pure projection of the inline display
+**Date:** 2026-12-22
+**Context:** Task 3.8 needs the property to hide the button with no new clamp or report branch. The `InlineStyle.Display` setter marks `Style` dirty, and the style pass of the next `Update` compares the computed style: a changed `Display` gives `Layout` (StylePass `LayoutChanged`), and `MarkDirty` sends the descendant bits to the ancestors, so one `Update` relayouts the bar with the button gone.
+**Decision:** The getter returns `_closeButton.Inline.Display != Display.None`; the setter writes `Display.None` or `Display.Flex`. No explicit `MarkDirty(Layout)` in the property: the style pass covers it, and the property adds no branch. The docs state the sheet note: a rule that hides the button does not change the value, and the property does not clear such a rule.
+**Impact:** `WindowChrome.cs` gains one property and one sentence in the class remarks. Phase 4 maps the `closable` attribute onto this property.
+
+### Decision 21: Report tests pin the route, not only the slots
+**Date:** 2026-12-22
+**Context:** Task 3.5 pins the plan rules through the public input path. Three route facts decided the test shapes: the clamp of the window reads the containing block, so a viewport test needs the auto-size root of `WindowClampTests.Create`; a disabled capture sends each move to the hit, so the disable-during-drag case keeps the pointer inside the shown bar to let the bar handler clear the anchor; a second left press while the first is down is a chord with no press target, so the disabled case releases its drag before the close click.
+**Decision:** `WindowReportTests` (13 tests) covers: one `Moved` per changed position with the window as the sender, and none for a set, a clamp, and a move that changes nothing; the first drag move after a clamp calls `Moved` while the shown rect stands still (O2 pinned); one `CloseRequested` for a click and one for the Enter key, with the window still in the tree and hit-testable; the hidden button (inline `display: none`) reports nothing and the full bar drags; `Closable` false, re-arm to true, and the sheet-rule note; the disabled window and the disabled bar start no drag, and a disabled window still reports a close click; the disable/re-enable inside one gesture; and the three title forms with `RefreshLocalizedText` reaching the title.
+**Impact:** 13 new tests, and 1 more in `ElementBuilderWidgetTests` (+14 solution total).
+
+### Decision 22: The allocation step gains the close click before the drag
+**Date:** 2026-12-22
+**Context:** The brief asks the measured step of `WindowAllocationTests` to run a close click and the `Moved` delegate. The step resets the window to (100, 100) and updates first, so the button sits under `OverClose` at that moment; after the drag it does not. The measured body may not build a lambda, but `BuildScene` may.
+**Decision:** Each step pushes a press and a release at `OverClose` after its first `Update` and before the bar press: 6 events, 2 `Moved` calls (the inside move and the clamped move), and 1 `CloseRequested` call per step. `BuildScene` wires the two delegates with lambdas that only add to fields of the scene. `TheMeasuredBodyDoesRealWork` asserts the counts (4 and 2 for two steps), so the delegates provably ran in the measure.
+**Impact:** The gate still reads 0 bytes with both delegates set (3 tests pass).
 
 ---
 
@@ -132,6 +183,9 @@
 - `Layout.Rect` is stale between two drags in one drain. The drag reads `AppliedPosition()`.
 - HelloPanel adds its window layer after frame 0, because `UiManager` adds the layout root in the first `Update`.
 - A capture slot still gets a press on the title bar. window-manager needs that to raise a window.
+- With a disabled bar or window, each move walks to the hit and not to the bar. The bar then clears its anchor only when a move reaches it, that is, when the pointer is over the shown bar. A test that pins the clear must keep the pointer on the bar while disabled.
+- A second left `Down` while the first left press is still down is a chord with no press target. A test that follows a drag with a click must send the release first.
+- The `WindowTree` root has a fixed 800 x 600 size. A viewport-change test needs the auto-size root of `WindowClampTests.Create`, or the containing block never shrinks.
 - The engine adds the relative offsets of a context root, so a window that is a root shows at `Position` even in Phase 1 (Decision 7).
 - `PointerTree.Move` needs no pickable hit: the drag capture routes the move to the bar. Keep the fixture root `IsPickable = false`.
 - The pinned nvidia smoke command fails on this machine: the kernel module is 595.99.02 and the user-space libraries are 595.112. Until a restart fixes it, run the smoke with `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json` and expect `exit=124` for an open-ended `--window` run under `timeout` (Decision 8).
@@ -142,6 +196,7 @@
 
 - [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --window`, drags the window by its title bar, and sees it follow the pointer.
 - [ ] Phase 2 demo: a person runs HelloPanel with `--window`, drags the window past each edge of the screen, and still sees the full height of the title bar and a part to grab.
+- [ ] Phase 3 demo: a person runs HelloPanel with `--window`, clicks the close button, and sees the window go away, because the sample handles `CloseRequested`.
 
 ---
 
@@ -193,3 +248,25 @@ Phase work can start with the plan as it stands. A person can change each of the
 - Files guard passed: only the planned new and edited files differ from `415b1c9a`. No existing `src/` file changed.
 - Demo evidence: `--window --frames 5` prints the usage line with exit 2; `--window` runs to the xvfb timeout on lavapipe with no exception; the smoke `--frames 120` prints 120 frames rendered and `bytes after warm-up: Update and Draw 0`.
 - Inbox part 5: the open interview-answer line was reclassified from `change small` to `change medium` (it edits the plan) and stays open as a blocker for the epic level, per section 12 rule 11. The user confirmed Q1 to Q4 and Q6 as planned; O1 closes except Q5. `Closable` and `closable` belong to the plan edit, not to this phase.
+
+### 2026-12-22 08:16 (Phase 3, Group 1 build)
+- Worked tasks 3.1 to 3.4: `Moved` and `CloseRequested` in `WindowChrome.cs` with the cached static close handler wired into `CloseButton.Clicked` by the constructor, and the `Moved` call after the one write in `DragTo`; the disabled-window rule in `WindowTitleBar.cs` (press, move, capture) and the internal `Window` getter (Decision 15, Decision 16); the three `SetTitle` overloads; the builder methods `Title` (three forms), `Position`, `Content`, `OnMoved`, and `OnCloseRequested` in the two `ElementBuilder` files.
+- `RefreshLocalizedText` needs no change: the existing tree walk reaches the title label (Decision 17).
+- Gate: `dotnet build brutal-ui.sln` gives 0 warnings, 0 errors. `dotnet test --solution brutal-ui.sln` gives total 3268, failed 0, succeeded 3265, skipped 3 - the baseline counts. `'*WindowAllocationTests'` gives 3 total, 0 failed: the drag and clamp stay allocation-free with the wiring in place.
+- Flake note: the first full-suite run failed `TransitionCurveTests.TheCurvesAllocateNothing` ("ease-in-out allocated 7976 bytes"). A solo run of `'*TransitionCurveTests'` passes 31/31, and the second full run is green with the baseline counts. The failure is measurement noise under the parallel runner, not a change of this group: the class covers the transition curves, which no file here touches.
+- Out of scope, as the brief states: the open inbox `change medium` line (`Closable`, `closable`) stays for the epic-level plan edit. `HelloWindow.cs` still sets no close handler (Task 3.7).
+
+### 2026-12-22 08:44 (Phase 3, Group 2 build)
+- Worked tasks 3.8, 3.5, 3.6, and 3.7 in that order (Decision 20, Decision 21, Decision 22).
+- `Closable` in `WindowChrome.cs`: the getter reads the inline `Display` of the close button, the setter writes `Display.None` or `Display.Flex`, and the style pass marks the layout (Decision 20). Class remarks gained one sentence.
+- New `WindowReportTests.cs` (13 tests): the `Moved` count rules with the window as the sender, the post-clamp first move (O2 pinned), the click and Enter reports with the window still in the tree, the hidden button, the disabled window and bar including the disable inside a gesture, the three title forms with the refresh, and the `Closable` cases with the sheet note (Decision 21).
+- `WindowAllocationTests`: each step gained a close click before the bar press, and the top window holds `Moved` and `CloseRequested` handlers built in `BuildScene`; the real-work test counts 4 moved calls and 2 close reports for two steps. The gate still reads 0 bytes over 100 steps.
+- `TreeCompare.cs` gained the `WindowChrome` case (`Position` by `Equals`, and the two slots by invocation count), `TreeCompareTests` gained the equal-window tree and three difference cases, `ElementBuilderWidgetTests` gained the window value test and the window rows of the slot test and the two null tests, and `BuilderTreeTests` now builds nine types in both trees with `AnEightTypeTree...` renamed to `ANineTypeTree...` (no doc outside the historical builder-api records names the old method).
+- `HelloWindow.cs`: the constructor sets `CloseRequested = HideWindow`, and the static handler writes `Display.None` into the window's inline display. Docs: section 5's **WindowChrome** paragraph gained `Closable`, `SetTitle`, the reports bullet, and the disabled-window sentence; section 11's two method lists gained the five window value methods (with the file note for `Title`) and the two window delegate methods.
+- Gates: `dotnet build brutal-ui.sln` 0 warnings, 0 errors. `dotnet test --solution brutal-ui.sln` total 3282, failed 0, succeeded 3279, skipped 3 (baseline 3268 +14; no `TransitionCurveTests` flake this run). Solo classes: `*WindowReportTests` 13/13, `*WindowAllocationTests` 3/3, `*TreeCompareTests` 6/6, `*BuilderTreeTests` 3/3, `*ElementBuilderWidgetTests` 9/9. Demo: `--window --frames 5` prints the usage line with exit 2, and `--window` runs to the 45 s xvfb timeout on lavapipe with no output and no exception.
+
+### 2026-12-22 08:48 (Phase 3 check)
+- The verifier returned PASS, Demo MANUAL, with no file changed. Build 0 warnings, 0 errors. `dotnet test --solution brutal-ui.sln`: total 3282, failed 0, succeeded 3279, skipped 3. `WindowReportTests` 13/13, `WindowAllocationTests` 3/3 (0 bytes with both delegates and the close click in the step), `TreeCompareTests` 6/6, `BuilderTreeTests` 3/3, `ElementBuilderWidgetTests` 9/9.
+- Guards passed: the Phase 3 change set equals the twelve planned files plus the four feature docs; no diff for `Layout/`, the hot paths, any `.csproj`, or `Directory.Packages.props`; the usage guard prints the usage line with exit 2; the `--window` launch check runs to the xvfb timeout on lavapipe with a clean output.
+- Inbox part 5: no open line. The two `change medium` `Closable` lines are done (Decision 19). No `bug` line and no fix round ran; the first verification passed.
+- Demo line added to Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.

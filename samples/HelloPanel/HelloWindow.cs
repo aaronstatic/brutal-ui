@@ -21,7 +21,10 @@ namespace HelloPanel;
 /// them in reverse. The window is therefore above each panel, and a press on the title bar reaches the bar.
 /// </para>
 /// <para>
-/// A person drags the title bar to move the window. <see cref="WindowChrome"/> holds the drag rule.
+/// A person drags the title bar to move the window. <see cref="WindowChrome"/> holds the drag rule. A person
+/// clicks the close button to hide the window: the class sets <see cref="WindowChrome.CloseRequested"/>, and the
+/// handler writes <see cref="Display.None"/> into the inline display of the window. The window never closes
+/// itself, and the layer keeps its child, so a game can show the window again with <see cref="Display.Flex"/>.
 /// </para>
 /// </remarks>
 internal sealed class HelloWindow
@@ -36,8 +39,8 @@ internal sealed class HelloWindow
     private static readonly float2 WindowPosition = new(760f, 120f);
 
     /// <summary>
-    /// Builds the window, its content label, and its layer. Call this at build time, before the frame loop. The
-    /// class adds no event handler: the drag lives in the title bar element.
+    /// Builds the window, its content label, its close handler, and its layer. Call this at build time, before
+    /// the frame loop. The drag lives in the title bar element, and the class adds only the close handler.
     /// </summary>
     internal HelloWindow()
     {
@@ -46,6 +49,7 @@ internal sealed class HelloWindow
             Title = WindowTitle,
             Position = WindowPosition,
         });
+        window.CloseRequested = HideWindow;
 
         Label content = new(new Label.CreateInfo { Text = ContentText }) { IsPickable = false };
         window.Content = content;
@@ -56,4 +60,15 @@ internal sealed class HelloWindow
 
     /// <summary>Gets the layer root. <c>Program.RunFrames</c> adds it to the context after frame 0.</summary>
     internal Element Layer { get; }
+
+    /// <summary>
+    /// The close handler. It writes <see cref="Display.None"/> into the inline display of the window, so the
+    /// window takes no space, shows nothing, and catches no input. The delegate is static, so the build allocates
+    /// nothing.
+    /// </summary>
+    /// <param name="window">The window that was closed.</param>
+    private static void HideWindow(WindowChrome window)
+    {
+        window.Inline.Display = Display.None;
+    }
 }

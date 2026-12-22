@@ -17,14 +17,17 @@ namespace BrutalUi.Core.Tests;
 /// </para>
 /// <para>
 /// Each step of the input test sets the position of the top window to (100, 100) and the viewport to 800 x 600, and runs
-/// <c>Update</c>, so each step starts from the same state. The step then pushes 4 events: a press on the bar, a move
-/// inside the viewport, a move past the bottom-right corner, and a release. It drains them, sets the viewport to
-/// 400 x 300, and runs <c>Update</c> and <c>Draw</c>. Thus each step holds a drag, a clamp of the drag, a shrink, and a
-/// growth.
+/// <c>Update</c>, so each step starts from the same state. The step then pushes 6 events: a press on the close button, a
+/// release on it, a press on the bar, a move inside the viewport, a move past the bottom-right corner, and a release. It
+/// drains them, sets the viewport to 400 x 300, and runs <c>Update</c> and <c>Draw</c>. Thus each step holds a close
+/// click, a drag, a clamp of the drag, a shrink, and a growth. The top window holds one <see cref="WindowChrome.Moved"/>
+/// handler and one <see cref="WindowChrome.CloseRequested"/> handler, both set before the measure, so each step calls
+/// them.
 /// </para>
 /// <para>
 /// Each gate calls <see cref="AllocationGate.ReleaseAllocationContext"/> right before the measure. The measured bodies
-/// create no lambda, no string, no boxed value, and no Assert. The test adds no warm-up round to hide an allocation.
+/// create no lambda, no string, no boxed value, and no Assert. The handler bodies only add to a field of the scene. The
+/// test adds no warm-up round to hide an allocation.
 /// </para>
 /// </remarks>
 public sealed class WindowAllocationTests
@@ -55,6 +58,8 @@ public sealed class WindowAllocationTests
         /// <summary>Gets the top window. It takes the input.</summary>
         public WindowChrome Top => Windows[WindowCount - 1];
 
+        public required PointerEvent PressClose;
+        public required PointerEvent ReleaseClose;
         public required PointerEvent PressBar;
         public required PointerEvent MoveInside;
         public required PointerEvent MovePast;
@@ -62,6 +67,12 @@ public sealed class WindowAllocationTests
 
         /// <summary>The number of walks of the last step. It keeps the compiler from removing the drain.</summary>
         public int LastWalks;
+
+        /// <summary>The number of <see cref="WindowChrome.Moved"/> calls on the top window.</summary>
+        public int MovedCalls;
+
+        /// <summary>The number of <see cref="WindowChrome.CloseRequested"/> calls on the top window.</summary>
+        public int CloseCalls;
     }
 
     private static Scene BuildScene()
@@ -116,16 +127,23 @@ public sealed class WindowAllocationTests
 
         context.Update(0f);
 
-        return new Scene
+        Scene scene = new Scene
         {
             Context = context,
             Renderer = renderer,
             Windows = windows,
+            PressClose = PointerTree.Down(WindowTree.OverClose, PointerButton.Left),
+            ReleaseClose = PointerTree.Up(WindowTree.OverClose, PointerButton.Left),
             PressBar = PointerTree.Down(WindowTree.OverBar, PointerButton.Left),
             MoveInside = PointerTree.Move(WindowTree.MoveTo),
             MovePast = PointerTree.Move(PastTheCorner),
             ReleasePast = PointerTree.Up(PastTheCorner, PointerButton.Left),
         };
+
+        // The two report delegates run inside the measured body. The test builds them here, before the measure.
+        scene.Top.Moved = _ => scene.MovedCalls++;
+        scene.Top.CloseRequested = _ => scene.CloseCalls++;
+        return scene;
     }
 
     /// <summary>The measured body of the first test. It uses no lambda, no boxing, no string, and no Assert.</summary>
@@ -147,6 +165,10 @@ public sealed class WindowAllocationTests
         scene.Top.Position = WindowTree.StartPosition;
         context.ViewportSize = LargeViewport;
         context.Update(0.016f);
+
+        // The close click: the press hits the button, and the release calls the report delegate.
+        context.PushEvent(in scene.PressClose);
+        context.PushEvent(in scene.ReleaseClose);
 
         context.PushEvent(in scene.PressBar);
         context.PushEvent(in scene.MoveInside);
@@ -220,6 +242,10 @@ public sealed class WindowAllocationTests
         Assert.Equal(new float4(352f, 276f, 300f, 200f), scene.Top.Layout.Rect);
         Assert.Equal(WindowTree.StartPosition, scene.Windows[0].Position);
         Assert.Equal(new float4(100f, 100f, 300f, 200f), scene.Windows[0].Layout.Rect);
+
+        // Each step gives two Moved calls (the inside move and the clamped move) and one close report.
+        Assert.Equal(2 * 2, scene.MovedCalls);
+        Assert.Equal(2, scene.CloseCalls);
 
         int fills = 0;
         foreach (DrawCall call in scene.Renderer.Calls)

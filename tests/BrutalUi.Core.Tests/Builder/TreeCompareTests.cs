@@ -17,7 +17,7 @@ public sealed class TreeCompareTests
     /// <summary>Texture id 3, size 64 by 32, for the image cases.</summary>
     private static readonly TextureHandle Texture = new(3, new int2(64, 32));
 
-    /// <summary>A tree with one element of each of the eight types, two levels deep, gives no difference.</summary>
+    /// <summary>A tree with one element of each of the nine types, two levels deep, gives no difference.</summary>
     [Fact]
     public void TwoEqualTreesGiveNoDifference()
     {
@@ -30,13 +30,18 @@ public sealed class TreeCompareTests
                 .Child(new Slider(new Slider.CreateInfo { Minimum = 0f, Maximum = 10f, Step = 1f, Value = 4f }).Name("tree-compare.slider"))
                 .Child(new ScrollView(new ScrollView.CreateInfo { ScrollSpeed = 30f }).Name("tree-compare.view"));
 
+            WindowChrome window = new WindowChrome(new WindowChrome.CreateInfo { Title = "Bag", Position = new float2(40f, 60f) })
+                .Name("tree-compare.window");
+            window.Moved += static _ => { };
+
             Element root = new Element().Name("tree-compare.root").Class("tree-compare.hud");
             root.OnPointerDown = static (ref PointerEvent e) => { };
             root
                 .Child(new Label(new Label.CreateInfo { Text = "0" }).Name("tree-compare.score"))
                 .Child(button)
                 .Child(new TextField(new TextField.CreateInfo { Capacity = 12, Text = "abc" }).Name("tree-compare.field"))
-                .Child(new Image(new Image.CreateInfo { Texture = Texture }).Name("tree-compare.icon"));
+                .Child(new Image(new Image.CreateInfo { Texture = Texture }).Name("tree-compare.icon"))
+                .Child(window);
             return root;
         }
 
@@ -123,6 +128,11 @@ public sealed class TreeCompareTests
         ScrollViewTree top = new();
         top.Settle();
         AssertOneDifference("ScrollOffset", scrolled.Root, top.Root);
+
+        AssertOneDifference(
+            "Position",
+            WithChild(new WindowChrome(new WindowChrome.CreateInfo { Position = new float2(40f, 60f) })),
+            WithChild(new WindowChrome(new WindowChrome.CreateInfo { Position = new float2(40f, 61f) })));
     }
 
     /// <summary>A delegate count difference gives the path and the slot member.</summary>
@@ -139,6 +149,20 @@ public sealed class TreeCompareTests
         two.Clicked += static _ => { };
         two.Clicked += static _ => { };
         AssertOneDifference("Clicked count", WithChild(one), WithChild(two));
+
+        WindowChrome movedOnce = new(default(WindowChrome.CreateInfo));
+        movedOnce.Moved += static _ => { };
+        WindowChrome movedTwice = new(default(WindowChrome.CreateInfo));
+        movedTwice.Moved += static _ => { };
+        movedTwice.Moved += static _ => { };
+        AssertOneDifference("Moved count", WithChild(movedOnce), WithChild(movedTwice));
+
+        WindowChrome closing = new(default(WindowChrome.CreateInfo));
+        closing.CloseRequested += static _ => { };
+        AssertOneDifference(
+            "CloseRequested count",
+            WithChild(closing),
+            WithChild(new WindowChrome(default(WindowChrome.CreateInfo))));
     }
 
     /// <summary>

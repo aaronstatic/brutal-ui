@@ -1,7 +1,7 @@
 # windows/window-chrome - Task Checklist
 
-**Last Updated:** 2026-12-22 09:05
-**Progress:** 12/24 tasks complete (50%)
+**Last Updated:** 2026-12-22 08:41
+**Progress:** 20/25 tasks complete (80%)
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`. A file name with no path is a test file in the folder of the section "File Tree".
 
@@ -82,45 +82,50 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
-## Phase 3: The Window Reports and Takes a Title (0/7 complete)
+## Phase 3: The Window Reports and Takes a Title (8/8 complete)
 
 **Demo:** a person runs HelloPanel with `--window`, clicks the close button, and sees the window go away, because the sample handles `CloseRequested`.
 **Needs:** Phase 1 and Phase 2
 
-- [ ] **3.1 Add Moved and CloseRequested**
+- [x] **3.1 Add Moved and CloseRequested**
   - Description: Add `Moved` and `CloseRequested` to `WindowChrome.cs`. The constructor writes one cached static `Action<Button>` into `CloseButton.Clicked`. The handler finds the window through the parent of the button, which is the `WindowTitleBar`. Document the slot rule: a game adds to `CloseButton.Clicked` with `+=`, because `=` removes the report.
   - File(s): `src/BrutalUi.Core/Elements/WindowChrome.cs`
   - Estimate: 6 steps
 
-- [ ] **3.2 Add the disabled rule**
+- [x] **3.2 Add the disabled rule**
   - Description: Add the disabled rule to `WindowTitleBar.cs`: a window with `Disabled` starts no drag, continues no drag, and captures no move. `WidgetInput` checks the bar itself already. A disabled window does not disable its close button.
   - File(s): `src/BrutalUi.Core/Elements/WindowTitleBar.cs`
   - Estimate: 3 steps
 
-- [ ] **3.3 Add the SetTitle overloads**
+- [x] **3.3 Add the SetTitle overloads**
   - Description: Add the three `SetTitle` overloads. Each one calls the matching `SetText` of the title label.
   - File(s): `src/BrutalUi.Core/Elements/WindowChrome.cs`
   - Estimate: 3 steps
 
-- [ ] **3.4 Add the builder methods**
+- [x] **3.4 Add the builder methods**
   - Description: Add the builder methods of the Public API section to `ElementBuilder.Text.cs` and `ElementBuilder.Widgets.cs`.
   - File(s): `src/BrutalUi.Core/Tree/ElementBuilder.Text.cs`, `src/BrutalUi.Core/Tree/ElementBuilder.Widgets.cs`
   - Estimate: 5 steps
 
-- [ ] **3.5 Write the report tests**
+- [x] **3.5 Write the report tests**
   - Description: Write `WindowReportTests.cs`: one `Moved` call for each changed position with the window as the sender, no call for a set, for a clamp, and for a move that changes nothing. One `CloseRequested` call for a click and one for the Enter key, and the window stays in the tree. A hidden close button (`display: none`) reports nothing, and the full bar drags. A disabled window and a disabled bar do not drag, also when the state changes during a drag. The three title forms work, and `RefreshLocalizedText` reaches the title. Add a close click and a `Moved` handler to the step of `WindowAllocationTests`.
   - File(s): `tests/BrutalUi.Core.Tests/Elements/WindowReportTests.cs`, `tests/BrutalUi.Core.Tests/Elements/WindowAllocationTests.cs`
   - Estimate: 11 steps
 
-- [ ] **3.6 Extend TreeCompare and the builder tests**
+- [x] **3.6 Extend TreeCompare and the builder tests**
   - Description: Edit `TreeCompare.cs`: compare `Position`, `Moved`, and `CloseRequested` of a `WindowChrome`. Use public members only, because two other test projects link the file. Add the cases to `TreeCompareTests`. Add the new methods to the value test, the slot test, and the two null tests of `ElementBuilderWidgetTests`, and add a window to the trees of `BuilderTreeTests`.
   - File(s): `tests/BrutalUi.Core.Tests/Shared/TreeCompare.cs`
   - Estimate: 11 steps
 
-- [ ] **3.7 Close the demo window and edit the docs**
+- [x] **3.7 Close the demo window and edit the docs**
   - Description: Set `CloseRequested` in `HelloWindow.cs`: the handler sets `Inline.Display = Display.None`. Edit section 5 and the two method lists of the Builder API in section 11 of `docs/technical-design.md`.
   - File(s): `samples/HelloPanel/HelloWindow.cs`, `docs/technical-design.md`
   - Estimate: 6 steps
+
+- [x] **3.8 Add the Closable property**
+  - Description: Add `Closable` to `WindowChrome.cs` (user answer of 2026-12-22 08:12, which replaces the old Q5 choice). `false` writes `Display.None` to the inline `Display` of the close button, `true` restores `Display.Flex`, and the getter reads the inline value. A display change marks the layout dirty, as the `Display` remarks state. A hidden button has a rect of 0, so the rule of "The Clamp" gives the full bar as the drag area and `CloseRequested` stays silent. Document the property and the sheet note: a rule that hides the button does not change the value. No builder method and no `CreateInfo` member.
+  - File(s): `src/BrutalUi.Core/Elements/WindowChrome.cs`
+  - Estimate: 4 steps
 
 ---
 
@@ -140,12 +145,12 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
   - Estimate: 9 steps
 
 - [ ] **4.3 Declare WindowChrome as a built-in type**
-  - Description: Add `WindowChromeDeclaration` to `BuiltInElements.cs` with the create rows `title` and `title-key`. Give `TryReadText` the two attribute names as parameters. The generator writes the set row `position` from the property. `Content`, `Moved`, and `CloseRequested` give no row, because no read supports their types. Change "eight" to "nine" in the comments.
+  - Description: Add `WindowChromeDeclaration` to `BuiltInElements.cs` with the create rows `title` and `title-key`. Give `TryReadText` the two attribute names as parameters. The generator writes the set rows `position` and `closable` from the properties. `Content`, `Moved`, and `CloseRequested` give no row, because no read supports their types. Change "eight" to "nine" in the comments.
   - File(s): `src/BrutalUi.Markup/Template/BuiltInElements.cs`
   - Estimate: 4 steps
 
 - [ ] **4.4 Write the template tests and extend the existing ones**
-  - Description: Write `WindowTemplateTests.cs`: the C# tree equals the XML tree with `title`, `position`, and one child, `title-key` gives a `LocalizedTitle`, the child is `Content`, a window with no child has no content, a second and a third child each give one `UnexpectedChild` at their position, a bad first child still counts, and an empty `title-key` gives `InvalidValue`. Add these rows to the existing tests. `BuiltInRowListTests`: the row list `name, class, pickable, focusable, title, title-key, position`, with its own child test, because `AssertTakesAChild` counts the direct children. `BuiltInTypeTests`: one test for each window row. `EightTypeTreeTests`: a window in both templates and in the C# tree. `CustomTypeTests`: a game type with `SetContent`, and the leaf fault. `GeneratorOutputTests`: the `SetContent` line. `RowAndTypeDiagnosticTests`: the two faults.
+  - Description: Write `WindowTemplateTests.cs`: the C# tree equals the XML tree with `title`, `position`, `closable`, and one child, `title-key` gives a `LocalizedTitle`, the child is `Content`, a window with no child has no content, a second and a third child each give one `UnexpectedChild` at their position, a bad first child still counts, and an empty `title-key` gives `InvalidValue`. Add these rows to the existing tests. `BuiltInRowListTests`: the row list `name, class, pickable, focusable, closable, title, title-key, position`, with its own child test, because `AssertTakesAChild` counts the direct children. `BuiltInTypeTests`: one test for each window row. `EightTypeTreeTests`: a window in both templates and in the C# tree. `CustomTypeTests`: a game type with `SetContent`, and the leaf fault. `GeneratorOutputTests`: the `SetContent` line. `RowAndTypeDiagnosticTests`: the two faults.
   - File(s): `tests/BrutalUi.Markup.Tests/Template/WindowTemplateTests.cs`, `tests/BrutalUi.Markup.Tests/Template/BuiltInTypeTests.cs`, `tests/BrutalUi.Markup.Tests/Template/EightTypeTreeTests.cs`, `tests/BrutalUi.Markup.Tests/Template/CustomTypeTests.cs`, `tests/BrutalUi.Markup.Tests/Generated/BuiltInRowListTests.cs`, `tests/BrutalUi.Generators.Tests/GeneratorOutputTests.cs`, `tests/BrutalUi.Generators.Tests/RowAndTypeDiagnosticTests.cs`
   - Estimate: 15 steps
 
