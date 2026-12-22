@@ -1,7 +1,7 @@
 # windows/window-persistence - Task Checklist
 
-**Last Updated:** 2026-12-22 19:10
-**Progress:** 8/13 tasks complete (62%)
+**Last Updated:** 2026-12-22 18:38
+**Progress:** 13/13 tasks complete (100%)
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`.
 
@@ -86,22 +86,22 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
-## Phase 3: The Save Check, the Reset, the Gate, and the Docs (0/5 complete)
+## Phase 3: The Save Check, the Reset, the Gate, and the Docs (5/5 complete)
 
 **Demo:** a person runs the test class `WindowStateChangeTests`, and it passes: a drag makes `HasStateChanged` true, a write makes it false, and a reset puts the window back at the place and the size of its definition.
 **Needs:** Phase 2
 
-- [ ] **3.1 Add the changed check and the two resets**
+- [x] **3.1 Add the changed check and the two resets**
   - Description: Add `HasStateChanged`, `ResetPlacement`, and `ResetAllPlacements` to `WindowManager.StateText.cs`, by "The Changed Check and the Reset". The remarks of `HasStateChanged` state: the compare point (register, a successful write, a successful read), the fields that count, that a set from code counts, that it stays `true` during a drag, and that a read with skipped lines also gives `false`, so a game that wants to repair its file writes when `Skipped` is above 0. The remarks of the reset hold its five rules.
   - File(s): `src/BrutalUi.Framework/Windows/WindowManager.StateText.cs`
   - Estimate: 5 steps
 
-- [ ] **3.2 Correct the class remarks**
+- [x] **3.2 Correct the class remarks**
   - Description: In the class remarks of `WindowManager.cs`, add one paragraph, "The state rule", with the five members and the owner of the file. Correct "The keep rule": it says that the manager reads the position and the size of the definition one time, at register. A reset and a read now read them again. Add `ReadState` to "The guard rule".
   - File(s): `src/BrutalUi.Framework/Windows/WindowManager.cs`
   - Estimate: 3 steps
 
-- [ ] **3.3 Write the change and reset tests**
+- [x] **3.3 Write the change and reset tests**
   - Description: Write `WindowStateChangeTests.cs`:
     - The check is `false` after register, after a write, and after a read. It is `true` after a drag, a resize drag, a set of `Position` or `Size` from code, an open, and a close, and `false` again after the way back.
     - It works when the game wrote `Moved` and `Resized` with `=`. It is `true` between the press and the release of a drag that moved.
@@ -111,7 +111,7 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
   - File(s): `tests/BrutalUi.Framework.Tests/Windows/WindowStateChangeTests.cs`
   - Estimate: 8 steps
 
-- [ ] **3.4 Write the allocation gate**
+- [x] **3.4 Write the allocation gate**
   - Description: Write `WindowStateAllocationTests.cs`, the twenty-seventh allocation gate, in the manner of `WindowManagerAllocationTests`. The start state is the mode `play` with all three windows open. The names and one buffer of 512 bytes stand in fields. One step:
     1. Set `Position` of `a` to (80.5, 90.25) and `Size` of `c` to (250, 200). Add 1 when `HasStateChanged` is `true`.
     2. Write, and add the byte count, 160. Add 1 when `HasStateChanged` is `true` (it is `false`).
@@ -122,7 +122,7 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
   - File(s): `tests/BrutalUi.Framework.Tests/Windows/WindowStateAllocationTests.cs`
   - Estimate: 7 steps
 
-- [ ] **3.5 Update the docs**
+- [x] **3.5 Update the docs**
   - Description: Edit the docs. The lines are long, so search for the text and read small ranges.
     - `docs/technical-design.md`, section 10, components: the row `WindowManager`, `WindowPersistence` names `WindowManager` only. Its change text says that the manager also writes and reads the window state as UTF-8 text, and that the game owns the file.
     - Section 10, "Window manager": add bullets for the state text (the grammar, the example text, and the bad line), the read, the changed check, and the reset. Correct the keep rule and the guard rule. Add the new test classes to the last line.

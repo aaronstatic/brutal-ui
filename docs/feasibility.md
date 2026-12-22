@@ -107,7 +107,7 @@ mosaic-ui Runtime is 4363 lines. The table shows the port cost for each part.
 | `PanelController`, `PanelInstance` | `VisualElement` root | Medium | Root becomes a brutal-ui `Element`. |
 | `PanelDefinition`, `LayoutDefinition`, `ModeDefinition`, `WindowDefinition` | ScriptableObject | Low | Plain C# records. Optional JSON loader later. |
 | `MosaicUIManager`, `SlotContainer` | UI Toolkit tree, `UIDocument` | Medium | Same diff logic on the brutal-ui tree. |
-| `WindowChrome`, `WindowManager`, `WindowPersistence` | UI Toolkit, PlayerPrefs | Medium | Chrome is a brutal-ui element. Persistence writes a file. |
+| `WindowChrome`, `WindowManager`, `WindowPersistence` | UI Toolkit, PlayerPrefs | Medium | Chrome is a brutal-ui element. Persistence is UTF-8 text from WindowManager, and the game owns the file. |
 | `DataList` | `ListView` | Medium | Needs a virtualized list element in brutal-ui. |
 | `InputService`, `InputBindingExtensions` | Input System asset | High | Replace with a GLFW action map: keys, mouse, gamepad, control schemes. |
 | `UIRoutingGate` | Runtime panel | Low | Hit test on the brutal-ui tree. |

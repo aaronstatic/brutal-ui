@@ -42,9 +42,17 @@ namespace BrutalUi.Framework;
 /// The keep rule: one window has one <see cref="WindowChrome"/> for its life. <see cref="Register(WindowDefinition)"/>
 /// builds it, and the first <see cref="Open(ReadOnlySpan{byte})"/> puts the content root of the panel in it. The
 /// element holds the content, the position, and the size. The manager reads the position and the size of the definition
-/// one time, at register. A closed or hidden window is in no root tree, so
+/// at register, and a state read and a reset read them again. A closed or hidden window is in no root tree, so
 /// <see cref="UiContext.RefreshLocalizedText"/> does not reach it. After a locale change, call the method again when
 /// the window shows.
+/// </para>
+/// <para>
+/// The state rule: the manager writes and reads the window state as UTF-8 text through <see cref="WriteState"/>,
+/// <see cref="ReadState"/>, <see cref="HasStateChanged"/>, <see cref="ResetPlacement(ReadOnlySpan{byte})"/>, and
+/// <see cref="ResetAllPlacements"/>. The text holds the position, the set size, and the open state of each window,
+/// and its first line names the version. The game owns the file: the manager opens no file of its own and
+/// allocates nothing in the write. The game reads at load, after the last <see cref="Register(WindowDefinition)"/>,
+/// and writes at a save time that the game picks.
 /// </para>
 /// <para>
 /// The report rule: the manager reports each change of the open state through <see cref="OpenChanged"/>. A call that
@@ -52,8 +60,8 @@ namespace BrutalUi.Framework;
 /// open, close, or toggle every window, also the reported one. Add a handler with <c>+=</c> at build time.
 /// </para>
 /// <para>
-/// The guard rule: a binding handler must not create a window manager and must not open, close, or toggle a
-/// window, because the binding pass holds a span over the child lists. A panel factory or an action map that runs
+/// The guard rule: a binding handler must not create a window manager, must not open, close, or toggle a
+/// window, and must not call <see cref="ReadState"/>, because the binding pass holds a span over the child lists. A panel factory or an action map that runs
 /// inside the mode diff must not do this and must not register a window. Each such call throws
 /// <see cref="InvalidOperationException"/> before a change, also when the call would change nothing. An open also
 /// throws before a change when the context holds the element of the window as a root. Open the window from a command,

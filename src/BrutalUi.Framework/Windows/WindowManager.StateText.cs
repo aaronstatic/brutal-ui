@@ -21,6 +21,9 @@ namespace BrutalUi.Framework;
 // holds a bad value. The read parses the whole text before it changes a window. A registered window that no line
 // names keeps its present state. The read applies no size to a window whose definition is not resizable, ignores
 // the open field of a modal window, and runs the manager guard before it reads a byte.
+// HasStateChanged compares each window with the state that the last register, successful write, or successful read
+// stored. ResetPlacement and ResetAllPlacements write the position and the size of the definition back into the
+// windows and change no open state.
 public sealed partial class WindowManager
 {
     /// <summary>
@@ -323,6 +326,128 @@ public sealed partial class WindowManager
         }
 
         return (applied, skipped, StateVersion);
+    }
+
+    /// <summary>
+    /// Gets a value that says whether a window changed since the state that the manager last stored for it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The compare point: <see cref="Register(WindowDefinition)"/>, a <see cref="WriteState"/> that fits its
+    /// buffer, and a <see cref="ReadState"/> that ends without an exception store the position, the set size, and
+    /// the open state of each window. A new window is therefore unchanged. A write into a short buffer, a read of
+    /// an unknown version, and a read that an exception ends store nothing (A6), so the check keeps its value
+    /// across such a call.
+    /// </para>
+    /// <para>
+    /// The field rule: the check compares <see cref="WindowChrome.Position"/> and the set size component by
+    /// component, and it compares the open state of a window that is not modal. It compares only what the text
+    /// holds. A raise, the size of a window whose definition has <c>Resizable</c> false, and the open state of a
+    /// modal window never make the check <see langword="true"/>, because the text holds no stack order, no size
+    /// for such a window, and no open state for a modal one.
+    /// </para>
+    /// <para>
+    /// The set rule: a set of <see cref="WindowChrome.Position"/> or <see cref="WindowChrome.Size"/> from code
+    /// counts as a change, as a drag does. During a drag the check is <see langword="true"/> between the press and
+    /// the release, because each move writes its place at once.
+    /// </para>
+    /// <para>
+    /// The skip rule: a read that skipped one or more bad lines also gives <see langword="false"/>, because the
+    /// read ends at the state that its good lines named (A6). A game that wants to repair its file writes when the
+    /// <c>Skipped</c> count of the read is above 0, even when this check is <see langword="false"/>.
+    /// </para>
+    /// <para>
+    /// The use: a game calls the check at a save time that the game picks, and skips the write when the check is
+    /// <see langword="false"/>. The check walks the entries, allocates nothing, and runs no guard, so a call in a
+    /// frame and inside a binding handler is safe.
+    /// </para>
+    /// </remarks>
+    /// <value>
+    /// <see langword="true"/> when a registered window holds a position, a set size, or a counted open state that
+    /// differs from the stored one; otherwise <see langword="false"/>. A manager with no window gives
+    /// <see langword="false"/>.
+    /// </value>
+    public bool HasStateChanged
+    {
+        get
+        {
+            for (int i = 0; i < _count; i++)
+            {
+                WindowEntry entry = _entries[i];
+                if (entry.Chrome.Position != entry.SavedPosition || SetSize(entry) != entry.SavedSize)
+                {
+                    return true;
+                }
+
+                if (!entry.Definition.Modal && entry.IsOpen != entry.SavedOpen)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Puts the place and the size of one window back to the values of its definition. The open state and the
+    /// place in the stack stay as they are.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The method writes <see cref="WindowDefinition.DefaultPosition"/> into <see cref="WindowChrome.Position"/>
+    /// and <see cref="WindowDefinition.DefaultSize"/> into <see cref="WindowChrome.Size"/>, as the chrome build of
+    /// <see cref="Register(WindowDefinition)"/> does. A definition with no default size clears both inline axes, so
+    /// the style sheet gives the size again.
+    /// </para>
+    /// <para>
+    /// The keep rule: the reset keeps the open state and the place in the stack, and it calls neither
+    /// <see cref="WindowChrome.Moved"/> nor <see cref="WindowChrome.Resized"/>, because a set from code calls
+    /// nothing.
+    /// </para>
+    /// <para>
+    /// The reach rule: the reset works for a closed window, a modal window, and a window that is not resizable.
+    /// </para>
+    /// <para>
+    /// The compare rule: the reset stores no compare state, so <see cref="HasStateChanged"/> can become
+    /// <see langword="true"/> after it. A game that wants to save the reset layout writes after the reset.
+    /// </para>
+    /// <para>
+    /// The guard rule: the reset runs no manager guard, because it writes inline values only, as a set of
+    /// <see cref="WindowChrome.Position"/> does.
+    /// </para>
+    /// <para>
+    /// The drag rule: the reset does not end a running drag. The next move of that drag writes its own place.
+    /// </para>
+    /// </remarks>
+    /// <param name="name">The UTF-8 name of the window.</param>
+    /// <exception cref="ArgumentException">No registered window holds <paramref name="name"/>.</exception>
+    public void ResetPlacement(ReadOnlySpan<byte> name)
+    {
+        ResetPlacement(GetEntry(name));
+    }
+
+    /// <summary>
+    /// Puts the place and the size of every registered window back to the values of its definition, with the rules
+    /// of <see cref="ResetPlacement(ReadOnlySpan{byte})"/>. Open states and the stack stay as they are.
+    /// </summary>
+    public void ResetAllPlacements()
+    {
+        for (int i = 0; i < _count; i++)
+        {
+            ResetPlacement(_entries[i]);
+        }
+    }
+
+    /// <summary>
+    /// Writes the place and the size of the definition into the chrome of one entry. See the remarks of
+    /// <see cref="ResetPlacement(ReadOnlySpan{byte})"/>.
+    /// </summary>
+    /// <param name="entry">The entry.</param>
+    private static void ResetPlacement(WindowEntry entry)
+    {
+        entry.Chrome.Position = entry.Definition.DefaultPosition;
+        entry.Chrome.Size = entry.Definition.DefaultSize ?? default;
     }
 
     /// <summary>
