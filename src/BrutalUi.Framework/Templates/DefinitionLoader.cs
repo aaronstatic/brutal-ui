@@ -6,9 +6,9 @@ using BrutalUi.Markup;
 namespace BrutalUi.Framework;
 
 /// <summary>
-/// Loads <c>ui:Definitions</c> texts into <see cref="PanelDefinition"/>, <see cref="LayoutDefinition"/>, and
-/// <see cref="ModeDefinition"/> records. The object holds the template table and the action map table that a
-/// definition text names by <c>template</c> and <c>actions</c>.
+/// Loads <c>ui:Definitions</c> texts into <see cref="PanelDefinition"/>, <see cref="LayoutDefinition"/>,
+/// <see cref="ModeDefinition"/>, and <see cref="WindowDefinition"/> records. The object holds the template table and
+/// the action map table that a definition text names by <c>template</c> and <c>actions</c>.
 /// </summary>
 /// <remarks>
 /// <para>

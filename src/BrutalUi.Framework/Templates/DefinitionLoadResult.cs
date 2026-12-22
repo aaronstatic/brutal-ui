@@ -6,18 +6,19 @@ using System.Text;
 namespace BrutalUi.Framework;
 
 /// <summary>
-/// The result of one <see cref="DefinitionLoader.Load"/> call: the three record lists, or the error list.
+/// The result of one <see cref="DefinitionLoader.Load"/> call: the four record lists, or the error list.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <strong>All or nothing.</strong> One error or more gives <see langword="false"/> for
 /// <see cref="Succeeded"/>, the full sorted <see cref="Errors"/> list, and empty record lists. No error gives the
-/// three record lists and an empty <see cref="Errors"/> list. A caller never reads a record from a failed result.
+/// four record lists and an empty <see cref="Errors"/> list. A caller never reads a record from a failed result.
 /// </para>
 /// <para>
 /// <strong>The register order.</strong> <see cref="RegisterTo"/> registers the panels first, then the layouts, then
 /// the modes (Q6). This is the order in which the names must exist: a panel layout pair before the mode that names
-/// them.
+/// them. The method registers no window, because the window manager does not exist yet; see
+/// <see cref="Windows"/>.
 /// </para>
 /// <para>
 /// <strong>A name that the manager holds.</strong> The load checks duplicate names inside one text only (A6). A name
@@ -33,16 +34,19 @@ public sealed class DefinitionLoadResult
     /// <param name="panels">The panel records, in text order.</param>
     /// <param name="layouts">The layout records, in text order.</param>
     /// <param name="modes">The mode records, in text order.</param>
+    /// <param name="windows">The window records, in text order.</param>
     /// <param name="errors">The errors, sorted by line, then column.</param>
     private DefinitionLoadResult(
         List<PanelDefinition> panels,
         List<LayoutDefinition> layouts,
         List<ModeDefinition> modes,
+        List<WindowDefinition> windows,
         List<DefinitionError> errors)
     {
         Panels = new ReadOnlyCollection<PanelDefinition>(panels);
         Layouts = new ReadOnlyCollection<LayoutDefinition>(layouts);
         Modes = new ReadOnlyCollection<ModeDefinition>(modes);
+        Windows = new ReadOnlyCollection<WindowDefinition>(windows);
         Errors = new ReadOnlyCollection<DefinitionError>(errors);
     }
 
@@ -58,6 +62,11 @@ public sealed class DefinitionLoadResult
     /// <see cref="Errors"/> holds one error or more.</summary>
     public IReadOnlyList<ModeDefinition> Modes { get; }
 
+    /// <summary>Gets the window records, in the order of the text. The list is empty when
+    /// <see cref="Errors"/> holds one error or more. <see cref="RegisterTo"/> registers no window until the
+    /// window-manager feature adds that step.</summary>
+    public IReadOnlyList<WindowDefinition> Windows { get; }
+
     /// <summary>Gets the errors, sorted by line, then column. The list is empty when the load succeeded.</summary>
     public IReadOnlyList<DefinitionError> Errors { get; }
 
@@ -69,13 +78,15 @@ public sealed class DefinitionLoadResult
     /// <param name="panels">The panel records, in text order.</param>
     /// <param name="layouts">The layout records, in text order.</param>
     /// <param name="modes">The mode records, in text order.</param>
+    /// <param name="windows">The window records, in text order.</param>
     /// <returns>The result.</returns>
     internal static DefinitionLoadResult Success(
         List<PanelDefinition> panels,
         List<LayoutDefinition> layouts,
-        List<ModeDefinition> modes)
+        List<ModeDefinition> modes,
+        List<WindowDefinition> windows)
     {
-        return new DefinitionLoadResult(panels, layouts, modes, new List<DefinitionError>());
+        return new DefinitionLoadResult(panels, layouts, modes, windows, new List<DefinitionError>());
     }
 
     /// <summary>Creates a failure result.</summary>
@@ -97,11 +108,13 @@ public sealed class DefinitionLoadResult
             new List<PanelDefinition>(),
             new List<LayoutDefinition>(),
             new List<ModeDefinition>(),
+            new List<WindowDefinition>(),
             errors);
     }
 
     /// <summary>Registers the records on a manager: the panels, then the layouts, then the modes. Gives the
-    /// controllers of the panels, in the order of <see cref="Panels"/>.</summary>
+    /// controllers of the panels, in the order of <see cref="Panels"/>. The method registers no window until the
+    /// window-manager feature adds that step.</summary>
     /// <remarks>
     /// <para>
     /// The method registers nothing for a failed result. It throws with one <see cref="DefinitionError.ToString"/>

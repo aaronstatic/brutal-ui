@@ -9,4 +9,10 @@
     <ProjectReference Include="../BrutalUi.Markup/BrutalUi.Markup.csproj" />
   </ItemGroup>
 
+  <!-- One value grammar for templates and definitions. Framework compiles the same source as Markup, so both
+       formats read numbers and flags by one source, and no internal contract sits between the two packages. -->
+  <ItemGroup>
+    <Compile Include="../BrutalUi.Markup/Template/TemplateValues.cs" Link="Templates/TemplateValues.cs" />
+  </ItemGroup>
+
 </Project>
