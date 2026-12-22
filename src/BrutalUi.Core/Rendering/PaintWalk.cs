@@ -43,7 +43,7 @@ internal struct PaintFrame
 /// <remarks>
 /// <para>
 /// The paint order is the tree order: the parent first, then the children in child order (A1). The roots come in the
-/// order of add.
+/// order of <see cref="UiContext.Roots"/>.
 /// </para>
 /// <para>
 /// The walk uses an explicit stack of <see cref="PaintFrame"/> values and no recursion (A8). No method of this class
@@ -80,7 +80,7 @@ internal static class PaintWalk
     /// <see cref="UiContext.Draw(IUiRenderer)"/> calls them. Each clip push gets its pop before the walk returns.
     /// After an exception, the walk clears the used frames, so the stack keeps no element reference.
     /// </remarks>
-    /// <param name="roots">The roots in the order of add.</param>
+    /// <param name="roots">The roots in the order of <see cref="UiContext.Roots"/>.</param>
     /// <param name="renderer">The renderer that gets the calls.</param>
     /// <param name="stack">The frame stack. The walk replaces it with a larger array when it is full.</param>
     internal static void Walk(ReadOnlySpan<Element> roots, IUiRenderer renderer, ref PaintFrame[] stack)

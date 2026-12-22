@@ -1,6 +1,6 @@
 # windows/window-manager - Context & Decisions
 
-**Last Updated:** 2026-12-22 16:40
+**Last Updated:** 2026-12-22 17:04
 **Current Phase:** Phase 4 verified (PASS, Demo PASS). All 21 tasks are done; the end-of-feature cross-phase review and the docs step come next.
 **Status:** 🟡 In Progress
 
@@ -163,6 +163,27 @@
 - The `README.md` status paragraph (line 7) holds a separate stale line: "the suite runs 2921 tests", and it calls the XML markup loader unwritten although markup shipped. The line is not in the task 4.5 file list, so it stands for a later docs step.
 - Final sweep: `grep -rni "no window" src tests README.md docs/technical-design.md` leaves no text that says `RegisterTo` registers no window. The remaining hits name other rules: the open/close no-window rule, the mode-step and diff rules, the GLFW test seam, and the headless harness.
 
+### Decision 13: Review fixes CR-1, CR-2, and CR-5
+**Date:** 2026-12-22
+- CR-1 takes the docs choice of the finding, not the `LayoutEngine.Absolute.cs` code choice. Reason 1: the Definition of Done of `implementation.md` (I1) states that `UiContext.cs` is the only changed file under `src/BrutalUi.Core`. Reason 2: `docs/features/windows/window-chrome/context.md` (Gotchas) already states "A game with windows sets a finite viewport." The fix states the rule in the layer rule of the class remarks and in the layer rule bullet of section 10, and one test pins it. `AnUnlimitedViewportGivesNoLayerSizeAndPutsEachWindowAtTheOrigin` builds a `NaN` viewport with the windows at (20, 50) and (60, 80): the layer is 0 x 0, both children show at (0, 0), `IsShown` is `true` for each, and the update throws nothing. The source behavior is unchanged.
+- CR-2 adds one check and one order change to the private `Open(WindowEntry)`. The new private const is `ChromeIsRootMessage`: `The element of the window is a root of the UiContext. The manager owns it, so do not add it as a root.` The check runs before `EnsureRoot`, so a rejected open runs no factory. `_layer.Children.Add(entry.Chrome)` now runs before `_open[_openCount] = entry; _openCount++; entry.IsOpen = true;`, still only when `IsAllowed(entry, Ui.CurrentModeIndex)` is `true`, and `OpenChanged` stays after both. No code runs between the add and the stack writes, so the order invariant holds, and a chrome that is a root of another `UiContext` leaves the stack and the open state as they were.
+- `UiContext.Roots` is a `ReadOnlySpan<Element>`, and `Element` has no `IEquatable<Element>`, so the finding's `Roots.IndexOf(entry.Chrome)` does not compile. The check is the new private `IsRootOfContext(Element)`: one loop with `ReferenceEquals` over the span, which allocates nothing.
+- The new test is `AnOpenOfAWindowWhoseElementIsARootThrowsAndChangesNothing` in `WindowOpenCloseTests`. It states the message word for word, and it asserts `IsOpen` false, `IsShown` false, no `OpenChanged` call, and an unchanged layer; one `SetMode` and one update then throw nothing; after `RemoveRoot` the open shows the window with one factory call total. Before the fix the test failed on the `IsOpen` assert, which read `true`.
+- The public docs name the check: the `Open` remarks gained a check-rule paragraph, the `InvalidOperationException` doc of `Open` names the element of the window, and the guard rule of the class remarks names the throw before a change. Section 10 states the check in the open rule bullet, which now reads "adds the window to the layer, and puts it at the end of the stack".
+- CR-5 adds the two lines of the finding to the keep rule of the class remarks and to the keep rule bullet of section 10: a closed or hidden window is in no root tree, so `UiContext.RefreshLocalizedText` does not reach it, and after a locale change the game calls the method again when the window shows. Note O3 of `implementation.md` accepts this behavior, so the fix adds no code and no test.
+- `WindowManagerTests.NewUi()` chains to a new `NewUi(float2)` overload, so the CR-1 test builds its own scene. `WindowScene` is unchanged, and each new helper stays inside its test class. The group edits no `code-review.md` and no `tasks.md`.
+
+### Decision 14: Review fix CR-3 is docs only
+**Date:** 2026-12-22
+- CR-3 is a docs-only fix: no behavior change and no test is added. The three `ArgumentException` causes now stand named in the class remarks, the `RegisterTo` remarks, and the exception doc of `DefinitionLoadResult`: the `UiManager` holds the name of a record, the `WindowManager` holds the name of a window, or the `CommandRegistry` holds one of the three command names of a window. Each place names the causes in the register order (panels, then layouts, then modes, then the window name, then the three command names). The remarks state the truth the probe found: the records before the clash stay registered, a clashing window registers nothing, and a second `RegisterTo` on the same manager then fails on the first panel name. The `InvalidOperationException` doc and the not-atomic text of Decision 10 stand unchanged.
+
+### Decision 15: Review fix CR-4 retires the seven stale root-order claims
+**Date:** 2026-12-22
+- CR-4 is a comments-only fix: no code line changes and no test is added. The rule now stated in each place: a walk reads the roots in the order of `UiContext.Roots`, and `MoveRoot` can change that order. The seven places: the `roots` param doc of `HitWalk.Find`, the class remarks and the `roots` param doc of `FocusWalk.Find`, the class remarks and the `roots` param doc of `PaintWalk.Walk`, and the two lines of `docs/technical-design.md` (the Tab step of the drain in section 5, the draw-walk intro in section 8).
+- Inside Core the fix uses `<see cref="UiContext.Roots"/>`: the same reference Decision 3 set for the `UiContext` docs, qualified here because the three walks sit outside `UiContext`. The `Roots` doc already names `MoveRoot`, so the three source files state no extra clause. In the design doc the fix uses plain prose, with no cref, and adds "(the game can move a root with `MoveRoot`)" to each line, because a reader of the design doc has no source link to follow.
+- Grep proof: `order of add` leaves one hit in the four files, the `StyleSheet.Rules` comment of the design doc, which names the order of the style rules, not the roots. It stands.
+- Two test comments outside the file list of the group still use the phrase for their own fixture: `PaintWalkTests.DrawsTheRootsInTheOrderOfAdd` and `TabNavigationTests.TabCrossesTheRootsInTheOrderOfAdd`. Each test adds roots and never moves one, so its order statement is true for the tree it builds. The group edits no test file, and no test name changed.
+
 ### Blast radius of phase 1
 - `UiContext.MoveRoot` changes the order that the hit walk, the paint walk, the focus walk, and the passes read. Each one reads the roots at its start and holds no index between two calls.
 - `UiManager.Apply` calls `PlaceBelowWindows` after each layout add. With no window manager it changes nothing, so the tests in `Panels` pass with no edit.
@@ -184,7 +205,7 @@ The technical decisions 1 to 6 are in `implementation.md`, under "Key Technical 
 - To stop a `--window` run on a virtual display: this host has no `xdotool` and no `wmctrl`. Send the `WM_DELETE_WINDOW` client message with `libX11` through `ctypes`. Build the event as a `ctypes.Structure` with the fields `int type`, `unsigned long serial`, `int send_event`, `void* display`, `unsigned long window`, `unsigned long message_type`, `int format`, `long data[5]`; the hand-packed offsets in the Xlib header differ from the wire layout, and a wrong offset sends a message that GLFW drops. The sample then prints its summary line and exits. `libXtst` `XTestFakeKeyEvent` drives a key after `XSetInputFocus`.
 
 **Follow-up (not in the file list of phase 1):**
-- The internal docs of `HitWalk`, `FocusWalk`, and `PaintWalk` still say "the roots in the order of add". After `MoveRoot`, the order of `UiContext.Roots` is correct. (Code comments; not in the task 4.5 file list.)
+- Resolved by review fix group 3 (CR-4): the docs of `HitWalk`, `FocusWalk`, and `PaintWalk` now name the order of `UiContext.Roots`, which `MoveRoot` changes. The two lines of `docs/technical-design.md` (section 5, the Tab step; section 8, the draw-walk intro) also name it, with the `MoveRoot` clause. See Decision 15. (Code comments; not in the task 4.5 file list.)
 - Resolved by task 4.5: section 14 of `docs/technical-design.md` now lists `RootOrderTests` and the window-manager classes with the twenty-sixth gate, and the total reads 3678.
 
 ---
@@ -285,3 +306,20 @@ The technical decisions 1 to 6 are in `implementation.md`, under "Key Technical 
 - Guards: the `BringToFront` plant left no trace (`grep KeepAlive` empty, restore byte-for-byte); the only pre-phase-4 test edit is the known `ARegisterFromABindingHandlerIsValid` move to `d.panel` (Decision 9), and it still proves register-inside-a-binding-handler; no text under `src`, `tests`, `README.md`, or `docs/technical-design.md` says `RegisterTo` registers no window; the section 14 counts match the suite run; `git status --porcelain` lists exactly the thirteen phase files.
 - Demo: the verifier ran the class as a person does (`--filter-class '*DefinitionWindowTests'`, 9 tests, 0 failed) and read both register tests: a text with two `<ui:Window>` entries registers through `RegisterTo`, and each window opens by its name with its content.
 - Inbox: no open line; no builder or verifier reported an `Inbox:` message. The Phase 4 demo line went to Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.
+
+### 2026-12-22 16:57 (Review fixes group 1)
+- Built review fixes CR-1, CR-2, and CR-5 of `code-review.md`. Changed: `src/BrutalUi.Framework/Windows/WindowManager.cs`, `tests/BrutalUi.Framework.Tests/Windows/WindowManagerTests.cs`, `tests/BrutalUi.Framework.Tests/Windows/WindowOpenCloseTests.cs`, section 10 of `docs/technical-design.md`, and this file. CR-1 and CR-5 are docs with one pinning test; CR-2 is one check plus one order change in the private `Open`. See Decision 13.
+- Fail-before-fix evidence for CR-2: `failed BrutalUi.Framework.Tests.WindowOpenCloseTests.AnOpenOfAWindowWhoseElementIsARootThrowsAndChangesNothing` — `Assert.False() Failure / Expected: False / Actual: True` at `WindowOpenCloseTests.cs:486` (the `IsOpen` read after the throw). The test passes after the fix.
+- Build: 0 warnings, 0 errors. Tests: total 3680, failed 0, skipped 4 (3678 + 2 new). Solo: `WindowManagerTests` 44, `WindowOpenCloseTests` 27, `WindowModeTests` 15, `WindowConflictTests` 5, `WindowManagerAllocationTests` 2 with the gate at 0 bytes, `DefinitionWindowTests` 9.
+- Group gate: PASS. No git write, no `tasks.md` edit, no `code-review.md` edit. Findings CR-3 and CR-4 stay for their own group.
+
+### 2026-12-22 17:01 (Review fixes group 2)
+- Built review fix CR-3 of `code-review.md`. Docs only: the class remarks, the `RegisterTo` remarks, and the `ArgumentException` doc of `DefinitionLoadResult.cs` name the three clash causes. No test added. See Decision 14.
+- Build: 0 warnings, 0 errors. Tests: total 3680, failed 0, skipped 4 (same total as group 1). Solo: `DefinitionWindowTests` 9, failed 0.
+- Group gate: PASS. No git write, no `tasks.md` edit, no `code-review.md` edit. Finding CR-4 stays for its group.
+
+### 2026-12-22 17:04 (Review fixes group 3)
+- Built review fix CR-4 of `code-review.md`. Comments only, seven places: `HitWalk.cs` (1), `FocusWalk.cs` (2), `PaintWalk.cs` (2), `docs/technical-design.md` (2). Each now names the order of `UiContext.Roots`; the two design-doc lines add the `MoveRoot` clause in plain prose. See Decision 15.
+- Build: 0 warnings, 0 errors, also on a full `--no-incremental` rebuild of Core, which proves the three new crefs resolve. Tests: total 3680, failed 0, skipped 4 — the same total as group 2 (this group adds no test).
+- Grep proof: `grep -n "order of add"` over the four files leaves one hit (`StyleSheet.Rules`, style rules, not roots). `git diff` over the three source files holds comment lines only.
+- Group gate: PASS. No git write, no `tasks.md` edit, no `code-review.md` edit. CR-1 to CR-5 now all have their fix groups run.

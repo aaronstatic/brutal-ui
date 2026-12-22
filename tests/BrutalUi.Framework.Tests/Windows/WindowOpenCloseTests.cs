@@ -27,6 +27,10 @@ public sealed class WindowOpenCloseTests
     private const string CommandClashMessage =
         "The command registry already holds an open, close, or toggle command for this window name.";
 
+    /// <summary>The message of an open of a window whose element a <see cref="UiContext"/> holds as a root.</summary>
+    private const string ChromeIsRootMessage =
+        "The element of the window is a root of the UiContext. The manager owns it, so do not add it as a root.";
+
     /// <summary>The handler of a planted command. It does nothing.</summary>
     private static readonly CommandHandler s_noop = static target => _ = target;
 
@@ -461,6 +465,42 @@ public sealed class WindowOpenCloseTests
         Assert.Throws<ReportFailure>(() => scene.Windows.Close("a"u8));
         Assert.False(scene.Windows.IsOpen("a"u8));
         Assert.Null(scene.Windows.GetChrome("a"u8).Parent);
+    }
+
+    /// <summary>
+    /// Pins the check rule of <see cref="WindowManager.Open(ReadOnlySpan{byte})"/>: an open of a window whose element
+    /// the context holds as a root throws before a change, and the later open works.
+    /// </summary>
+    [Fact]
+    public void AnOpenOfAWindowWhoseElementIsARootThrowsAndChangesNothing()
+    {
+        WindowScene scene = new();
+        scene.Windows.Open("b"u8);
+        Element layer = LayerOf(scene);
+        List<(WindowManager Manager, string Name, bool IsOpen)> log = Watch(scene);
+        WindowChrome chrome = scene.Windows.GetChrome("a"u8);
+        scene.Context.AddRoot(chrome);
+
+        InvalidOperationException e = Assert.Throws<InvalidOperationException>(() => scene.Windows.Open("a"u8));
+
+        Assert.False(scene.Windows.IsOpen("a"u8));
+        Assert.False(scene.Windows.IsShown("a"u8));
+        Assert.Equal(ChromeIsRootMessage, e.Message);
+        Assert.Empty(log);
+        Assert.Equal("b", Names(layer));
+
+        scene.Ui.SetMode("play"u8);
+        scene.Settle();
+        Assert.Equal("b", Names(layer));
+
+        Assert.True(scene.Context.RemoveRoot(chrome));
+        scene.Windows.Open("a"u8);
+
+        Assert.True(scene.Windows.IsOpen("a"u8));
+        Assert.True(scene.Windows.IsShown("a"u8));
+        Assert.Equal("ba", Names(layer));
+        Assert.Equal(1, scene.A.Calls);
+        Assert.Same(scene.A.Last, chrome.Content);
     }
 
     [Fact]

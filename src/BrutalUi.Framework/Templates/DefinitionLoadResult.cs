@@ -21,10 +21,12 @@ namespace BrutalUi.Framework;
 /// <see cref="WindowManager"/> attached to the <see cref="UiManager"/>; see <see cref="Windows"/>.
 /// </para>
 /// <para>
-/// <strong>A name that the manager holds.</strong> The load checks duplicate names inside one text only (A6). A name
-/// that the <see cref="UiManager"/> holds already makes its <c>Register</c> call throw
-/// <see cref="ArgumentException"/> inside <see cref="RegisterTo"/>. <see cref="RegisterTo"/> is not atomic: the
-/// records before the throw stay registered and the call gives no list. The list serves
+/// <strong>A name that a manager holds.</strong> The load checks duplicate names inside one text only (A6).
+/// <see cref="RegisterTo"/> throws <see cref="ArgumentException"/> on three causes, in the register order of
+/// panels, then layouts, then modes, then windows: the <see cref="UiManager"/> holds the name of a record, the
+/// <see cref="WindowManager"/> holds the name of a window, or the <see cref="CommandRegistry"/> holds one of the
+/// three command names of a window. <see cref="RegisterTo"/> is not atomic: the records before the throw stay
+/// registered, a clashing window registers nothing, and the call gives no list. The list serves
 /// <see cref="PanelController.EnsureRoot"/> before the first frame.
 /// </para>
 /// </remarks>
@@ -137,10 +139,14 @@ public sealed class DefinitionLoadResult
     /// <see cref="ReadOnlyCollection{T}"/> over the panel order of the text.
     /// </para>
     /// <para>
-    /// The call is not atomic. A name that the <see cref="UiManager"/> holds already makes its <c>Register</c> call
-    /// throw <see cref="ArgumentException"/> (A6), the records before the throw stay registered, and a throw in the
-    /// middle gives no list. A game that needs a clean manager builds the manager again and calls
-    /// <see cref="RegisterTo"/> once for each text, or registers the records itself.
+    /// The call is not atomic. The method registers the panels, then the layouts, then the modes, then the windows.
+    /// One register call throws <see cref="ArgumentException"/> (A6) on three causes: the <see cref="UiManager"/>
+    /// holds the name of a record, the <see cref="WindowManager"/> holds the name of a window, or the
+    /// <see cref="CommandRegistry"/> holds one of the three command names of a window. The manager checks the window
+    /// name first, then the three command names. The records before the clash stay registered, a clashing window
+    /// registers nothing, and a throw in the middle gives no list. A second <see cref="RegisterTo"/> on the same
+    /// manager then fails on the first panel name. A game that needs a clean manager builds the manager again and
+    /// calls <see cref="RegisterTo"/> once for each text, or registers the records itself.
     /// </para>
     /// </remarks>
     /// <param name="ui">The manager that takes the records.</param>
@@ -148,8 +154,9 @@ public sealed class DefinitionLoadResult
     /// <exception cref="ArgumentNullException"><paramref name="ui"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The result holds one error or more, or the result holds a window
     /// and the <see cref="UiManager"/> has no window manager. Nothing registers.</exception>
-    /// <exception cref="ArgumentException">The <see cref="UiManager"/> holds the name of a record already. The
-    /// records before the clash stay registered, and the call gives no list.</exception>
+    /// <exception cref="ArgumentException">The <see cref="UiManager"/> holds the name of a record already, the
+    /// <see cref="WindowManager"/> holds the name of a window, or the <see cref="CommandRegistry"/> holds a command
+    /// name of a window. The records before the clash stay registered, and the call gives no list.</exception>
     public IReadOnlyList<PanelController> RegisterTo(UiManager ui)
     {
         ArgumentNullException.ThrowIfNull(ui);

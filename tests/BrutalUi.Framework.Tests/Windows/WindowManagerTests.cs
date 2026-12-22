@@ -21,13 +21,21 @@ public sealed class WindowManagerTests
     private const string BindingMessage =
         "A binding handler must not create a window manager and must not open, close, or toggle a window.";
 
-    /// <summary>Creates a <see cref="UiManager"/> with no window manager.</summary>
+    /// <summary>Creates a <see cref="UiManager"/> with no window manager and a viewport of 800 by 600.</summary>
     /// <returns>The manager.</returns>
     private static UiManager NewUi()
     {
+        return NewUi(new float2(800f, 600f));
+    }
+
+    /// <summary>Creates a <see cref="UiManager"/> with no window manager and the given viewport.</summary>
+    /// <param name="viewport">The size of the viewport. A <see cref="float.NaN"/> component means no limit.</param>
+    /// <returns>The manager.</returns>
+    private static UiManager NewUi(float2 viewport)
+    {
         UiContext context = new(new UiContext.CreateInfo { Measurer = new RecordingRenderer() })
         {
-            ViewportSize = new float2(800f, 600f),
+            ViewportSize = viewport,
         };
         return new UiManager(new UiManager.CreateInfo
         {
@@ -110,6 +118,50 @@ public sealed class WindowManagerTests
         ui.Context.Update(0f);
         Assert.Equal(800f, layer.Layout.Rect.Z);
         Assert.Equal(600f, layer.Layout.Rect.W);
+    }
+
+    /// <summary>
+    /// Pins the viewport rule of the layer rule: an unlimited viewport is no supported config for windows. The layer
+    /// takes no size, and each window shows at (0, 0). The call throws nothing.
+    /// </summary>
+    [Fact]
+    public void AnUnlimitedViewportGivesNoLayerSizeAndPutsEachWindowAtTheOrigin()
+    {
+        UiManager ui = NewUi(new float2(float.NaN, float.NaN));
+        WindowManager windows = new(new WindowManager.CreateInfo { Ui = ui });
+        ui.Register(new PanelDefinition("a.panel"u8, "none"u8, new ContentFactory().Create));
+        ui.Register(new PanelDefinition("b.panel"u8, "none"u8, new ContentFactory().Create));
+        windows.Register(new WindowDefinition(new WindowDefinition.CreateInfo
+        {
+            Name = "a"u8,
+            Panel = "a.panel"u8,
+            DefaultPosition = new float2(20f, 50f),
+            DefaultSize = new float2(200f, 150f),
+        }));
+        windows.Register(new WindowDefinition(new WindowDefinition.CreateInfo
+        {
+            Name = "b"u8,
+            Panel = "b.panel"u8,
+            DefaultPosition = new float2(60f, 80f),
+            DefaultSize = new float2(200f, 150f),
+        }));
+
+        windows.Open("a"u8);
+        windows.Open("b"u8);
+        ui.Context.Update(0f);
+
+        WindowChrome a = windows.GetChrome("a"u8);
+        WindowChrome b = windows.GetChrome("b"u8);
+        Element layer = a.Parent!;
+        Assert.Same(layer, b.Parent);
+        Assert.Equal(0f, layer.Layout.Rect.Z);
+        Assert.Equal(0f, layer.Layout.Rect.W);
+        Assert.Equal(0f, a.Layout.Rect.X);
+        Assert.Equal(0f, a.Layout.Rect.Y);
+        Assert.Equal(0f, b.Layout.Rect.X);
+        Assert.Equal(0f, b.Layout.Rect.Y);
+        Assert.True(windows.IsShown("a"u8));
+        Assert.True(windows.IsShown("b"u8));
     }
 
     [Fact]
