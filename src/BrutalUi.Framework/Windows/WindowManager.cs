@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using Brutal.Numerics;
 using BrutalUi.Core;
 
 namespace BrutalUi.Framework;
@@ -68,7 +69,7 @@ namespace BrutalUi.Framework;
 /// The manager runs on the UI thread and has no thread guard, as <see cref="UiManager"/> has none.
 /// </para>
 /// </remarks>
-public sealed class WindowManager
+public sealed partial class WindowManager
 {
     /// <summary>The message of a null <see cref="CreateInfo.Ui"/>.</summary>
     private const string NullUiMessage = "The Ui of the WindowManager.CreateInfo must not be null.";
@@ -158,6 +159,17 @@ public sealed class WindowManager
 
         /// <summary><see langword="true"/> while <see cref="_open"/> holds the entry.</summary>
         public bool IsOpen;
+
+        /// <summary>The position of the last register, write, or read.</summary>
+        public float2 SavedPosition;
+
+        /// <summary>
+        /// The set size of the same time. A component of 0 means that the axis has no set value.
+        /// </summary>
+        public float2 SavedSize;
+
+        /// <summary>The open state of the same time.</summary>
+        public bool SavedOpen;
     }
 
     /// <summary>
@@ -357,6 +369,7 @@ public sealed class WindowManager
         commands.Register(close, s_close, entry);
         commands.Register(toggle, s_toggle, entry);
         Ui.ClaimPanel(panel);
+        SaveCompareState(entry);
         _entries[_count] = entry;
         _count++;
     }
