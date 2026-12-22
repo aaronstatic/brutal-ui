@@ -42,6 +42,11 @@ namespace BrutalUi.Core;
 /// The anchor rule follows <see cref="WindowTitleBar"/>. A press on the grip clears the keyboard focus, as a press
 /// on the bar does, because the grip takes no focus.
 /// </para>
+/// <para>
+/// The cursor: while the window can resize, the grip asks for the resize shape of its edge or corner through
+/// <see cref="Element.CursorShape"/>, and <see cref="UiContext.CursorShape"/> passes it to the game. With
+/// <see cref="WindowChrome.Resizable"/> false or a disabled window, the grip asks for no shape.
+/// </para>
 /// </remarks>
 internal sealed class WindowResizeGrip : Element, IDragCapture
 {
@@ -115,6 +120,17 @@ internal sealed class WindowResizeGrip : Element, IDragCapture
 
     /// <summary>Gets the type id of the grip: <c>WindowResizeGrip</c>.</summary>
     public override ElementTypeId TypeId => s_typeId;
+
+    /// <summary>
+    /// Gets the shape of the grip table while the window can resize, and <see cref="UiCursorShape.Default"/> else.
+    /// </summary>
+    /// <remarks>
+    /// The top and the bottom edge give <see cref="UiCursorShape.ResizeNs"/>, the left and the right edge give
+    /// <see cref="UiCursorShape.ResizeEw"/>, and each corner gives its diagonal shape. The read calls
+    /// <see cref="WindowChrome.CanResize"/>, so <see cref="WindowChrome.Resizable"/> false and a disabled window
+    /// give <see cref="UiCursorShape.Default"/> at once, with no pointer event. The read allocates nothing.
+    /// </remarks>
+    internal override UiCursorShape CursorShape => _window.CanResize ? ShapeOf(_edges) : UiCursorShape.Default;
 
     /// <summary>
     /// Gets a value that tells if the grip takes the moves of its drag: <see langword="true"/> unless the window
@@ -195,5 +211,23 @@ internal sealed class WindowResizeGrip : Element, IDragCapture
         }
 
         grip._window.ResizeTo(grip._edges, in grip._start, e.Position - grip._anchor);
+    }
+
+    /// <summary>
+    /// Maps the edges of a grip to its cursor shape, by the grip table. A value that is not one of the eight grip
+    /// rows gives <see cref="UiCursorShape.Default"/>.
+    /// </summary>
+    /// <param name="edges">The edges of the grip.</param>
+    /// <returns>The wanted cursor shape.</returns>
+    private static UiCursorShape ShapeOf(WindowEdges edges)
+    {
+        return edges switch
+        {
+            WindowEdges.Top or WindowEdges.Bottom => UiCursorShape.ResizeNs,
+            WindowEdges.Left or WindowEdges.Right => UiCursorShape.ResizeEw,
+            (WindowEdges.Left | WindowEdges.Top) or (WindowEdges.Right | WindowEdges.Bottom) => UiCursorShape.ResizeNwse,
+            (WindowEdges.Right | WindowEdges.Top) or (WindowEdges.Left | WindowEdges.Bottom) => UiCursorShape.ResizeNesw,
+            _ => UiCursorShape.Default,
+        };
     }
 }

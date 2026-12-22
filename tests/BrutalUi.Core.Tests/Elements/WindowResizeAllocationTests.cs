@@ -20,7 +20,9 @@ namespace BrutalUi.Core.Tests;
 /// pushes 8 events and drains them one time. A press on the top-left corner and three moves resize the window: to
 /// a place inside, past the minimum, and back to a place inside. After the release, a press and a move on the
 /// bottom-right corner resize it again. The first drag keeps the bottom-right corner at (400, 300), so the second
-/// press hits its grip in the same drain. The step ends with <c>Update</c> and <c>Draw</c>.
+/// press hits its grip in the same drain. After the release a move hovers that grip, the step reads
+/// <see cref="UiContext.CursorShape"/>, and a move at (NaN, NaN) leaves the window. The step ends with <c>Update</c>
+/// and <c>Draw</c>.
 /// </para>
 /// <para>
 /// The gate calls <see cref="AllocationGate.ReleaseAllocationContext"/> right before the measure. The measured body
@@ -63,6 +65,11 @@ public sealed class WindowResizeAllocationTests
         public required PointerEvent PressBottomRight;
         public required PointerEvent MoveBottomRight;
         public required PointerEvent ReleaseBottomRight;
+        public required PointerEvent HoverGrip;
+        public required PointerEvent Leave;
+
+        /// <summary>The sum of the <see cref="UiContext.CursorShape"/> reads of the steps. It keeps the compiler from removing the read.</summary>
+        public int CursorSum;
 
         /// <summary>The number of walks of the last step. It keeps the compiler from removing the drain.</summary>
         public int LastWalks;
@@ -133,6 +140,8 @@ public sealed class WindowResizeAllocationTests
             PressBottomRight = PointerTree.Down(OverBottomRight, PointerButton.Left),
             MoveBottomRight = PointerTree.Move(bottomRightEnd),
             ReleaseBottomRight = PointerTree.Up(bottomRightEnd, PointerButton.Left),
+            HoverGrip = PointerTree.Move(OverBottomRight),
+            Leave = PointerTree.Move(new float2(float.NaN, float.NaN)),
         };
 
         // The report delegates run inside the measured body. The test builds them here, before the measure.
@@ -170,7 +179,15 @@ public sealed class WindowResizeAllocationTests
         context.PushEvent(in scene.PressBottomRight);
         context.PushEvent(in scene.MoveBottomRight);
         context.PushEvent(in scene.ReleaseBottomRight);
+        context.PushEvent(in scene.HoverGrip);
         scene.LastWalks = context.DrainEvents();
+
+        // The cursor read sits inside the measured body, after the drain and before the leave. The hit is the
+        // bottom-right grip of the stale layout, so the read gives its shape.
+        scene.CursorSum += (int)context.CursorShape;
+
+        context.PushEvent(in scene.Leave);
+        context.DrainEvents();
 
         context.Update(0.016f);
         context.Draw(scene.Renderer);
@@ -185,8 +202,8 @@ public sealed class WindowResizeAllocationTests
     }
 
     /// <summary>
-    /// A resize allocates nothing after warm-up: two presses, four moves with a stop at the minimum, two releases, the
-    /// drain, <c>Update</c>, and <c>Draw</c>.
+    /// A resize allocates nothing after warm-up: two presses, four moves with a stop at the minimum, two releases, a
+    /// hover, a <see cref="UiContext.CursorShape"/> read, a leave, the drain, <c>Update</c>, and <c>Draw</c>.
     /// </summary>
     [Fact]
     public void TheResizeAllocatesNothing()
@@ -205,7 +222,8 @@ public sealed class WindowResizeAllocationTests
     /// <summary>
     /// The measured body does real work. The top-left drag ends at (80, 90) with the size 320 x 210, and the bottom-right
     /// drag then gives 370 x 250. The way there stops at the minimum of 120 x 60. The other windows do not change. The
-    /// draw shows the fill of each window.
+    /// hover of the step reads the shape of the bottom-right grip, and the leave clears it. The draw shows the fill of
+    /// each window.
     /// </summary>
     [Fact]
     public void TheMeasuredBodyDoesRealWork()
@@ -234,6 +252,9 @@ public sealed class WindowResizeAllocationTests
         // Each step gives four Resized calls: the three size changes of the top-left corner and the one of the
         // bottom-right corner.
         Assert.Equal(2 * 4, scene.ResizedCalls);
+
+        // Each step hovers the bottom-right grip after the release and reads its shape once: ResizeNwse.
+        Assert.Equal(2 * (int)UiCursorShape.ResizeNwse, scene.CursorSum);
 
         int fills = 0;
         foreach (DrawCall call in scene.Renderer.Calls)

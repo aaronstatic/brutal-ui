@@ -1,7 +1,7 @@
 # windows/window-resize - Context & Decisions
 
-**Last Updated:** 2026-12-22 11:50
-**Current Phase:** Phase 3 built and checked (PASS, Demo MANUAL); next: Phase 4 - The Cursor Shapes
+**Last Updated:** 2026-12-22 15:55
+**Current Phase:** Phase 4 built and checked (PASS, Demo MANUAL). All 25 tasks are done; next: the coordinator's docs and merge
 **Status:** 🟡 In Progress
 
 ---
@@ -15,9 +15,11 @@
 - Phase 2 check: PASS, Demo MANUAL. The coordinator's verify tab ran `.beast-mode/briefs/windows/window-resize/phase-2-verify.md`.
 - ✅ Phase 3: the size properties, `Resizable`, `Resized`, the active rule of the grips, the builder methods, `WindowSizeTests` (26), the inactive cases in `WindowGripTests` (26 to 50), the gate edits, the shared and markup test edits, the sample, and the docs. The full suite passes: 3452 tests, 0 failed, 3 skipped.
 - Phase 3 check: PASS, Demo MANUAL.
+- ✅ Phase 4: `UiCursorShape`, the `Element.CursorShape` hook, the `UiContext.CursorShape` live read, `GlfwUiInput.ApplyCursor` with its fallback chain and cursor dispose, `WindowCursorTests` (22), `GlfwUiInputCursorTests` (6), the gate hover and cursor read, the HelloPanel flag and call, and the docs. The full suite passes: 3480 tests, 0 failed, 4 skipped (the new fourth skip is the hidden-window adapter test on the display-less host; under `xvfb-run -a` it runs with 0 skipped).
+- Phase 4 check: PASS, Demo MANUAL. The verifier agent ran `.beast-mode/briefs/windows/window-resize/phase-4-verify.md`, changed no file, and made no git write.
 
 **What's Next:**
-- 📋 Phase 4, task 4.1: the cursor request in Core.
+- 📋 The coordinator: the feature is 25/25 tasks. Docs, review, and the merge to the epic branch are the coordinator's steps. The five open human demos (Phases 1-4, plus the phase 3 plant) and the phase 4 ImGui check wait for a person with a display.
 
 **Blockers:**
 - None.
@@ -84,6 +86,18 @@
 - The hide case of "a change during a drag ends the drag" needs one `Update` between the hide and the next move, because the shown rule of the capture routing reads the style of the last update (`UiContext.RoutePointer`). The `Resizable` set and the disable work at once.
 - The sample's `ShowSize` is a static handler over a static 32-byte scratch, in the pattern of `HelloScreen.StickText`, and reads the label through `WindowChrome.Content`. The initial content text (42 bytes) is longer than the longest size text (21 bytes), so the label buffer never grows.
 
+### Decision 9: Phase 4 build choices
+**Date:** 2026-12-22
+**Decision:**
+- The section 9 flow list already held items 15 (`The binding remap`) and 16 (`The binding text format`) when this phase ran. The brief's "a new item 15" is the number of the plan at write time. The cursor item went in as **item 17** with the named content: the property, the state table, the adapter, and the ImGui flag.
+- `GlfwUiInputCursorTests` cannot reuse `WindowTree`: the Glfw test project links `Shared/*.cs` and `Input/PointerTree.cs` only, not `Elements/WindowTree.cs`. The class builds a local scene instead: a root of 800 x 600 with one `MarkedElement` child that overrides the internal `Element.CursorShape` hook. The override reaches Core internals through the `InternalsVisibleTo` item of `BrutalUi.Core`.
+- The seam scene runs one `Update(0f)` after `AddRoot` before the first hover: before the first layout each rect is 0, so a hover pushed too early hits nothing. (A first failed run of the class proved this in the live read.)
+- `CursorFor` follows the plan exactly: `default(GlfwCursor)` for `Default`, one slot per shape index 1 to 4, one mask bit per asked shape set before the first create, one `GlfwApi.GetError(out _)` clear per failed create, and the `ResizeAll` fallback last. The no-window path never calls GLFW: `_window?.SetCursor(CursorFor(shape))` skips the argument too.
+- `Dispose` disposes the non-null cursor slots before the early return for a null window, so a future seam that creates cursors cannot leak, and writes `default` into each slot.
+- The hidden-window test measures one full round of the five shapes (four cursor changes) after a warm-up round. **Result: `GlfwWindow.SetCursor` allocates 0 bytes in the binding** on this host under Xvfb. The plan's "Not Verified" line for `SetCursor` is now verified, with no extra warm-up round added.
+- The `CHANGELOG.md` `## [Unreleased]` section held no window-resize line (phases 1 to 3 did not add one). Task 4.6 added two entries that cover the whole feature: the resize and cursor work in Core and Glfw, and the HelloPanel flag and call.
+- The sample's `ApplyCursor()` call sits after the `uiEndBytes` read and before `ImGui.Render()`, outside the measured UI region, and the `NoMouseCursorChange` flag sits in `RunImGui` after `ImGui.StyleColorsDark()`.
+
 ---
 
 ## Gotchas & Learnings
@@ -102,6 +116,9 @@
 - `HelloPanelSheetTests` lives in `tests/BrutalUi.Markup.Tests/Style/`, not in `BrutalUi.Core.Tests`. Run its `--filter-class` line against the Markup project.
 - `HelloPanel -- --window` with a `--frames` value is a usage error: it prints the usage line and exits 2. A `--window` run under `timeout` ends with exit 124; that is the expected clean result without a display.
 - A hide during a drag ends the drag only after one `Update`: the capture routing reads the shown rule from the style of the last update. A `Resizable` set and a disable work at once.
+- The Glfw test project links only `Shared/*.cs` and `Input/PointerTree.cs` of the Core tests. `WindowTree` is not available there; a local scene with an element that overrides `Element.CursorShape` serves the adapter tests.
+- Before the first `Update` all rects are 0, so a hover pushed before that first layout hits nothing. The seam scenes run one `Update` after `AddRoot`.
+- `GlfwWindow.SetCursor` allocates 0 bytes in the binding under Xvfb (measured 2026-12-22, Phase 4). The cursor creation is the allocating part and happens once per shape.
 
 ---
 
@@ -111,6 +128,8 @@
 - [ ] Phase 2 demo: a person runs HelloPanel with `--window`, drags the left edge far to the right, and sees the edge stop at the minimum while the right edge stands still.
 - [ ] Phase 3 demo: a person runs HelloPanel with `--window`, resizes the window, sees the content label show `Size: <w> x <h>` at each step, and sees the edge stop at 240 x 120, the minimum that the sample sets in code.
 - [ ] Phase 3 plant: an allocation planted in the sample's `ShowSize` path must fail the smoke run's 0-byte gate. This headless host stops at `GLFW init failed: PlatformUnavailable`, so a person with a window runs it.
+- [ ] Phase 4 demo: a person runs HelloPanel with `--window`, moves the pointer over each edge and each corner, and sees the resize cursor there and the arrow at each other place. On Windows each corner shows its own diagonal arrow. Under X11 a missing diagonal shape shows the four-arrow shape, and a plain desktop usually shows both edge arrows.
+- [ ] Phase 4 ImGui check: with the flag set, an ImGui window under HelloPanel no longer changes the cursor, and the UI resize shapes survive.
 
 ---
 
@@ -179,3 +198,27 @@ The plan holds the full text and a recommendation for each one. No phase waits f
 - Guards: no diff against `a2a51f4` under `src/BrutalUi.Markup/`, `src/BrutalUi.Generators/`, `src/BrutalUi.Core/Layout/`, or in the six protected test files. `git status --short` lists exactly the brief's 21 paths, `WindowSizeTests.cs` new. Coverage guards passed in source: the size rules of the plan (lines 314-323), the active rule (lines 181-192), the gate with both slots set and the start size through `Size`, and the pinned row list.
 - Demo stand-ins: `--window --frames 5` prints the usage line with exit 2; `--window` under `xvfb-run` with the lavapipe ICD runs to the 45-second timeout (exit 124) with no exception. The resize drag, the label, and the 240 x 120 stop need a person with a display: Demo MANUAL.
 - The first verification passed: no fix round ran and no `bug` line opened. The inbox has no open line. The builder's `Inbox:` report held only re-deliveries of its own dispatch prompt, not a user message, so no inbox line was written. The demo lines went to Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.
+
+### 2026-12-22 15:40 - Phase 4 built
+- Tasks 4.1 to 4.7 are done. `src/BrutalUi.Core/Input/UiCursorShape.cs` (new): the public `public enum UiCursorShape : byte` with `Default = 0`, `ResizeEw`, `ResizeNs`, `ResizeNwse`, `ResizeNesw`. `Element.cs`: `internal virtual UiCursorShape CursorShape => UiCursorShape.Default;`. `WindowResizeGrip.cs`: the override with the private `ShapeOf(edges)` table, gated on `WindowChrome.CanResize`, plus the cursor paragraph in the class remarks. `UiContext.cs`: the public `CursorShape` property right after `RoutingGate`, with the property body of the plan (live read, no store, no allocation). No other member moved.
+- `GlfwUiInput.cs`: the `_cursorShape`, `GlfwCursor[5]`, and `_cursorCreatedMask` fields, `ApplyCursor()`, `AppliedCursorShape`, `CursorFor` (create-once, mask bit before the create, one `GetError` clear per failed create), `StandardCursor`, `TryGetFallback`, the cursor dispose in `Dispose`, and the four new class-remark paragraphs (frame rule, ImGui rule with `NoMouseCursorChange`, the other-code limit, the dispose rule).
+- New tests: `WindowCursorTests` 22 (theory 8 over the eight grips on the middle point of each rect + 14 facts: hover, running drag, slider press over a grip, bar press over a grip, press on nothing, right press, chord, and the seven ways back to `Default`: leave, NaN move, release off the edge, remove, disable, `Resizable` false, hide). `GlfwUiInputCursorTests` 6 (map, fallback chain, hover/second call/leave, dispose, 0 bytes for 100 changes, hidden-window round at 0 bytes). `WindowResizeAllocationTests` grew the hover, the `CursorShape` read, and the leave in its step, and the `ResizeNwse` per-step pin.
+- Build: `dotnet build brutal-ui.sln` 0 warnings, 0 errors. Test: `dotnet test --solution brutal-ui.sln` total 3480, failed 0, succeeded 3476, skipped 4 (the three pre-existing display-less GLFW skips plus the new hidden-window cursor skip; under `xvfb-run -a` the cursor class runs 6/0/0).
+- Solo `--filter-class` runs, all 0 failed: `WindowCursorTests` 22, `GlfwUiInputCursorTests` 6 (5 + 1 skip plain, 6 under xvfb), `WindowResizeAllocationTests` 2, `WindowResizeTests` 68, `WindowGripTests` 50, `WindowSizeTests` 26, `WindowAllocationTests` 3, `WindowDragTests` 9, `WindowClampTests` 44, `WindowReportTests` 17, `WindowPartsTests` 9.
+- Gate plant: a planted `GC.KeepAlive(new object());` as the first line of `GlfwUiInput.ApplyCursor` failed `GlfwUiInputCursorTests` with 1 test without a display and 2 tests under `xvfb-run -a` (both 0-byte tests). The copy stayed at `/tmp/opencode/GlfwUiInput.orig.cs`; after the restore, `cmp` found no difference and the class passed again.
+- Smoke comparison (lavapipe, `--frames 120`, Decision 8 of window-chrome): before the `Program.cs` edit and after it, every deterministic line is equal: 120 frames, draw commands 7, vertices 1896, Update and Draw 0 bytes, gate 58/117/117, widgets 119/119/119/118/182/121, state 60/30/90, modes 60/59/59/58, markup 6/1/3/3/1/2. Only the report-only frame byte sum moved (17040 to 21216), which the brief allows.
+- `scripts/test-linux.sh; echo exit=$?`: the `preflight`, `build`, `test` (total 3480, 0 failed, 4 skipped), `pack`, `package-restore`, and `package` steps pass; the run stops at `gpu` with `check-gpu: FAIL kernel module 595.99.02 does not match user space library 595.112.07` (exit 1). This is the known driver mismatch; the lavapipe smoke run above stands for the `smoke` step. No reboot was run.
+- Usage guards: `--window --frames 5` prints the usage line and exits 2; a `--window` run under `timeout 45` with `xvfb-run -a` and the lavapipe ICD ends at exit 124 with no output and no exception.
+- Guards: `git diff fccaddc` over the protected paths of the DoD (Layout, Rendering, `HitWalk.cs`, `FocusWalk.cs`, `IDragCapture.cs`, `WidgetInput.cs`, `WindowTitleBar.cs`, `BrutalUi.Framework`, `BrutalUi.Markup`, `BrutalUi.Generators`, `Directory.Packages.props`, `*.csproj`) is empty. `BrutalUi.Core` gained no package reference, and no GLFW name sits in code (only doc comments, as `UiRoutingGate` already has).
+- Plan limits recorded: the hit follows the pointer events only (Gotchas, kept); a second gesture in one drain reads the last layout (Gotchas, kept); `ScrollView` keeps its older anchor gap (unchanged, plan Notes). The `SetCursor` 0-byte fact is verified now.
+- Inbox note of the brief: the two leaked tool tags (`</content>`, `</invoke>`) were removed from the end of `implementation.md`; nothing else in the plan file changed.
+
+### 2026-12-22 15:55 (Phase 4 check)
+- The verifier returned PASS, Demo MANUAL, and changed no file. `.beast-mode/briefs/windows/window-resize/phase-4-verify.md` held the check.
+- Gate: `dotnet build brutal-ui.sln` 0 warnings, 0 errors. `dotnet test --solution brutal-ui.sln` total 3480, failed 0, succeeded 3476, skipped 4 (the three pre-existing display-less GLFW skips plus the new hidden-window cursor skip). The totals equal the builder's report exactly.
+- Solo classes, all 0 failed: `WindowCursorTests` 22, `GlfwUiInputCursorTests` 6 (5 + 1 skip plain; 6 passed 0 skipped under `xvfb-run -a`), `WindowResizeAllocationTests` 2, `WindowResizeTests` 68, `WindowGripTests` 50, `WindowSizeTests` 26, `WindowPartsTests` 9, `WindowDragTests` 9, `WindowClampTests` 44, `WindowReportTests` 17, `WindowAllocationTests` 3, `BuiltInRowListTests` 9, `BuiltInTypeTests` 14, `WindowTemplateTests` 8, `EightTypeTreeTests` 2, `HelloPanelSheetTests` 10 (in the Markup project).
+- Guards: no diff against `3a6dc02` under the DoD protected paths, and none in `*.csproj` or `Directory.Packages.props`. `git status --short` lists exactly the brief's 16 paths plus `inbox.md` (the delegator's done note line). The `UiContext.cs`/`Element.cs` diff holds only the `CursorShape` property after `RoutingGate` and the internal hook. Coverage guards passed in source: the eight-grip shape theory and all state-table rows and ways back to `Default`; the gate hover, `ResizeNwse` pin, and 0 bytes; the adapter map, fallback chain, dispose order, and both 0-byte measures.
+- Verifier notes (recorded, not faults): the literal `Grep "Glfw" src/BrutalUi.Core/` guard prints 5 lines - 3 pre-existing doc-comment matches at the base plus generated `obj/` AssemblyInfo lines; the phase adds only prose in one doc comment, and the protected-diff guards show no Core code dependency. `Dispose` disposes the cursors before removing the handlers, while plan line 377 states the reverse order; the verifier judged it functionally inert (callbacks run only in `PollEvents`, handlers never touch cursor objects). A person may fix the wording or the order in a later pass.
+- `scripts/test-linux.sh` passed `preflight` to `package` and stopped at `gpu` for the recorded driver mismatch (exit 1). The lavapipe smoke (`--frames 120`) printed every deterministic count equal to the pre-edit baseline, with Update and Draw 0 bytes.
+- Demo stand-ins: `--window --frames 5` prints the usage line with exit 2; `--window` under `xvfb-run` with the lavapipe ICD runs to the 45-second timeout (exit 124) with no exception. The cursor shapes over the edges and the ImGui flag check need a person with a display: Demo MANUAL.
+- The first verification passed: no fix round ran and no `bug` line opened. The inbox holds no open line (the plan-file note is done: the brief and the builder removed the tags). The builder and verifier `Inbox:` lines reported nothing. The demo lines went to Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.

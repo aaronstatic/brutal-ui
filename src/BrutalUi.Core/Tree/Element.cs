@@ -211,6 +211,17 @@ public partial class Element
     }
 
     /// <summary>
+    /// Gets the cursor shape that this element wants, or <see cref="UiCursorShape.Default"/>. The base property gives
+    /// <see cref="UiCursorShape.Default"/> (A7).
+    /// </summary>
+    /// <remarks>
+    /// <see cref="UiContext.CursorShape"/> reads this hook on the element that holds the pointer. An override must
+    /// allocate nothing, because the game reads the shape in each frame. The hook is the internal form of the cursor
+    /// request: no public element API sets a shape in this feature.
+    /// </remarks>
+    internal virtual UiCursorShape CursorShape => UiCursorShape.Default;
+
+    /// <summary>
     /// Gets or sets a value that tells if the element can be a target of picking. The default is <see langword="true"/>.
     /// </summary>
     /// <remarks>A change of this value sets no dirty bit.</remarks>

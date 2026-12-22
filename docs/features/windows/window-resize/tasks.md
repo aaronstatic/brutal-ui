@@ -1,7 +1,7 @@
 # windows/window-resize - Task Checklist
 
-**Last Updated:** 2026-12-22 14:40
-**Progress:** 18/25 tasks complete (72%)
+**Last Updated:** 2026-12-22 15:45
+**Progress:** 25/25 tasks complete (100%)
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`. The section "File Tree" there holds the folder of each file.
 
@@ -119,42 +119,42 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
-## Phase 4: The Cursor Shapes (0/7 complete)
+## Phase 4: The Cursor Shapes (7/7 complete)
 
 **Demo:** a person runs HelloPanel with `--window`, moves the pointer over each edge and corner, and sees a resize cursor there and the arrow at each other place.
 **Needs:** Phase 3
 
-- [ ] **4.1 Add the cursor request to Core**
+- [x] **4.1 Add the cursor request to Core**
   - Description: Write `src/BrutalUi.Core/Input/UiCursorShape.cs`. Add the internal `CursorShape` hook to `Element.cs`, the override to `WindowResizeGrip.cs`, and the public property to `UiContext.cs` right after `RoutingGate`, by "The Cursor Request".
   - File(s): `UiCursorShape.cs`, `Element.cs`, `WindowResizeGrip.cs`, `UiContext.cs`
   - Estimate: 7 steps
 
-- [ ] **4.2 Write the cursor tests**
+- [x] **4.2 Write the cursor tests**
   - Description: Write `WindowCursorTests.cs`: the shape of each of the eight grips, and each row of the state table. Use a `Slider` in the content for the press of another element. Test each way back to `Default`: leave, NaN move, release off the edge, remove, disable, `Resizable` false, and hide. Add a hover, a read of `CursorShape`, and a leave to the step of `WindowResizeAllocationTests`.
   - File(s): `WindowCursorTests.cs`, `WindowResizeAllocationTests.cs`
   - Estimate: 9 steps
 
-- [ ] **4.3 Add ApplyCursor to the adapter**
+- [x] **4.3 Add ApplyCursor to the adapter**
   - Description: Edit `GlfwUiInput.cs` by "The Adapter": the fields, `ApplyCursor()`, `CursorFor`, `StandardCursor`, `TryGetFallback`, `AppliedCursorShape`, and `Dispose`. Extend the class remarks: the frame rule, the ImGui rule with `NoMouseCursorChange`, the limit that a cursor change by other code stays until the next change of the shape, and the dispose rule.
   - File(s): `GlfwUiInput.cs`
   - Estimate: 9 steps
 
-- [ ] **4.4 Write the adapter tests**
+- [x] **4.4 Write the adapter tests**
   - Description: Write `tests/BrutalUi.Glfw.Tests/GlfwUiInputCursorTests.cs` in the collection `GlfwUiInputAllocationTests.CollectionName`. With no window: the map of the four shapes, the fallback chain with its end, the applied shape on a hover, a leave, and a second call, no change after `Dispose`, and 0 bytes for 100 changes. With a hidden window, on the pattern of `TheRealHandlersAllocateNothing` with its skip: apply each shape and the default with no exception, apply each shape again and measure 0 bytes after this warm-up, and dispose the adapter before the window. Under Xvfb, the diagonal shapes are missing, so this test runs the fallback.
   - File(s): `GlfwUiInputCursorTests.cs`
   - Estimate: 9 steps
 
-- [ ] **4.5 Use the cursor in HelloPanel**
+- [x] **4.5 Use the cursor in HelloPanel**
   - Description: Edit `samples/HelloPanel/Program.cs`: `io.ConfigFlags |= ImGuiConfigFlags.NoMouseCursorChange;` in `RunImGui` after `ImGui.StyleColorsDark()`, and `input.ApplyCursor();` in `RunFrames` right after the read of `uiEndBytes` and before `ImGui.Render()`. The call thus stays outside the UI region. Edit the remarks of the frame order. Compare the smoke run with the run before the edit: each deterministic count is the same.
   - File(s): `Program.cs`
   - Estimate: 5 steps
 
-- [ ] **4.6 Finish the docs**
+- [x] **4.6 Finish the docs**
   - Description: Finish `docs/technical-design.md`: section 5 (the cursor bullet), section 9 (a new item 15 with the property, the state table, the adapter, and the ImGui flag), section 14 (the new classes, the twenty-fifth gate, and the total). Extend the two testing items with the cursor shapes. Add the feature to `## [Unreleased]` of `CHANGELOG.md`.
   - File(s): `technical-design.md`, `testing-linux.md`, `testing-windows.md`, `CHANGELOG.md`
   - Estimate: 6 steps
 
-- [ ] **4.7 Run the full check**
+- [x] **4.7 Run the full check**
   - Description: Run `scripts/test-linux.sh`. When it stops at `gpu` for the driver mismatch, run the smoke with the lavapipe ICD by Decision 8 of `docs/features/windows/window-chrome/context.md`. Run `GlfwUiInputCursorTests` under `xvfb-run -a`. Record each result in `context.md`.
   - File(s): `context.md`
   - Estimate: 5 steps

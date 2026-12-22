@@ -665,5 +665,3 @@ No person confirmed the assumptions. A person can change each of these with a sm
 
 - A public cursor request for other widgets, such as the text cursor of `TextField`.
 - A `MaximumSize` property (A4).
-</content>
-</invoke>
