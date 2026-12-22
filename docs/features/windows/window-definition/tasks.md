@@ -1,7 +1,7 @@
 # windows/window-definition - Task Checklist
 
-**Last Updated:** 2026-12-22 11:51
-**Progress:** 17/17 tasks complete (100%)
+**Last Updated:** 2026-12-22 12:17
+**Progress:** 17/17 tasks complete (100%) — three phases built and gate-verified, the cross-phase review closed (3 findings, 3 fixed), and the review fixes verified
 
 > The section names in quotes are sections of `implementation.md`.
 
@@ -113,15 +113,19 @@
 
 ---
 
+**Review-fix run (2026-12-22, cross-phase review, groups 1 and 2, one verifier PASS, not counted in the 17 tasks):** CR-1 to CR-3 of `code-review.md` closed. Group 1 (CR-1, MEDIUM): a window copy is now decided by the (name, panel) pairs the loop saw (`seenWindows`), in place of the panel-owner name test, in `DefinitionReader.Resolve.Windows.cs`; new test `ACopyOfAWindowThatDoesNotClaimItsPanelGivesTheDuplicateNameErrorOnly` (`a`, `b`, `b` on one panel: one `PanelConflict` at window 2, one `DuplicateName` only at window 3); the Conflict Rule sketch and the "A window name that repeats." sentence in `implementation.md` now match the code. Suite 3378 → 3379. Group 2 (CR-2, CR-3, both LOW): the two size tests became theories - `ANegativeSizeNumberIsAnInvalidValueError` 4 rows (both axes, `size` and `min-size`) and `ASizeBelowTheMinimumIsAnInvalidValueError` 2 rows (X `400 120`, Y `160 400`), plus a new `ANonFiniteSizeNumberIsAnInvalidValueError`; all stale phase-number remarks retired from `DefinitionErrorTests.Windows.cs` and `DefinitionWindowTests.cs` (zero "phase" hits); the two `PanelConflict` rows in `technical-design.md` joined into one row with both messages verbatim. Suite rose to 3384. Code review check: PASS, Demo PASS (`review-fix-verify.md`, one round, no file changed). Final counts: build `0 Warning(s)`, `0 Error(s)`; solution 3384 total (0 failed, 3 skipped); solo `*DefinitionErrorTests` 61, `*DefinitionWindowTests` 8, `*WindowRecordTests` 23. All three findings ticked in `code-review.md`; the file reads Resolved.
+
+---
+
 ## Bugs & Issues
 
-- None.
+- None. The three cross-phase review findings (CR-1 to CR-3) are fixed, ticked in `code-review.md`, and verified.
 
 ---
 
 ## Technical Debt
 
-- None.
+- `DefinitionErrorTests.WindowPanels.cs:58` holds a "the demo of the phase" summary. It names no numbered phase and denies no shipped check, so the review-fix verifier left it outside the three findings. A later pass can retire the wording with the same style as CR-3.
 
 ---
 

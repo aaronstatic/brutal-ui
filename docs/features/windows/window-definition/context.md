@@ -1,8 +1,8 @@
 # windows/window-definition - Context & Decisions
 
-**Last Updated:** 2026-12-22 12:15
-**Current Phase:** Complete - all 3 phases built, code review resolved
-**Status:** 🟢 Built - code review CR-1 to CR-3 fixed, awaiting coordinator merge and review
+**Last Updated:** 2026-12-22 12:17
+**Current Phase:** Complete (phases 1 to 3, the cross-phase review, and the review fixes are done)
+**Status:** ✅ Ready for Review. The docs step ran: 17/17 tasks, three review findings closed, one review-fix verifier PASS, suite 3384. The merge and the person checks stay for the coordinator and a person.
 
 ---
 
@@ -18,7 +18,8 @@
 - Phase 3 check: PASS, Demo PASS
 
 **What's Next:**
-- 📋 Nothing in this feature. The coordinator merges the branch into the epic branch and copies the open human tests here to `docs/features/windows/human-testing.md`.
+- 📋 Nothing in this feature. The docs step ran: `tasks.md`, this file, and the `implementation.md` header now hold the close state with the cross-phase review folded in. The coordinator merges `aaronstatic/window-definition` into `epic/windows` and copies the three open `Needs Human Verification` lines here to `docs/features/windows/human-testing.md` as a `## window-definition` section. `/update-epic windows` owns the still-Planned row 3 of `epic-overview.md`.
+- 📋 One wording nit left outside the review: `DefinitionErrorTests.WindowPanels.cs:58` "the demo of the phase" summary. A later pass can retire it with the CR-3 style. It is not in `Needs Human Verification` and blocks nothing.
 
 **Blockers:**
 - None.
@@ -64,7 +65,7 @@ The technical decisions 1 to 9 are in `implementation.md`, under "Key Technical 
 - `LString` keys intern globally. A test that checks a loaded `LString` asserts the strings on the loaded record, instead of building a second `LString` with the same key.
 - The custom test runner rejects `--verbose`. Use `--filter-class '*<Class>'` and read the `total`/`failed` lines.
 - A test that searches the window element text hits the `</ui:Window>` end tag too, so a later faulty window is occurrence 3 of `"ui:Window"`, not 2. `AWindowWithNoNameThatConflictsGivesTwoErrors` records this in a comment.
-- Stale "phase 3" remarks stay in two new test files: `DefinitionErrorTests.Windows.cs` says the two `PanelConflict` rows "come in phase 3", and `DefinitionWindowTests.cs` says the window panel is in no mode "because phase 3 rejects that". Both now describe shipped behavior; a later pass can retire the wording. Neither file is in a phase 3 brief, and the Definition of Done pins which test files may differ.
+- Two new test files had stale "phase 3" remarks (`DefinitionErrorTests.Windows.cs` on the `PanelConflict` rows, `DefinitionWindowTests.cs` on the window-panel-in-no-mode rule). CR-3 retired both at the review-fix run (2026-12-22 12:15), so those two files now hold zero "phase" hits. One remark survives elsewhere: `DefinitionErrorTests.WindowPanels.cs:58` "the demo of the phase", left outside the three findings. See the last "What's Next" line.
 
 ---
 
@@ -120,3 +121,9 @@ The technical decisions 1 to 9 are in `implementation.md`, under "Key Technical 
 - Code review check: PASS, Demo PASS (verifier brief `review-fix-verify.md`, one round, no file changed). Suite 3384 total, 0 failed, 3 skipped; solo classes `*DefinitionErrorTests` 61/61, `*DefinitionWindowTests` 8/8, `*WindowRecordTests` 23/23. Guards passed: no diff outside the six files plus `code-review.md`; Core, Glfw, Markup, samples, `CHANGELOG.md`, `tasks.md`, `Directory.Packages.props` untouched. All three findings ticked in `code-review.md`; the file is Resolved.
 - Verifier note (outside the findings): `DefinitionErrorTests.WindowPanels.cs:58` says "the demo of the phase"; it names no numbered phase and denies no shipped check, so it stayed. A later pass can retire it with the same wording as CR-3.
 - Inbox: no open line; no builder or verifier reported an `Inbox:` message.
+
+### 2026-12-22 12:17 (Docs step)
+- Ran `/update-feature windows/window-definition` as the docs worker of the Orca run. No source file and no plan text changed. The pass folded the cross-phase review and the review fixes into `tasks.md` (header progress, one review-fix run paragraph, Bugs & Issues, one Technical Debt line), this file (Quick Status, the retired-remarks gotcha, header status), and the `implementation.md` header (`Ready for Review`, `Last Updated` — the 12:15 review fix had edited the Conflict Rule text of the plan without a header bump).
+- Inbox: `inbox.md` exists and holds no open line and no done line. All 17 tasks are done, so rule 7 found no `bug` line to promote; `docs/bugs/` does not exist and this pass created nothing there.
+- Decisions: none new. Open questions O1 to O5 stand with the first choice of each; no person answer reached this worker. The header status follows the window-chrome close convention: `Ready for Review`, merge and person checks with the coordinator.
+- Focus of the next session: none for this feature. The coordinator merges `aaronstatic/window-definition` into `epic/windows`, copies the three `Needs Human Verification` lines to `docs/features/windows/human-testing.md` as a `## window-definition` section, then runs `/update-epic windows` and `/update-master`. A person runs `DefinitionWindowTests`, `WindowRecordTests`, and `DefinitionErrorTests`.
