@@ -1,8 +1,8 @@
 # windows/window-persistence - Context & Decisions
 
-**Last Updated:** 2026-12-22 18:45
-**Current Phase:** Phase 1 - The Round Trip
-**Status:** 🟢 Phase 1 complete
+**Last Updated:** 2026-12-22 19:10
+**Current Phase:** Phase 2 - Damaged Texts and the Rules of the Definition
+**Status:** 🟢 Phase 2 complete
 
 ---
 
@@ -11,11 +11,13 @@
 **What's Done:**
 - ✅ The plan and the dev docs.
 - ✅ Phase 1, Group 1 (tasks 1.1 to 1.4): `WriteState`, `ReadState`, the entry fields, and `WindowStateRoundTripTests` (8 tests).
-- ✅ Gate, 2026-12-22: build 0 warnings, 0 errors. Test counts: total 3688, failed 0, succeeded 3684, skipped 4. (Base: 3680; the delta is the new class.)
-- Phase 1 check: PASS, Demo PASS
+- ✅ Phase 2, Group 1 (tasks 2.1 to 2.4): the `Resizable` rule, the `Modal` rule, and `ThrowIfBlocked()` in `WindowManager.StateText.cs`, and `WindowStateReadTests` (46 cases: 17 facts, 29 theory rows).
+- ✅ Gate, 2026-12-22 (Phase 1): build 0 warnings, 0 errors. Test counts: total 3688, failed 0, succeeded 3684, skipped 4.
+- ✅ Gate, 2026-12-22 (Phase 2): build 0 warnings, 0 errors. Test counts: total 3734, failed 0, succeeded 3730, skipped 4. (Delta +46: the new class. `WindowStateRoundTripTests` passes with no edit.)
+- Phase 2 check: PASS, Demo PASS
 
 **What's Next:**
-- 📋 Task 2.1: add the `Resizable`, `Modal`, and guard rules to `WindowManager.StateText.cs`.
+- 📋 Task 3.1: add `HasStateChanged`, `ResetPlacement`, and `ResetAllPlacements`.
 
 **Blockers:**
 - None.
@@ -33,6 +35,7 @@
 - `src/BrutalUi.Framework/Actions/UiActionMap.BindingsText.cs` - the model of the text form. Do not edit it.
 - `src/BrutalUi.Core/Elements/WindowChrome.cs` - `Position`, `Size`, and the inline values. Do not edit it.
 - `tests/BrutalUi.Framework.Tests/Windows/WindowScene.cs` - the shared fixture. Do not edit it.
+- `tests/BrutalUi.Framework.Tests/Windows/WindowStateReadTests.cs` - new, phase 2: the damaged text, definition, viewport, guard, and re-entry tests (46 cases).
 - `docs/features/windows/window-persistence/implementation.md` - the plan with the grammar, the read code, and the rules.
 
 ---
@@ -53,6 +56,12 @@ The technical decisions 1 to 6 are in `implementation.md`, under "Key Technical 
 **Decision:** `WindowStateRoundTripTests.WindowsComeBackInANewScene` pins the 155-byte text, the example of "The Text" exactly as `implementation.md` states it at its lines 96 to 98. The field rule of the table, the example, and the hand-counted 160 and 155 of task 3.4 agree: a line carries its size fields whenever the axis has an inline pixel value above 0.
 **Impact:** None. The plan matched the code. No open question follows.
 
+### Decision 3: Phase 2 adds the three rules as the plan states them
+**Date:** 2026-12-22
+**Context:** Task 2.1 adds the `Resizable` gate to `SetSize` and `ApplyPlacement`, the `Modal` rule to `WriteStateLine` and step 2 of the read, and `ThrowIfBlocked()` as the first line of `ReadState`. The modal rule drops the `open` field and its separator, so a modal line ends after the size. `WindowStateReadTests` holds 19 methods (2 theories with 29 rows, 17 facts): the damaged-text rows, the definition and viewport rules, and one test per row of "Exceptions and Re-entry".
+**Decision:** The code follows "The Read" and "Exceptions and Re-entry" of the plan with no change of shape. `ThrowIfBlocked()` runs before the parse, so a guard throw never reaches a window. The fuzz test `NoDamagedTextThrows` reads each prefix (0 to 155) and each byte of the good demo text replaced by each of `0x00`, `;`, `=`, LF, `9`, and `0xFF`; it asserts `applied` 0 to 3 only, because a replaced `=` gives a line that can apply to `a`, `b`, or `c`.
+**Impact:** The plan's 155-byte demo text and the guard messages stay pinned. Phase 2 needs no edit of `WindowManager.cs`, `WindowScene.cs`, or any existing test.
+
 ---
 
 ## Gotchas & Learnings
@@ -63,12 +72,16 @@ The technical decisions 1 to 6 are in `implementation.md`, under "Key Technical 
 - The `WindowManager.cs` diff of Phase 1 is exactly four items: `partial`, one `using`, three entry fields, and the `SaveCompareState` call in `Register`. Keep it that way for a small merge.
 - Phase 1 omits the three phase-2 lines on purpose: no `Resizable` gate in `SetSize` and `ApplyPlacement`, no `Modal` rule in step 2 of the read, and no `ThrowIfBlocked` in `ReadState`. Task 2.1 adds them.
 - A `u8` literal does not survive a `+` across lines. Build a multi-line test text as a `string` and call `Encoding.UTF8.GetBytes` once.
+- The fuzz test of Phase 2 asserts `applied` only, with discards for the other two tuple parts. A damage byte can turn the version line into `version=9` (`1` replaced by `9`), and a `;` replaced by LF splits one line into two, so `version` and `skipped` have no small bound. `applied` stays 0 to 3 by the A5 rule: one good line per window.
+- The layout numbers of the Phase 2 brief hold exactly on the built-in chrome sheet: with a title bar of 24 in a viewport of 400 by 300 the clamp gives `Layout.Rect.Y` 276 and an X at most 352, and the minimum (120, 80) shows in the rect while the write keeps the set 50 by 40.
+- `WindowManagerTests` keeps its guard helpers private. `WindowStateReadTests` copies `AddBinding`, `AddModeWithFactory`, `FakeSource`, `FactoryFailure`, and the two guard messages into its own private members. Do not share them: the two classes can change at different times.
 
 ---
 
 ## Needs Human Verification
 
 - [ ] Phase 1 demo: a person runs the test class `WindowStateRoundTripTests`, and it passes: it moves, resizes, and closes windows, writes the text, reads it in a new scene, and finds each window as it was.
+- [ ] Phase 2 demo: a person runs the test class `WindowStateReadTests`, and it passes: a text with a damaged line gives no exception and restores each other window, and a window that was saved far outside a small viewport shows its title bar.
 
 ---
 

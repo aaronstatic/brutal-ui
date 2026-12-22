@@ -11,15 +11,16 @@ namespace BrutalUi.Framework;
 // window, x, y, width, height, and open. A semicolon separates two fields, and one name and one value make each
 // field, with an equals sign between them. Each line ends with a line feed, and the text is UTF-8 with no space
 // padding. The window field holds the name bytes unchanged. The x and y fields always appear. The width and height
-// fields appear only when the axis has an inline pixel value above 0. The open field is the byte 0 or the byte 1.
+// fields appear only on a window whose definition is resizable, and only when the axis has an inline pixel value
+// above 0. The open field is the byte 0 or the byte 1, and a modal window writes none.
 // WriteState returns the byte count, and a span that is too short returns the needed count with nothing written.
 // Both counts come from one line writer, so they agree exactly. A game owns the file and the buffer: the manager
 // reads no file and allocates nothing in the write. ReadState reads the same grammar back: the first non-empty line
 // must name version 1, and each later line is one window line, or one bad line that the read skips and counts. A
 // bad line has no window, x, or y field, names a window that no entry holds, repeats or misses a field name, or
 // holds a bad value. The read parses the whole text before it changes a window. A registered window that no line
-// names keeps its present state. The code of this phase treats each window as resizable and not modal, and the
-// read runs no guard; the next phase adds those rules.
+// names keeps its present state. The read applies no size to a window whose definition is not resizable, ignores
+// the open field of a modal window, and runs the manager guard before it reads a byte.
 public sealed partial class WindowManager
 {
     /// <summary>
@@ -103,10 +104,18 @@ public sealed partial class WindowManager
     /// exactly. A short buffer changes no byte and no compare state (A6).
     /// </para>
     /// <para>
-    /// The field rule: the <c>window</c>, <c>x</c>, <c>y</c>, and <c>open</c> fields always appear, in that order
-    /// around the <c>width</c> and <c>height</c> fields. The <c>width</c> and <c>height</c> fields appear only when
-    /// the axis has an inline pixel value above 0. A window that the style sheet alone sizes therefore writes no
-    /// size field (Q7).
+    /// The field rule: the <c>window</c>, <c>x</c>, and <c>y</c> fields always appear. The <c>width</c> and
+    /// <c>height</c> fields follow them, and the <c>open</c> field comes last. The <c>open</c> field appears on
+    /// every line but the line of a modal window (A4).
+    /// </para>
+    /// <para>
+    /// The resizable rule (Q7): the <c>width</c> and <c>height</c> fields appear only on a window whose
+    /// definition has <c>Resizable</c> true, and only when the axis has an inline pixel value above 0. A window
+    /// that the style sheet alone sizes, and a window that is not resizable, write no size field.
+    /// </para>
+    /// <para>
+    /// The modal rule (A4): a modal window writes its position and its size and no <c>open</c> field. The open
+    /// state of a modal window belongs to the game code, not to the text.
     /// </para>
     /// <para>
     /// The set-value rule (A1): the text holds the set <see cref="WindowChrome.Position"/> and the set size, not
@@ -157,6 +166,11 @@ public sealed partial class WindowManager
     /// </summary>
     /// <remarks>
     /// <para>
+    /// The guard rule: the method runs the manager guard before the parse, so a call from a binding handler or
+    /// inside the mode diff throws with the guard message of the manager. It also throws for a text that would
+    /// change nothing. See the guard rule in the remarks of the class.
+    /// </para>
+    /// <para>
     /// The version rule: the first non-empty line must be <c>version=1</c>. A missing version line and an
     /// unreadable version each give <c>Version</c> 0, and an unknown number gives that number. Each of those reads
     /// applies no window, and a read of an unknown version stores no compare state (A6). A later <c>version=</c>
@@ -183,11 +197,30 @@ public sealed partial class WindowManager
     /// that axis.
     /// </para>
     /// <para>
+    /// The resizable rule (Q7): the read applies the position but no size to a window whose definition has
+    /// <c>Resizable</c> false. The value check comes before this rule, so a <c>width=0</c> on such a window is
+    /// still a bad line.
+    /// </para>
+    /// <para>
+    /// The modal rule (A4): the read ignores an <c>open</c> field of a modal window and keeps its open state. The
+    /// value check comes before this rule too, so an <c>open=2</c> on a modal window is still a bad line.
+    /// </para>
+    /// <para>
     /// The open rule (Q6): the read applies each open state at once, through the open and close paths of the
     /// manager, in the order of register and not in the order of the text. <see cref="OpenChanged"/> reports each
     /// change, and a first open runs the panel factory of the window. A line with no <c>open</c> field keeps the
     /// open state. The read calls <see cref="Open(ReadOnlySpan{byte})"/> for no window that is open already,
     /// because that call brings the window to the front; the open windows keep their place in the stack.
+    /// </para>
+    /// <para>
+    /// The re-entry rule: an <see cref="OpenChanged"/> handler or a panel factory runs game code while step 2
+    /// works. For a window that comes later in the order of register, the text wins at its turn, because the read
+    /// re-reads the live state of each entry. For an earlier window, the handler wins. A handler that calls this
+    /// method finishes the inner read first, and the outer read then goes on with its later windows. A factory or
+    /// handler that registers a window leaves the new window closed at its defaults. An exception of a factory or
+    /// a handler leaves the method with no wrap, as it leaves <see cref="Open(ReadOnlySpan{byte})"/>: the places of
+    /// all windows are set, the windows before this one have their open state, and the later ones keep theirs.
+    /// The compare state does not change (A2).
     /// </para>
     /// <para>
     /// The load-time rule: a game owns the file, and the method reads no file of its own. The method allocates one
@@ -201,8 +234,13 @@ public sealed partial class WindowManager
     /// The count of lines that the read applied, the count of lines that it skipped, and the version that the first
     /// line named.
     /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// A binding handler runs, or the mode diff runs. See the guard rule in the remarks.
+    /// </exception>
     public (int Applied, int Skipped, int Version) ReadState(ReadOnlySpan<byte> text)
     {
+        ThrowIfBlocked();
+
         WindowLine[] lines = new WindowLine[_count];
         int applied = 0;
         int skipped = 0;
@@ -258,11 +296,12 @@ public sealed partial class WindowManager
         }
 
         // Step 2: the open states, in the order of register. Game code can run here, so read the live state of
-        // each window. Read _entries[i] again in each turn; hold no copy of the array over a call.
+        // each window. Read _entries[i] again in each turn; hold no copy of the array over a call. The modal rule
+        // (A4) skips a modal window: its open state belongs to the game, not to the text.
         for (int i = 0; i < lines.Length; i++)
         {
             WindowEntry entry = _entries[i];
-            if (lines[i].Open is not { } open || entry.IsOpen == open)
+            if (lines[i].Open is not { } open || entry.Definition.Modal || entry.IsOpen == open)
             {
                 continue;
             }
@@ -288,15 +327,22 @@ public sealed partial class WindowManager
 
     /// <summary>
     /// Gives the set size of an entry: the inline pixel value of each axis, or 0 on an axis with no set value.
+    /// An entry whose definition is not resizable gives (0, 0).
     /// </summary>
     /// <remarks>
     /// The getter of <see cref="WindowChrome.Size"/> falls back to the last layout, so the writer never reads it
-    /// here. A percent value in <see cref="Element.Inline"/> counts as no set value.
+    /// here. A percent value in <see cref="Element.Inline"/> counts as no set value. The resizable rule (Q7) reads
+    /// the definition value, not the live chrome value.
     /// </remarks>
     /// <param name="entry">The entry.</param>
     /// <returns>The set size, with 0 on an axis with no set value.</returns>
     private static float2 SetSize(WindowEntry entry)
     {
+        if (!entry.Definition.Resizable)
+        {
+            return default;
+        }
+
         return new float2(SetAxis(entry.Chrome.Inline.Width), SetAxis(entry.Chrome.Inline.Height));
     }
 
@@ -370,9 +416,13 @@ public sealed partial class WindowManager
             EmitNumber(size.Y, destination, ref at, measure);
         }
 
-        Emit(FieldSeparator, destination, ref at, measure);
-        Emit(OpenField, destination, ref at, measure);
-        Emit(entry.IsOpen ? OpenTrue : OpenFalse, destination, ref at, measure);
+        // The modal rule (A4): a modal window writes no open field, so its separator stays off the line too.
+        if (!entry.Definition.Modal)
+        {
+            Emit(FieldSeparator, destination, ref at, measure);
+            Emit(OpenField, destination, ref at, measure);
+            Emit(entry.IsOpen ? OpenTrue : OpenFalse, destination, ref at, measure);
+        }
 
         Emit(LineFeed, destination, ref at, measure);
     }
@@ -618,12 +668,21 @@ public sealed partial class WindowManager
     /// <para>
     /// The method clamps nothing. The layout applies the minimum size and the title bar rule at each update (A1).
     /// </para>
+    /// <para>
+    /// The resizable rule (Q7): a window whose definition has <c>Resizable</c> false keeps its size. The method
+    /// still sets its position.
+    /// </para>
     /// </remarks>
     /// <param name="entry">The entry of the window.</param>
     /// <param name="line">The good line, with the index of register of the entry.</param>
     private static void ApplyPlacement(WindowEntry entry, in WindowLine line)
     {
         entry.Chrome.Position = line.Position;
+
+        if (!entry.Definition.Resizable)
+        {
+            return;
+        }
 
         float2 size = entry.Definition.DefaultSize ?? default;
         if (line.Size.X > 0f)

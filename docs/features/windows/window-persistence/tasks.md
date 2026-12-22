@@ -1,7 +1,7 @@
 # windows/window-persistence - Task Checklist
 
-**Last Updated:** 2026-12-22 18:40
-**Progress:** 4/13 tasks complete (31%)
+**Last Updated:** 2026-12-22 19:10
+**Progress:** 8/13 tasks complete (62%)
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`.
 
@@ -42,17 +42,17 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
-## Phase 2: Damaged Texts and the Rules of the Definition (0/4 complete)
+## Phase 2: Damaged Texts and the Rules of the Definition (4/4 complete)
 
 **Demo:** a person runs the test class `WindowStateReadTests`, and it passes: a text with a damaged line gives no exception and restores each other window, and a window that was saved far outside a small viewport shows its title bar.
 **Needs:** Phase 1
 
-- [ ] **2.1 Add the resizable, modal, and guard rules**
+- [x] **2.1 Add the resizable, modal, and guard rules**
   - Description: In `WindowManager.StateText.cs`, add the `Resizable` rule to `SetSize` and `ApplyPlacement`, the `Modal` rule to `WriteStateLine` and to step 2 of the read, and `ThrowIfBlocked()` to `ReadState`. Extend the remarks: the modal rule (A4), the resizable rule (Q7), the re-entry rule, and the guard rule, with the `<exception>` tag for `InvalidOperationException`.
   - File(s): `src/BrutalUi.Framework/Windows/WindowManager.StateText.cs`
   - Estimate: 5 steps
 
-- [ ] **2.2 Write the damaged text tests**
+- [x] **2.2 Write the damaged text tests**
   - Description: Write the text tests in `WindowStateReadTests.cs`:
     - `ABadLineIsSkippedAndTheNextLineApplies`, a theory. Each row is one bad line for `a`, followed by a good line for `b`. The read gives `(1, 1, 1)`, and `a` keeps its place, size, and open state. The rows: `window=a;x=1`; `window=a;y=1`; `x=1;y=1`; `window=;x=1;y=1`; `window=a;x=1;y=1;z=3`; `window=a;x=1;x=2;y=1`; `window=a;x=1;y=1;`; `x=` with each of the values empty, `abc`, `1,5`, `NaN`, `Infinity`, and `1e999`; `width=` with each of `0`, `-5`, and `NaN`; `height=0`; `open=` with each of empty, `2`, and `true`; and `version=1`.
     - `ABadVersionAppliesNothing`, a theory over the text and the expected version: an empty text gives 0, only line feeds 0, a first line `window=a;x=1;y=1` 0, `version=` 0, `version=x` 0, `version=99999999999` 0, `version=2` 2, and `version=-1` -1. Each one gives 0 applied and 0 skipped, and no window changes.
@@ -63,7 +63,7 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
   - File(s): `tests/BrutalUi.Framework.Tests/Windows/WindowStateReadTests.cs`
   - Estimate: 7 steps
 
-- [ ] **2.3 Write the definition and viewport tests**
+- [x] **2.3 Write the definition and viewport tests**
   - Description: Write the definition and viewport tests in the same class:
     - `AModalWindowWritesNoOpenFieldAndKeepsItsOpenState`: a closed modal window stays closed with `open=1`, an open one stays open with `open=0`, and both take the place and the size.
     - `AWindowThatIsNotResizableIgnoresTheSize`: it writes no size field, and a `width` in the text changes nothing. A window with `Resizable` true in its definition and `false` on the live chrome still writes and reads its size.
@@ -74,7 +74,7 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
   - File(s): `tests/BrutalUi.Framework.Tests/Windows/WindowStateReadTests.cs`
   - Estimate: 7 steps
 
-- [ ] **2.4 Write the guard and re-entry tests**
+- [x] **2.4 Write the guard and re-entry tests**
   - Description: Write the call tests in the same class, one for each row of "Exceptions and Re-entry":
     - A read from a binding handler and a read from a panel factory in the mode diff throw with the full message and change nothing. Copy the setup of `AnOpenFromABindingHandlerThrows` and `AnOpenInTheModeDiffThrowsAndTheTargetStays` in `WindowManagerTests.cs`.
     - A factory that throws in `ContentFactory.Inside`: the same exception object leaves the read, the window stays closed, and the places of all windows are set.
