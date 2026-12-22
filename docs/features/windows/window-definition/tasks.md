@@ -1,7 +1,7 @@
 # windows/window-definition - Task Checklist
 
-**Last Updated:** 2026-12-22 11:27
-**Progress:** 13/17 tasks complete (76%)
+**Last Updated:** 2026-12-22 11:51
+**Progress:** 17/17 tasks complete (100%)
 
 > The section names in quotes are sections of `implementation.md`.
 
@@ -86,27 +86,27 @@
 
 ---
 
-## Phase 3: A Panel in Two Places Is a Conflict (0/4 complete)
+## Phase 3: A Panel in Two Places Is a Conflict (4/4 complete)
 
 **Demo:** a person runs `DefinitionErrorTests`, and it passes: a panel in a window and in a mode slot gives one `PanelConflict` error at the `panel` attribute of the window, in each entry order.
 **Needs:** Phase 2
 
-- [ ] **Task 3.1: Add the kind `PanelConflict`**
+- [x] **Task 3.1: Add the kind `PanelConflict`**
   - Description: Add `PanelConflict` after `UnknownMode` in `DefinitionErrorKind`, with its case in `GetKindName`.
   - File(s): `src/BrutalUi.Framework/Templates/DefinitionError.cs`
   - Estimate: 2 steps
 
-- [ ] **Task 3.2: Add the conflict check**
+- [x] **Task 3.2: Add the conflict check**
   - Description: Add the conflict check to `ResolveWindows` by "The Conflict Rule". Build `modePanelLines` one time before the window loop: walk the mode entries and their placements in the order of the text, and keep the line of the first `PanelRef` of each panel with `TryAdd`. Skip a placement with `HasName == false`.
   - File(s): `src/BrutalUi.Framework/Templates/DefinitionReader.Resolve.Windows.cs`
   - Estimate: 5 steps
 
-- [ ] **Task 3.3: Write the conflict tests**
+- [x] **Task 3.3: Write the conflict tests**
   - Description: Write `DefinitionErrorTests.WindowPanels.cs`. Tests: two windows with one panel, three windows with one panel (two errors), a window and a direct `PanelRef`, a window and a `PanelRef` in a `Slot`, the window before the mode and after it (the same position), two modes with the panel (one error with the line of the first `PanelRef`), both faults in one text (two errors with the two messages), a copy of a window (one `DuplicateName`), two windows with one unknown panel (two `UnknownPanel` errors and no conflict), a conflict on a faulty panel, a conflict on a mode with an unknown layout, and a window with no `name` that conflicts. Test that `PanelConflict` is 14.
   - File(s): `tests/BrutalUi.Framework.Tests/Templates/DefinitionErrorTests.WindowPanels.cs`
   - Estimate: 11 steps
 
-- [ ] **Task 3.4: Finish the docs**
+- [x] **Task 3.4: Finish the docs**
   - Description: Finish the docs. `docs/technical-design.md`: the conflict rule and the `PanelConflict` row in "Definition format", the new test classes in section 14, and `WindowDefinition` in the Phase 4 text of section 16. Add one line for the feature at the end of `### Added` in `## [Unreleased]` of `CHANGELOG.md`: the record, the XML form, `DefinitionLoadResult.Windows`, and the two kinds.
   - File(s): `docs/technical-design.md`, `CHANGELOG.md`
   - Estimate: 7 steps

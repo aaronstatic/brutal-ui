@@ -16,8 +16,8 @@ namespace BrutalUi.Framework;
 /// A value that is not two finite numbers or not a boolean gives one <see cref="DefinitionErrorKind.InvalidValue"/>
 /// error at the attribute. A negative size number gives one <see cref="DefinitionErrorKind.InvalidValue"/> error at
 /// the attribute. An empty value already has its error from the read pass, so the step skips it as an absent value
-/// (the follow-on rule). The step checks the window names, the panel name, the mode names, and the repeated mode.
-/// The panel conflict comes in phase 3.
+/// (the follow-on rule). The step checks the window names, the panel name, the panel conflict, the mode names,
+/// and the repeated mode.
 /// </para>
 /// <para>
 /// The step builds a record only when the load holds no error (Decision 6), so <see cref="DefinitionLoader.Load"/>
@@ -43,12 +43,32 @@ internal sealed partial class DefinitionReader
         Dictionary<string, int> windowNames = BuildNames(_windowEntries, static entry => entry.Name);
         ReportDuplicates(_windowEntries, windowNames, static entry => entry.Name, "window");
 
+        // The conflict rule: the line of the first PanelRef name attribute of each panel, in the order of the text.
+        // A PanelRef of a faulty mode, one in an unknown slot, and one that names a faulty panel entry all count.
+        // A placement with no name has its error from the read pass, so the walk skips it.
+        Dictionary<string, int> modePanelLines = new(StringComparer.Ordinal);
+        for (int m = 0; m < _modeEntries.Count; m++)
+        {
+            List<PlacementEntry> placements = _modeEntries[m].Placements;
+            for (int p = 0; p < placements.Count; p++)
+            {
+                DefinitionValue placementName = placements[p].Name;
+                if (placementName.HasName)
+                {
+                    modePanelLines.TryAdd(placementName.Text!, placementName.Line);
+                }
+            }
+        }
+
+        // The index of the window that claims each panel. The first window in the order of the text claims.
+        Dictionary<string, int> windowPanels = new(StringComparer.Ordinal);
+
         for (int i = 0; i < _windowEntries.Count; i++)
         {
             WindowEntry entry = _windowEntries[i];
 
             // The panel: the name must exist in the text. A faulty panel entry is still in the table, so a reference
-            // to it gives no second error (the follow-on rule). The conflict check comes in phase 3.
+            // to it gives no second error (the follow-on rule).
             if (entry.Panel.HasName && !panelNames.ContainsKey(entry.Panel.Text!))
             {
                 AddError(
@@ -56,6 +76,39 @@ internal sealed partial class DefinitionReader
                     $"'{entry.Panel.Text}' is not a panel of this text. Add a Panel entry with this name.",
                     entry.Panel.Line,
                     entry.Panel.Column);
+            }
+            else if (entry.Panel.HasName)
+            {
+                // The conflict, after the name exists (the check order of the loader). An unknown panel claims
+                // nothing. One window gives one conflict error at most. The error sits at the panel attribute of the
+                // window, never at a PanelRef.
+                string panel = entry.Panel.Text!;
+                if (!windowPanels.TryAdd(panel, i))
+                {
+                    WindowEntry owner = _windowEntries[windowPanels[panel]];
+
+                    // A copy of a window is one fault: it gives DuplicateName only, so no conflict when the claiming
+                    // window holds the same name. A window with no name can claim and can conflict.
+                    bool sameWindow = entry.Name.HasName && owner.Name.Text == entry.Name.Text;
+                    if (!sameWindow)
+                    {
+                        AddError(
+                            DefinitionErrorKind.PanelConflict,
+                            $"The panel '{panel}' is in the window at line {owner.Panel.Line} already. "
+                                + "Give each window its own panel.",
+                            entry.Panel.Line,
+                            entry.Panel.Column);
+                    }
+                }
+                else if (modePanelLines.TryGetValue(panel, out int modeLine))
+                {
+                    AddError(
+                        DefinitionErrorKind.PanelConflict,
+                        $"The panel '{panel}' is also in the mode slot at line {modeLine}. "
+                            + "Put the panel in one window or in one mode slot.",
+                        entry.Panel.Line,
+                        entry.Panel.Column);
+                }
             }
 
             // The check order of the loader: position, then size, then min-size, then size against min-size, then

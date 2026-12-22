@@ -1,8 +1,8 @@
 # windows/window-definition - Context & Decisions
 
-**Last Updated:** 2026-12-22 11:27
-**Current Phase:** Phase 3 - A Panel in Two Places Is a Conflict
-**Status:** 🟡 In Progress
+**Last Updated:** 2026-12-22 11:51
+**Current Phase:** Complete - all 3 phases built
+**Status:** 🟢 Built - awaiting coordinator merge and review
 
 ---
 
@@ -14,9 +14,11 @@
 - Phase 1 check: PASS, Demo PASS
 - ✅ Phase 2, groups 1 and 2 (tasks 2.1 to 2.5): constructor checks 4 to 7 and 9 in `WindowDefinition` (+10 `WindowRecordTests`); `UnknownMode` (13) in `DefinitionErrorKind`; the reference and value checks in `ResolveWindows` (duplicate window names, unknown panel, negative numbers, size against minimum, unknown mode, repeated mode); `DefinitionErrorTests.Windows.cs` (30 cases over the phase 1 and 2 error rows, all seven follow-on points, and the pinned enum values); the "Definition format" and "Window definitions" sections of `docs/technical-design.md`. Suite: 3365 total, 0 failed, 3 skipped.
 - Phase 2 check: PASS, Demo PASS
+- ✅ Phase 3, groups 1 and 2 (tasks 3.1 to 3.4): `PanelConflict` (14) in `DefinitionErrorKind` with the `GetKindName` arms and the two carry-over nits (indentation, `InvalidValue` comment); the conflict check in `ResolveWindows` by "The Conflict Rule" (`modePanelLines` built once before the window loop, `windowPanels` claim, copy suppression, both messages word for word at the window `panel` attribute); `DefinitionErrorTests.WindowPanels.cs` (13 tests, all task 3.3 points, `(byte)PanelConflict == 14`); the docs (`technical-design.md` "Definition format" conflict rows and rule, section 14 counts 8/23/55 and total 3378, section 16 `WindowDefinition`, one `CHANGELOG.md` line). Suite: 3378 total, 0 failed, 3 skipped.
+- Phase 3 check: PASS, Demo PASS
 
 **What's Next:**
-- 📋 Phase 3, tasks 3.1 to 3.4: the `PanelConflict` kind (14), the conflict check in `ResolveWindows` by "The Conflict Rule", `DefinitionErrorTests.WindowPanels.cs`, and the final docs (`technical-design.md` sections, `CHANGELOG.md`).
+- 📋 Nothing in this feature. The coordinator merges the branch into the epic branch and copies the open human tests here to `docs/features/windows/human-testing.md`.
 
 **Blockers:**
 - None.
@@ -61,6 +63,8 @@ The technical decisions 1 to 9 are in `implementation.md`, under "Key Technical 
 - The linked `TemplateValues.cs` compiles in Framework with 0 warnings and no `CS0436`. The Risks fallback (`Templates/DefinitionValues.cs`) is not needed.
 - `LString` keys intern globally. A test that checks a loaded `LString` asserts the strings on the loaded record, instead of building a second `LString` with the same key.
 - The custom test runner rejects `--verbose`. Use `--filter-class '*<Class>'` and read the `total`/`failed` lines.
+- A test that searches the window element text hits the `</ui:Window>` end tag too, so a later faulty window is occurrence 3 of `"ui:Window"`, not 2. `AWindowWithNoNameThatConflictsGivesTwoErrors` records this in a comment.
+- Stale "phase 3" remarks stay in two new test files: `DefinitionErrorTests.Windows.cs` says the two `PanelConflict` rows "come in phase 3", and `DefinitionWindowTests.cs` says the window panel is in no mode "because phase 3 rejects that". Both now describe shipped behavior; a later pass can retire the wording. Neither file is in a phase 3 brief, and the Definition of Done pins which test files may differ.
 
 ---
 
@@ -68,6 +72,7 @@ The technical decisions 1 to 9 are in `implementation.md`, under "Key Technical 
 
 - [ ] Phase 1 demo: a person runs the test class `DefinitionWindowTests`, and it passes: one `<ui:Window>` loads from XML and holds the same data as the C# record.
 - [ ] Phase 2 demo: a person runs `DefinitionErrorTests`, and it passes: a `<ui:ModeRef name="ply" />` gives one `UnknownMode` error at the line and the column of its `name`.
+- [ ] Phase 3 demo: a person runs `DefinitionErrorTests`, and it passes: a panel in a window and in a mode slot gives one `PanelConflict` error at the `panel` attribute of the window, in each entry order.
 
 ---
 
@@ -98,3 +103,12 @@ The technical decisions 1 to 9 are in `implementation.md`, under "Key Technical 
 - Notes kept for Phase 3: the window name table builds inside `ResolveWindows`, so `Resolve` passes only `panelNames` and `modeNames`. An `UnknownElement` under `ModeRef` sits at the element name, not the `name` attribute. Follow-on point 7 (two windows on one unknown panel give two `UnknownPanel` errors and no conflict) is tested now; task 3.3 repeats a similar text.
 - Inbox: no open line; no builder or verifier reported an `Inbox:` message. No fix round ran; the first verification passed.
 - The Phase 2 demo line went to Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.
+
+### 2026-12-22 11:51 (Phase 3 build and check)
+- Ran Phase 3 in two task groups (briefs `.beast-mode/briefs/windows/window-definition/phase-3-g1.md` and `-g2.md`), one builder agent at a time. Group 1: tasks 3.1, 3.2. Group 2: tasks 3.3, 3.4.
+- Group 1 (`DefinitionError.cs`, `DefinitionReader.Resolve.Windows.cs`): `PanelConflict` after `UnknownMode` (14) with the `GetKindName` arm; the two carry-over nits fixed (the `UnknownMode` arm indentation, and the `InvalidValue` comment now names the negative-size and size-below-minimum causes); the conflict check by the plan sketch: `modePanelLines` built once before the window loop in text order (`TryAdd`, skip `HasName == false`), `windowPanels` claim right after the panel-name exists check in an `else if (entry.Panel.HasName)` branch so an unknown panel never claims, `sameWindow` copy suppression, both messages word for word at the window `panel` attribute, one conflict per window. Suite stayed 3365, 0 failed, 3 skipped.
+- Group 2 (`DefinitionErrorTests.WindowPanels.cs` new, docs): 13 tests over every task 3.3 point with kind, `AssertAt` position, full message, the `<n>` line inside each conflict message, and `(byte)PanelConflict == 14`; no code fix against group 1 was needed. Docs: "Definition format" enum block, two `PanelConflict` rows, and the "**The conflict rule.**" paragraph; the section 14 "**Window definition tests.**" bullet (8/23/55, total 3378); `WindowDefinition` in the section 16 Phase 4 text; one `CHANGELOG.md` line at the end of `### Added`. Suite rose to 3378, 0 failed, 3 skipped.
+- Verifier (`phase-3-verify.md`): PASS, Demo PASS, no file changed, one round. Solo classes: `*DefinitionErrorTests` 55/55, `*WindowRecordTests` 23/23, `*DefinitionWindowTests` 8/8. Guards passed: no diff since base `fccaddc4` in Core, Glfw, Markup, samples, or `Directory.Packages.props`; `TemplateValues.cs` untouched; `git status` names only the five planned files plus `tasks.md`; the enum keeps `TemplateFault` 12, `UnknownMode` 13, `PanelConflict` 14; the conflict code and tests match "The Conflict Rule" and the error table word for word; the doc diffs sit inside the named sections only.
+- Demo check: the four conflict-order methods pass alone; a panel in a window and in a mode slot gives one `PanelConflict` at the window `panel` attribute in both entry orders.
+- Inbox: no open line; no builder or verifier reported an `Inbox:` message. No fix round ran; the first verification passed.
+- The Phase 3 demo line went to Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.

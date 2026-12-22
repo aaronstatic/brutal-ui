@@ -27,7 +27,8 @@ public enum DefinitionErrorKind : byte
     MissingAttribute,
 
     /// <summary>An attribute value of the wrong form: an empty value where the format needs a name, text that is
-    /// not two numbers, or a value that is not <c>true</c> or <c>false</c>.</summary>
+    /// not two numbers, a negative number in <c>size</c> or <c>min-size</c>, a <c>size</c> below the
+    /// <c>min-size</c>, or a value that is not <c>true</c> or <c>false</c>.</summary>
     InvalidValue,
 
     /// <summary>Text or a CDATA section between definition elements. Whitespace there gives no error.</summary>
@@ -61,6 +62,10 @@ public enum DefinitionErrorKind : byte
 
     /// <summary>A <c>ModeRef</c> value of a <c>Window</c> that names no <c>Mode</c> entry of the same text.</summary>
     UnknownMode,
+
+    /// <summary>A panel that one <c>Window</c> entry shares with another <c>Window</c> entry or with a
+    /// <c>PanelRef</c> of a mode.</summary>
+    PanelConflict,
 }
 
 /// <summary>
@@ -176,7 +181,8 @@ public readonly struct DefinitionError
             DefinitionErrorKind.DuplicateName => "DuplicateName",
             DefinitionErrorKind.UnknownSlot => "UnknownSlot",
             DefinitionErrorKind.TemplateFault => "TemplateFault",
-    DefinitionErrorKind.UnknownMode => "UnknownMode",
+            DefinitionErrorKind.UnknownMode => "UnknownMode",
+            DefinitionErrorKind.PanelConflict => "PanelConflict",
             _ => ((byte)kind).ToString(CultureInfo.InvariantCulture),
         };
     }
