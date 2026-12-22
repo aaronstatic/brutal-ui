@@ -42,6 +42,8 @@ public sealed class BuilderTreeTests
                 .Name("bag")
                 .Title("Carton"u8)
                 .Position(new float2(40f, 60f))
+                .Size(new float2(300f, 200f))
+                .MinimumSize(new float2(120f, 60f))
                 .Content(new Label(default).Name("cargo")));
 
         Element reference = new() { Name = "root", IsPickable = false, IsFocusable = true };
@@ -64,6 +66,8 @@ public sealed class BuilderTreeTests
         WindowChrome window = new WindowChrome(new WindowChrome.CreateInfo()) { Name = "bag" };
         window.SetTitle("Carton"u8);
         window.Position = new float2(40f, 60f);
+        window.Size = new float2(300f, 200f);
+        window.MinimumSize = new float2(120f, 60f);
         Label cargo = new Label(new Label.CreateInfo()) { Name = "cargo" };
         window.Content = cargo;
         reference.Children.Add(score);
@@ -132,6 +136,7 @@ public sealed class BuilderTreeTests
                 .Position(new float2(40f, 60f))
                 .Content(new Label(default).Name("cargo"))
                 .OnMoved(MovedHandler)
+                .OnResized(ResizedHandler)
                 .OnCloseRequested(CloseRequestedHandler));
 
         Element reference = new() { Name = "root", IsPickable = false, IsFocusable = true };
@@ -166,6 +171,7 @@ public sealed class BuilderTreeTests
         Label cargo = new Label(new Label.CreateInfo()) { Name = "cargo" };
         window.Content = cargo;
         window.Moved = MovedHandler;
+        window.Resized = ResizedHandler;
         window.CloseRequested += CloseRequestedHandler;
         reference.Children.Add(score);
         reference.Children.Add(pause);
@@ -216,6 +222,10 @@ public sealed class BuilderTreeTests
     }
 
     private static void MovedHandler(WindowChrome window)
+    {
+    }
+
+    private static void ResizedHandler(WindowChrome window)
     {
     }
 

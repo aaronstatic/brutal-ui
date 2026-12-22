@@ -19,19 +19,25 @@ namespace BrutalUi.Markup.Tests.Template;
 /// </para>
 /// <para>
 /// <see cref="TreeCompare"/> holds the <see cref="WindowChrome"/> case from task 3.6, extended by review fix
-/// CR-4: it compares <see cref="WindowChrome.Position"/>, <see cref="WindowChrome.Closable"/>,
-/// <see cref="WindowChrome.Moved"/>, and <see cref="WindowChrome.CloseRequested"/>. <c>BuiltInTypeTests</c> still
-/// reads the <c>closable</c> attribute back on its own.
+/// CR-4 and by phase 3 of window-resize: it compares <see cref="WindowChrome.Position"/>, the inline size under
+/// the member name <see cref="WindowChrome.Size"/>, <see cref="WindowChrome.MinimumSize"/>,
+/// <see cref="WindowChrome.Resizable"/>, <see cref="WindowChrome.Closable"/>, <see cref="WindowChrome.Moved"/>,
+/// <see cref="WindowChrome.Resized"/>, and <see cref="WindowChrome.CloseRequested"/>. <c>BuiltInTypeTests</c>
+/// still reads the window attributes back on its own.
 /// </para>
 /// </remarks>
 public sealed class WindowTemplateTests
 {
-    /// <summary>A window with <c>title</c>, <c>position</c>, <c>closable</c>, and one child equals the C# tree.</summary>
+    /// <summary>
+    /// A window with <c>title</c>, <c>position</c>, <c>closable</c>, <c>size</c>, <c>minimum-size</c>,
+    /// <c>resizable</c>, and one child equals the C# tree.
+    /// </summary>
     [Fact]
     public void TheXmlWindowEqualsTheCSharpWindow()
     {
         ReadOnlySpan<byte> template = """
-            <ui:WindowChrome xmlns:ui="brutal-ui" title="Bag" position="40 60" closable="false">
+            <ui:WindowChrome xmlns:ui="brutal-ui" title="Bag" position="40 60" closable="false"
+                size="300 200" minimum-size="120 60" resizable="false">
               <ui:Label text="item" />
             </ui:WindowChrome>
             """u8;
@@ -40,7 +46,9 @@ public sealed class WindowTemplateTests
         WindowChrome expected = new(new WindowChrome.CreateInfo { Title = "Bag", Position = new float2(40f, 60f) })
         {
             Closable = false,
+            Resizable = false,
         };
+        expected.Size(new float2(300f, 200f)).MinimumSize(new float2(120f, 60f));
         expected.Content = new Label(new Label.CreateInfo { Text = "item" });
 
         Assert.Null(TreeCompare.FirstDifference(expected, actual));

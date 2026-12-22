@@ -179,7 +179,8 @@ public partial class Element
     /// </para>
     /// <para>
     /// A state change on a high ancestor restyles a large subtree on the next <see cref="UiContext.Update(float)"/>.
-    /// The mark allocates nothing.
+    /// The mark allocates nothing. After the mark, the setter calls <see cref="OnStatesChanged"/> one time, so an
+    /// element with internal parts can sync them with the new states.
     /// </para>
     /// </remarks>
     public PseudoStates States
@@ -194,7 +195,19 @@ public partial class Element
 
             _states = value;
             MarkSubtreeStyle();
+            OnStatesChanged();
         }
+    }
+
+    /// <summary>
+    /// The <see cref="States"/> setter calls this hook after a change of the value. The base method does nothing.
+    /// </summary>
+    /// <remarks>
+    /// The setter returns early for an equal value, so the hook runs only for a change. A composite element can
+    /// sync its internal parts here. The hook marks no dirty bit of its own, and an override must not allocate.
+    /// </remarks>
+    internal virtual void OnStatesChanged()
+    {
     }
 
     /// <summary>

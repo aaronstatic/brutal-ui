@@ -81,7 +81,7 @@ Do each item in this order. Each item states one action and one result. This lis
 20. Run `$LASTEXITCODE`. It prints `0`.
 21. Run `Get-Process HelloPanel -ErrorAction SilentlyContinue`. It prints nothing.
 22. Run `dotnet run --project samples/HelloPanel/HelloPanel.csproj --no-build -- --window`. Press the title bar of the demo window with the left button and drag. The window follows the pointer. Close the window.
-23. Start the sample again with `--no-build -- --window`. Press each of the four edges and each of the four corners of the demo window with the left button and drag. The edge or the corner follows the pointer, and the opposite edge stands still. Then drag the left edge far to the right. The edge stops at a minimum width of 96 pixels, and the right edge stands still. Close the window.
+23. Start the sample again with `--no-build -- --window`. Press each of the four edges and each of the four corners of the demo window with the left button and drag. The edge or the corner follows the pointer, the opposite edge stands still, and the content label shows the new size as `Size: <w> x <h>` at each step. Then drag the left edge far to the right. The edge stops at 240 x 120, the minimum that the sample sets in code, and the right edge stands still. Close the window.
 
 ## 5. The report block
 

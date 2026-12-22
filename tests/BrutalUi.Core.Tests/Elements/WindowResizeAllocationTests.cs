@@ -15,16 +15,18 @@ namespace BrutalUi.Core.Tests;
 /// fill and a minimum of 120 x 60. The last window is on top. It takes the input.
 /// </para>
 /// <para>
-/// Each step sets the position and the inline size of the top window and runs <c>Update</c>, so each step starts from the
-/// same state. The step then pushes 8 events and drains them one time. A press on the top-left corner and three moves
-/// resize the window: to a place inside, past the minimum, and back to a place inside. After the release, a press and a
-/// move on the bottom-right corner resize it again. The first drag keeps the bottom-right corner at (400, 300), so the
-/// second press hits its grip in the same drain. The step ends with <c>Update</c> and <c>Draw</c>.
+/// Each step sets the position and the size of the top window through <see cref="WindowChrome.Position"/> and
+/// <see cref="WindowChrome.Size"/> and runs <c>Update</c>, so each step starts from the same state. The step then
+/// pushes 8 events and drains them one time. A press on the top-left corner and three moves resize the window: to
+/// a place inside, past the minimum, and back to a place inside. After the release, a press and a move on the
+/// bottom-right corner resize it again. The first drag keeps the bottom-right corner at (400, 300), so the second
+/// press hits its grip in the same drain. The step ends with <c>Update</c> and <c>Draw</c>.
 /// </para>
 /// <para>
 /// The gate calls <see cref="AllocationGate.ReleaseAllocationContext"/> right before the measure. The measured body
-/// creates no lambda, no string, no boxed value, and no Assert. The <see cref="WindowChrome.Moved"/> handler only writes
-/// two fields of the scene. The test adds no warm-up round to hide an allocation.
+/// creates no lambda, no string, no boxed value, and no Assert. The <see cref="WindowChrome.Moved"/> handler only
+/// writes two fields of the scene, and the <see cref="WindowChrome.Resized"/> handler only adds to a field. The
+/// test adds no warm-up round to hide an allocation.
 /// </para>
 /// </remarks>
 public sealed class WindowResizeAllocationTests
@@ -67,6 +69,9 @@ public sealed class WindowResizeAllocationTests
 
         /// <summary>The number of <see cref="WindowChrome.Moved"/> calls on the top window.</summary>
         public int MovedCalls;
+
+        /// <summary>The number of <see cref="WindowChrome.Resized"/> calls on the top window.</summary>
+        public int ResizedCalls;
 
         /// <summary>The smallest size that a <see cref="WindowChrome.Moved"/> call read. It proves the stop.</summary>
         public float2 SmallestSize = new(float.PositiveInfinity, float.PositiveInfinity);
@@ -130,7 +135,7 @@ public sealed class WindowResizeAllocationTests
             ReleaseBottomRight = PointerTree.Up(bottomRightEnd, PointerButton.Left),
         };
 
-        // The report delegate runs inside the measured body. The test builds it here, before the measure.
+        // The report delegates run inside the measured body. The test builds them here, before the measure.
         scene.Top.Moved = window =>
         {
             float2 size = window.AppliedSize();
@@ -139,18 +144,21 @@ public sealed class WindowResizeAllocationTests
                 MathF.Min(scene.SmallestSize.X, size.X),
                 MathF.Min(scene.SmallestSize.Y, size.Y));
         };
+        scene.Top.Resized = _ => scene.ResizedCalls++;
         return scene;
     }
 
-    /// <summary>The measured body. It uses no lambda, no boxing, no string, and no Assert.</summary>
+    /// <summary>
+    /// The measured body. It uses no lambda, no boxing, no string, and no Assert.
+    /// </summary>
     private static void ResizeStep(Scene scene)
     {
         UiContext context = scene.Context;
 
-        // Each step starts from the same rect, so each press hits its grip.
+        // Each step starts from the same rect, so each press hits its grip. The Size property writes the inline
+        // pixel values, so the step also passes the size setter.
         scene.Top.Position = WindowTree.StartPosition;
-        scene.Top.Inline.Width = 300f;
-        scene.Top.Inline.Height = 200f;
+        scene.Top.Size = new float2(300f, 200f);
         context.Update(0.016f);
 
         context.PushEvent(in scene.PressTopLeft);
@@ -222,6 +230,10 @@ public sealed class WindowResizeAllocationTests
 
         // Each step gives three Moved calls, one for each move of the top-left corner. The other corner gives none.
         Assert.Equal(2 * 3, scene.MovedCalls);
+
+        // Each step gives four Resized calls: the three size changes of the top-left corner and the one of the
+        // bottom-right corner.
+        Assert.Equal(2 * 4, scene.ResizedCalls);
 
         int fills = 0;
         foreach (DrawCall call in scene.Renderer.Calls)

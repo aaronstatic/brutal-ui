@@ -33,6 +33,12 @@ namespace BrutalUi.Core;
 /// anchor and changes nothing. The press and each drag move stop the walk, because the grip uses the event.
 /// </para>
 /// <para>
+/// The active rule: the grip starts no drag, continues no drag, and captures no move while its window cannot
+/// resize, so while <see cref="WindowChrome.Resizable"/> is <see langword="false"/> or the window is disabled. A
+/// change inside a drag ends the drag at once and keeps the last size, because the move handler and the capture
+/// query clear the anchor.
+/// </para>
+/// <para>
 /// The anchor rule follows <see cref="WindowTitleBar"/>. A press on the grip clears the keyboard focus, as a press
 /// on the bar does, because the grip takes no focus.
 /// </para>
@@ -111,19 +117,21 @@ internal sealed class WindowResizeGrip : Element, IDragCapture
     public override ElementTypeId TypeId => s_typeId;
 
     /// <summary>
-    /// Gets a value that tells if the grip takes the moves of its drag: <see langword="true"/> unless the grip is
-    /// hidden. A <see langword="false"/> result also clears the anchor.
+    /// Gets a value that tells if the grip takes the moves of its drag: <see langword="true"/> unless the window
+    /// cannot resize or the grip is hidden. A <see langword="false"/> result also clears the anchor.
     /// </summary>
     /// <remarks>
     /// The context reads this property for each move while the grip holds the left press, also when the pointer is
-    /// off the grip. A hidden grip gets no move, so this query is the last place where the grip can clear the anchor.
-    /// The clear stops a show inside the same gesture from dragging from a stale anchor, as the bar does.
+    /// off the grip. A window that is not <see cref="WindowChrome.Resizable"/>, a disabled window, and a hidden grip
+    /// get no move, so this query is the last place where the grip can clear the anchor. The clear stops a set to
+    /// <see langword="true"/>, a re-enable, and a show inside the same gesture from dragging from a stale anchor, as
+    /// the bar does.
     /// </remarks>
     bool IDragCapture.CapturesMoves
     {
         get
         {
-            if (!FocusWalk.IsShown(this))
+            if (!_window.CanResize || !FocusWalk.IsShown(this))
             {
                 _anchor = NoAnchor;
                 return false;
@@ -143,12 +151,16 @@ internal sealed class WindowResizeGrip : Element, IDragCapture
         _start = new float4(place.X, place.Y, size.X, size.Y);
     }
 
-    /// <summary>The press handler. It stores the anchor and the start rect. The window does not resize at the press.</summary>
+    /// <summary>
+    /// The press handler. It stores the anchor and the start rect while the window can resize. The window does not
+    /// resize at the press.
+    /// </summary>
     /// <param name="e">The press event.</param>
     private static void HandlePointerDown(ref PointerEvent e)
     {
         if (e.Header.CurrentTarget is not WindowResizeGrip grip
-            || !WidgetInput.IsDragStart(grip, in e))
+            || !WidgetInput.IsDragStart(grip, in e)
+            || !grip._window.CanResize)
         {
             return;
         }
@@ -159,7 +171,7 @@ internal sealed class WindowResizeGrip : Element, IDragCapture
 
     /// <summary>
     /// The move handler. It resizes the window by the total delta from the anchor while the grip holds the left
-    /// press. It stops the walk also when the window does not resize.
+    /// press and the window can resize. It stops the walk also when the window does not resize.
     /// </summary>
     /// <param name="e">The move event.</param>
     private static void HandlePointerMove(ref PointerEvent e)
@@ -169,7 +181,7 @@ internal sealed class WindowResizeGrip : Element, IDragCapture
             return;
         }
 
-        if (!WidgetInput.IsDragMove(grip, in e))
+        if (!WidgetInput.IsDragMove(grip, in e) || !grip._window.CanResize)
         {
             grip._anchor = NoAnchor;
             return;

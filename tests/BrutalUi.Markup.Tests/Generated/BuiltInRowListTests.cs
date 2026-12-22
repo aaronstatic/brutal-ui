@@ -93,11 +93,11 @@ public sealed class BuiltInRowListTests
         AssertRejectsAChild("Image", string.Empty);
     }
 
-    /// <summary>The <see cref="WindowChrome"/> rows: two title create rows and two set rows, and one content child.</summary>
+    /// <summary>The <see cref="WindowChrome"/> rows: two title create rows and five set rows, and one content child.</summary>
     [Fact]
     public void TheRowsOfWindowChromeStayTheSame()
     {
-        AssertRowList("WindowChrome", string.Empty, "name, class, pickable, focusable, title, title-key, closable, position");
+        AssertRowList("WindowChrome", string.Empty, "name, class, pickable, focusable, title, title-key, closable, position, size, minimum-size, resizable");
         AssertTakesOneContentChild();
     }
 

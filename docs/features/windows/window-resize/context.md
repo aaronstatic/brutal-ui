@@ -1,7 +1,7 @@
 # windows/window-resize - Context & Decisions
 
-**Last Updated:** 2026-12-22 11:05
-**Current Phase:** Phase 2 built, verification open; next: Phase 3 - The Game Reads, Sets, Limits, and Turns Off
+**Last Updated:** 2026-12-22 11:50
+**Current Phase:** Phase 3 built and checked (PASS, Demo MANUAL); next: Phase 4 - The Cursor Shapes
 **Status:** 🟡 In Progress
 
 ---
@@ -11,11 +11,13 @@
 **What's Done:**
 - ✅ Phase 1: the corner grip, the first resize, both new test classes, the child-count edits, the sample, and the docs. The full suite passes: 3317 tests, 0 failed, 3 skipped.
 - Phase 1 check: PASS, Demo MANUAL
-- ✅ Phase 2: the eight grips, the resize math with its limits, the tests, the twenty-fifth gate, and the docs. The full suite passes: 3400 tests, 0 failed, 3 skipped. The verification did not run yet.
-- Phase 2 check: pending. A verify tab runs `.beast-mode/briefs/windows/window-resize/phase-2-verify.md`.
+- ✅ Phase 2: the eight grips, the resize math with its limits, the tests, the twenty-fifth gate, and the docs. The full suite passes: 3400 tests, 0 failed, 3 skipped.
+- Phase 2 check: PASS, Demo MANUAL. The coordinator's verify tab ran `.beast-mode/briefs/windows/window-resize/phase-2-verify.md`.
+- ✅ Phase 3: the size properties, `Resizable`, `Resized`, the active rule of the grips, the builder methods, `WindowSizeTests` (26), the inactive cases in `WindowGripTests` (26 to 50), the gate edits, the shared and markup test edits, the sample, and the docs. The full suite passes: 3452 tests, 0 failed, 3 skipped.
+- Phase 3 check: PASS, Demo MANUAL.
 
 **What's Next:**
-- 📋 The verification of phase 2. Then phase 3, task 3.1: the size properties and `Resized`.
+- 📋 Phase 4, task 4.1: the cursor request in Core.
 
 **Blockers:**
 - None.
@@ -67,6 +69,21 @@
 **Date:** 2026-12-22
 **Decision:** Task 2.1 makes one sentence in the remarks of `WindowResizeGrip.cs` wrong ("holds one grip"). The sentence now names eight grips. No code in that file changed.
 
+### Decision 7: The generated row list matches the pinned list
+**Date:** 2026-12-22
+**Context:** The brief of phase 3 says to record the truth if a built run shows a different generated list than the pinned one.
+**Decision:** Truth recorded: the built run emits the window set rows `closable, position, size, minimum-size, resizable` in declaration order, with no row for `Moved`, `Resized`, or `CloseRequested` — the generator writes no row for an `Action` property. The read came from `EmitCompilerGeneratedFiles` of `BrutalUi.Markup` into `/tmp/opencode/gen-resize/BrutalUi.Generators/BrutalUi.Generators.TemplateElementGenerator/BrutalUiMarkupTemplateElements.g.cs`. The pinned list of task 3.6 holds the same names, and `BuiltInRowListTests` passes.
+
+### Decision 8: Phase 3 build choices
+**Date:** 2026-12-22
+**Decision:**
+- `Resizable` keeps a plain field with the default `true`; the setter always calls `SyncGrips()`, with no early return for an equal value (the plan states the call, not a change guard).
+- The `Size` getter treats an inline length as "set" with the existing `IsPixelSize` rule (unit pixel, finite, 0 or more). The setter uses "finite and above 0" per the plan, so a 0 clears.
+- `TreeCompare` compares the window `Size` through `Inline.Width` and `Inline.Height` with `Length` equality, and names the member `Size` in the message (Decision of the brief: the helper must not read the getter).
+- The inactive-window tests read the hit test as the press proof, and press the point for the "nothing resizes" assert. An inner-band press on the top band of a disabled window still hits the bar: the `Disabled` bit blocks the input of the element that holds it, and the window holds it, not the bar (window-chrome Decision 20).
+- The hide case of "a change during a drag ends the drag" needs one `Update` between the hide and the next move, because the shown rule of the capture routing reads the style of the last update (`UiContext.RoutePointer`). The `Resizable` set and the disable work at once.
+- The sample's `ShowSize` is a static handler over a static 32-byte scratch, in the pattern of `HelloScreen.StickText`, and reads the label through `WindowChrome.Content`. The initial content text (42 bytes) is longer than the longest size text (21 bytes), so the label buffer never grows.
+
 ---
 
 ## Gotchas & Learnings
@@ -84,6 +101,7 @@
 - `scripts/test-linux.sh` can stop at `gpu` on this host for a driver mismatch. Decision 8 of the window-chrome context holds the lavapipe run.
 - `HelloPanelSheetTests` lives in `tests/BrutalUi.Markup.Tests/Style/`, not in `BrutalUi.Core.Tests`. Run its `--filter-class` line against the Markup project.
 - `HelloPanel -- --window` with a `--frames` value is a usage error: it prints the usage line and exits 2. A `--window` run under `timeout` ends with exit 124; that is the expected clean result without a display.
+- A hide during a drag ends the drag only after one `Update`: the capture routing reads the shown rule from the style of the last update. A `Resizable` set and a disable work at once.
 
 ---
 
@@ -91,6 +109,8 @@
 
 - [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --window`, drags the bottom-right corner of the window, and sees the window grow and shrink with the pointer.
 - [ ] Phase 2 demo: a person runs HelloPanel with `--window`, drags the left edge far to the right, and sees the edge stop at the minimum while the right edge stands still.
+- [ ] Phase 3 demo: a person runs HelloPanel with `--window`, resizes the window, sees the content label show `Size: <w> x <h>` at each step, and sees the edge stop at 240 x 120, the minimum that the sample sets in code.
+- [ ] Phase 3 plant: an allocation planted in the sample's `ShowSize` path must fail the smoke run's 0-byte gate. This headless host stops at `GLFW init failed: PlatformUnavailable`, so a person with a window runs it.
 
 ---
 
@@ -141,3 +161,21 @@ The plan holds the full text and a recommendation for each one. No phase waits f
 - The gate: a plant of `GC.KeepAlive(new object());` in `WindowResizeGrip.HandlePointerMove` failed `TheResizeAllocatesNothing` with 9600 bytes. After the restore, `cmp` found no difference.
 - Mutation check of `ResizeTo`: each of six broken limits fails at least one test. Two of them passed at first (the high limit of the reach on X, and the area prediction after a new layout). `ANarrowDragAreaStopsTheGrowthAtTheSide` and `TheReachDoesNotChangeDuringADrag` now guard them.
 - No person ran the demo: this host has no display.
+
+### 2026-12-22 14:50 - Phase 3 built
+- Tasks 3.1 to 3.7 are done. `WindowChrome.cs`: `Size`, `MinimumSize`, `Resizable`, `Resized` (declaration order of the plan), `CanResize`, `SyncGrips`, the `OnStatesChanged` override, the two `CreateInfo` members written through the properties, and the `Resized` call at the end of the `ResizeTo` write step. `Element.cs`: `internal virtual void OnStatesChanged()`, called at the end of the `States` setter after a change. `WindowResizeGrip.cs`: the `CanResize` checks in the press handler, the move handler, and `CapturesMoves`. `ElementBuilder.Widgets.cs`: `Size`, `MinimumSize`, and `OnResized`.
+- New tests: `WindowSizeTests` 26 (new class). `WindowGripTests` 26 to 50: the inner-band and outer-band reaches for `Resizable` false and a disabled window, the hidden window, the top-band press that moves, three end-of-drag changes, and two fresh-anchor returns. `TreeCompare` now compares `Size` through the inline members, `MinimumSize`, `Resizable`, and the `Resized` count; `TreeCompareTests` holds one case for each. The builder tests, the row list, the type tests, and the two template classes carry the three methods, the three rows, the three values, the three defaults, and the three attributes in both forms.
+- Gate: `WindowResizeAllocationTests` sets both report slots and sets the start size through `Size`. It asserts 0 bytes and the real work (three `Moved` and four `Resized` calls for each step). A plant of `GC.KeepAlive(new object());` in `WindowResizeGrip.HandlePointerMove` failed `TheResizeAllocatesNothing`. After the restore, `cmp` found no difference and the class passed.
+- Solo `--filter-class` runs, all 0 failed: `WindowSizeTests` 26, `WindowGripTests` 50, `WindowResizeAllocationTests` 2, `TreeCompareTests` 7, `BuilderTreeTests` 3, `ElementBuilderWidgetTests` 10, `BuiltInRowListTests` 9, `BuiltInTypeTests` 14, `WindowTemplateTests` 8, `EightTypeTreeTests` 2, `WindowResizeTests` 68, `WindowAllocationTests` 3, `WindowPartsTests` 9, `WindowDragTests` 9, `WindowClampTests` 44, `WindowReportTests` 17, `HelloPanelSheetTests` 10 (Markup project).
+- Sample: `HelloWindow.cs` sets `MinimumSize = (240, 120)` in the create-info and a static `Resized` handler `ShowSize`, which formats `Size: <w> x <h>` into a fixed 32-byte buffer in the pattern of `HelloScreen.StickText`. Docs: section 5 (four bullets and the `flex-shrink: 1` note), section 11 (the window row and the two Builder lists), the new counts in section 14, and the two testing items now name the 240 x 120 stop and the label.
+- Guards: `src/BrutalUi.Markup/`, `src/BrutalUi.Generators/`, and `src/BrutalUi.Core/Layout/` have no diff. The protected classes above pass with no edit. The change set equals the brief's file list.
+- `dotnet build brutal-ui.sln`: 0 warnings, 0 errors. `dotnet test --solution brutal-ui.sln`: total 3452, failed 0, succeeded 3449, skipped 3 (the pre-existing display-less-host GLFW skips).
+- Open: the phase 3 demo and the sample-handler plant of the acceptance need a person with a display (see Needs Human Verification).
+
+### 2026-12-22 11:50 (Phase 3 check)
+- The verifier returned PASS, Demo MANUAL, and changed no file. `.beast-mode/briefs/windows/window-resize/phase-3-verify.md` held the check.
+- Gate: `dotnet build brutal-ui.sln` 0 warnings, 0 errors. `dotnet test --solution brutal-ui.sln` total 3452, failed 0, succeeded 3449, skipped 3 (the pre-existing display-less-host GLFW skips). The totals equal the builder's report exactly.
+- Solo classes, all 0 failed: `WindowSizeTests` 26, `WindowGripTests` 50, `WindowResizeAllocationTests` 2, `TreeCompareTests` 7, `BuilderTreeTests` 3, `ElementBuilderWidgetTests` 10, `WindowResizeTests` 68, `WindowPartsTests` 9, `WindowDragTests` 9, `WindowClampTests` 44, `WindowReportTests` 17, `WindowAllocationTests` 3, `BuiltInRowListTests` 9, `BuiltInTypeTests` 14, `WindowTemplateTests` 8, `EightTypeTreeTests` 2, `HelloPanelSheetTests` 10 (in the Markup project).
+- Guards: no diff against `a2a51f4` under `src/BrutalUi.Markup/`, `src/BrutalUi.Generators/`, `src/BrutalUi.Core/Layout/`, or in the six protected test files. `git status --short` lists exactly the brief's 21 paths, `WindowSizeTests.cs` new. Coverage guards passed in source: the size rules of the plan (lines 314-323), the active rule (lines 181-192), the gate with both slots set and the start size through `Size`, and the pinned row list.
+- Demo stand-ins: `--window --frames 5` prints the usage line with exit 2; `--window` under `xvfb-run` with the lavapipe ICD runs to the 45-second timeout (exit 124) with no exception. The resize drag, the label, and the 240 x 120 stop need a person with a display: Demo MANUAL.
+- The first verification passed: no fix round ran and no `bug` line opened. The inbox has no open line. The builder's `Inbox:` report held only re-deliveries of its own dispatch prompt, not a user message, so no inbox line was written. The demo lines went to Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.

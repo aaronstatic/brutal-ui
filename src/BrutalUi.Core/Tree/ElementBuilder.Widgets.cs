@@ -160,6 +160,40 @@ public static partial class ElementBuilder
         return window;
     }
 
+    /// <summary>Sets the size of the window and returns the window.</summary>
+    /// <remarks>
+    /// The property holds the rules: a finite component above 0 writes the inline pixel value, each other
+    /// component clears the inline value of its axis, and a set calls no <see cref="WindowChrome.Resized"/>. The
+    /// method calls that setter and returns the window.
+    /// </remarks>
+    /// <param name="window">The window to size.</param>
+    /// <param name="size">The size in pixels, the border box.</param>
+    /// <returns>The same window.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
+    public static WindowChrome Size(this WindowChrome window, float2 size)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        window.Size = size;
+        return window;
+    }
+
+    /// <summary>Sets the smallest size of the window and returns the window.</summary>
+    /// <remarks>
+    /// The property holds the rules: a finite component above 0 writes the inline pixel value, each other
+    /// component clears the inline value of its axis, and a set calls nothing. A value of (0, 0) clears both, so
+    /// the sheet minimum or the built-in floor applies.
+    /// </remarks>
+    /// <param name="window">The window to change.</param>
+    /// <param name="minimumSize">The smallest size in pixels, the border box.</param>
+    /// <returns>The same window.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
+    public static WindowChrome MinimumSize(this WindowChrome window, float2 minimumSize)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        window.MinimumSize = minimumSize;
+        return window;
+    }
+
     /// <summary>Sets the content root of the window and returns the window.</summary>
     /// <remarks>
     /// The property holds the rules: a set to the same reference changes nothing, and a set of
@@ -292,6 +326,23 @@ public static partial class ElementBuilder
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(handler);
         window.Moved += handler;
+        return window;
+    }
+
+    /// <summary>Adds a resized handler to the window and returns the window.</summary>
+    /// <remarks>
+    /// The method adds the handler to <see cref="WindowChrome.Resized"/> with <c>+=</c>, so a handler that the game
+    /// set before stays. Only a player drag resize calls the handler.
+    /// </remarks>
+    /// <param name="window">The window to change.</param>
+    /// <param name="handler">The handler. The window calls it when a drag resize changes its size.</param>
+    /// <returns>The same window.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> or <paramref name="handler"/> is <see langword="null"/>.</exception>
+    public static WindowChrome OnResized(this WindowChrome window, Action<WindowChrome> handler)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        ArgumentNullException.ThrowIfNull(handler);
+        window.Resized += handler;
         return window;
     }
 

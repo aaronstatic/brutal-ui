@@ -361,6 +361,261 @@ public sealed class WindowGripTests
         Assert.Same(GripOf(tree.Window, BottomRight), tree.Context.HitTest(InCorner));
     }
 
+    /// <summary>
+    /// With <see cref="WindowChrome.Resizable"/> false, and with a disabled window, a press on each inner band
+    /// reaches the bar, the content area, or the close button: no grip takes it and nothing resizes.
+    /// </summary>
+    /// <param name="viaDisabled"><see langword="true"/> to disable the window, or <see langword="false"/> to set
+    /// <see cref="WindowChrome.Resizable"/> false.</param>
+    /// <param name="x">The x of the band point.</param>
+    /// <param name="y">The y of the band point.</param>
+    /// <param name="part">The expected hit: 0 the bar, 1 the content area, 2 the close button.</param>
+    [Theory]
+    [InlineData(false, 250f, 102f, 0)]
+    [InlineData(false, 250f, 298f, 1)]
+    [InlineData(false, 102f, 110f, 0)]
+    [InlineData(false, 102f, 200f, 1)]
+    [InlineData(false, 398f, 200f, 1)]
+    [InlineData(false, 398f, 110f, 2)]
+    [InlineData(false, 102f, 298f, 1)]
+    [InlineData(false, 398f, 298f, 1)]
+    [InlineData(true, 250f, 102f, 0)]
+    [InlineData(true, 250f, 298f, 1)]
+    [InlineData(true, 102f, 110f, 0)]
+    [InlineData(true, 102f, 200f, 1)]
+    [InlineData(true, 398f, 200f, 1)]
+    [InlineData(true, 398f, 110f, 2)]
+    [InlineData(true, 102f, 298f, 1)]
+    [InlineData(true, 398f, 298f, 1)]
+    public void AnInactiveWindowPassesItsInnerBands(bool viaDisabled, float x, float y, int part)
+    {
+        WindowTree tree = new();
+        tree.Settle();
+        if (viaDisabled)
+        {
+            tree.Window.States = PseudoStates.Disabled;
+        }
+        else
+        {
+            tree.Window.Resizable = false;
+        }
+
+        Element expected = part switch
+        {
+            0 => tree.Window.TitleBar,
+            1 => tree.Window.ContentArea,
+            _ => tree.Window.CloseButton,
+        };
+        float2 point = new(x, y);
+        Assert.Same(expected, tree.Context.HitTest(point));
+
+        tree.Context.PushEvent(PointerTree.Down(point, PointerButton.Left));
+        tree.Context.Update(0f);
+
+        Assert.Equal(new float4(100f, 100f, 300f, 200f), PointerTree.ViewportRect(tree.Window));
+        Assert.Equal(WindowTree.StartPosition, tree.Window.Position);
+    }
+
+    /// <summary>
+    /// With an inactive window, a press on an outer band reaches the element below, and a band point with nothing
+    /// below takes nothing. While the window is active, the same point hits the grip.
+    /// </summary>
+    [Fact]
+    public void AnInactiveGripReachesWhatLiesBelow()
+    {
+        WindowTree tree = new();
+        Element under = new() { Name = "under" };
+        under.Inline.Position = PositionType.Absolute;
+        under.Inline.Left = 380f;
+        under.Inline.Top = 150f;
+        under.Inline.Width = 26f;
+        under.Inline.Height = 100f;
+        tree.Root!.Children.Remove(tree.Window);
+        tree.Root.Children.Add(under);
+        tree.Root.Children.Add(tree.Window);
+        tree.Settle();
+
+        float2 bandPoint = new(402f, 200f);
+        Assert.Same(GripOf(tree.Window, WindowEdges.Right), tree.Context.HitTest(bandPoint));
+
+        tree.Window.Resizable = false;
+        Assert.Same(under, tree.Context.HitTest(bandPoint));
+        Assert.Null(tree.Context.HitTest(new float2(408f, 200f)));
+        Assert.Null(tree.Context.HitTest(new float2(98f, 200f)));
+
+        tree.Window.States = PseudoStates.Disabled;
+        tree.Window.Resizable = true;
+        Assert.Same(under, tree.Context.HitTest(bandPoint));
+    }
+
+    /// <summary>A hidden window takes nothing: no band point hits, and a press there changes nothing.</summary>
+    [Fact]
+    public void AHiddenWindowTakesNothing()
+    {
+        WindowTree tree = new();
+        tree.Settle();
+        tree.Window.Inline.Display = Display.None;
+        tree.Settle();
+
+        foreach (float2 point in new float2[]
+        {
+            InCorner,
+            InOuterBand,
+            new(250f, 102f),
+            new(250f, 298f),
+            new(102f, 200f),
+            new(398f, 200f),
+            new(250f, 97f),
+        })
+        {
+            Assert.Null(tree.Context.HitTest(point));
+        }
+
+        tree.Context.PushEvent(PointerTree.Down(InCorner, PointerButton.Left));
+        tree.Context.PushEvent(PointerTree.Move(new float2(448f, 338f)));
+        tree.Context.Update(0f);
+
+        Assert.Equal(new float2(300f, 200f), tree.Window.Size);
+        Assert.Equal(WindowTree.StartPosition, tree.Window.Position);
+    }
+
+    /// <summary>
+    /// A press on the top band of a window that is not resizable hits the bar and moves the window. The resize
+    /// slots stay silent.
+    /// </summary>
+    [Fact]
+    public void ATopBandPressMovesAWindowThatIsNotResizable()
+    {
+        WindowTree tree = new();
+        tree.Settle();
+        tree.Window.Resizable = false;
+        int moved = 0;
+        int resized = 0;
+        tree.Window.Moved = _ => moved++;
+        tree.Window.Resized = _ => resized++;
+
+        tree.Context.PushEvent(PointerTree.Down(new float2(250f, 102f), PointerButton.Left));
+        tree.Context.PushEvent(PointerTree.Move(new float2(280f, 132f)));
+        tree.Context.Update(0f);
+
+        Assert.Equal(new float2(130f, 130f), tree.Window.Position);
+        Assert.Equal(new float2(300f, 200f), tree.Window.Size);
+        Assert.Equal(1, moved);
+        Assert.Equal(0, resized);
+    }
+
+    /// <summary>
+    /// A set to <see cref="WindowChrome.Resizable"/> false, a disable, and a hide during a drag each end the drag.
+    /// The window keeps the last size, and no further move resizes it.
+    /// </summary>
+    /// <param name="way">0 sets <see cref="WindowChrome.Resizable"/> false, 1 disables, and 2 hides the window.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void AChangeDuringADragEndsTheDragAndKeepsTheLastSize(int way)
+    {
+        WindowTree tree = new();
+        tree.Settle();
+        int resized = 0;
+        tree.Window.Resized = _ => resized++;
+
+        tree.Context.PushEvent(PointerTree.Down(InCorner, PointerButton.Left));
+        tree.Context.PushEvent(PointerTree.Move(new float2(418f, 318f)));
+        tree.Context.Update(0f);
+        Assert.Equal(new float2(320f, 220f), tree.Window.Size);
+        Assert.Equal(1, resized);
+
+        switch (way)
+        {
+            case 0:
+                tree.Window.Resizable = false;
+                break;
+            case 1:
+                tree.Window.States = PseudoStates.Disabled;
+                break;
+            default:
+                tree.Window.Inline.Display = Display.None;
+                break;
+        }
+
+        // The shown rule reads the style of the last update, so a hide needs one pass. The other two changes work
+        // at once, and the extra update changes nothing for them.
+        tree.Settle();
+
+        tree.Context.PushEvent(PointerTree.Move(new float2(448f, 348f)));
+        tree.Context.Update(0f);
+
+        Assert.Equal(new float2(320f, 220f), tree.Window.Size);
+        Assert.Equal(WindowTree.StartPosition, tree.Window.Position);
+        Assert.Equal(1, resized);
+    }
+
+    /// <summary>
+    /// With the pointer on the grip, a return to the active state inside the same gesture starts from a fresh
+    /// anchor: the first move after the return stores the anchor and resizes nothing.
+    /// </summary>
+    [Fact]
+    public void AReturnOnTheGripStartsFromAFreshAnchor()
+    {
+        WindowTree tree = new();
+        tree.Settle();
+        int resized = 0;
+        tree.Window.Resized = _ => resized++;
+
+        tree.Context.PushEvent(PointerTree.Down(InCorner, PointerButton.Left));
+        tree.Context.PushEvent(PointerTree.Move(new float2(418f, 318f)));
+        tree.Context.Update(0f);
+
+        tree.Window.Resizable = false;
+        tree.Context.PushEvent(PointerTree.Move(new float2(424f, 324f)));
+        tree.Context.Update(0f);
+
+        tree.Window.Resizable = true;
+        tree.Context.PushEvent(PointerTree.Move(new float2(430f, 330f)));
+        tree.Context.Update(0f);
+        Assert.Equal(new float2(320f, 220f), tree.Window.Size);
+
+        tree.Context.PushEvent(PointerTree.Move(new float2(440f, 340f)));
+        tree.Context.Update(0f);
+
+        // From a stale anchor the size would be 342 x 242. From the fresh anchor at (430, 330) it is 330 x 230.
+        Assert.Equal(new float2(330f, 230f), tree.Window.Size);
+        Assert.Equal(2, resized);
+    }
+
+    /// <summary>
+    /// With the pointer off the grip, the capture query of the first move after a disable clears the anchor, so a
+    /// re-enable inside the same gesture starts the next drag from a fresh anchor too.
+    /// </summary>
+    [Fact]
+    public void AReturnOffTheGripStartsFromAFreshAnchor()
+    {
+        WindowTree tree = new();
+        tree.Settle();
+        int resized = 0;
+        tree.Window.Resized = _ => resized++;
+
+        tree.Context.PushEvent(PointerTree.Down(InCorner, PointerButton.Left));
+        tree.Context.PushEvent(PointerTree.Move(new float2(418f, 318f)));
+        tree.Context.Update(0f);
+
+        tree.Window.States = PseudoStates.Disabled;
+        tree.Context.PushEvent(PointerTree.Move(new float2(600f, 500f)));
+        tree.Context.Update(0f);
+
+        tree.Window.States = PseudoStates.None;
+        tree.Context.PushEvent(PointerTree.Move(new float2(430f, 330f)));
+        tree.Context.Update(0f);
+        Assert.Equal(new float2(320f, 220f), tree.Window.Size);
+
+        tree.Context.PushEvent(PointerTree.Move(new float2(440f, 340f)));
+        tree.Context.Update(0f);
+
+        Assert.Equal(new float2(330f, 230f), tree.Window.Size);
+        Assert.Equal(2, resized);
+    }
+
     /// <summary>Gives the grip of a window for one edge or one corner.</summary>
     /// <param name="window">The window.</param>
     /// <param name="edges">The edges of the grip.</param>

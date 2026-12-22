@@ -1,7 +1,7 @@
 # windows/window-resize - Task Checklist
 
-**Last Updated:** 2026-12-22 11:05
-**Progress:** 11/25 tasks complete (44%)
+**Last Updated:** 2026-12-22 14:40
+**Progress:** 18/25 tasks complete (72%)
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`. The section "File Tree" there holds the folder of each file.
 
@@ -77,42 +77,42 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
-## Phase 3: The Game Reads, Sets, Limits, and Turns Off (0/7 complete)
+## Phase 3: The Game Reads, Sets, Limits, and Turns Off (7/7 complete)
 
 **Demo:** a person runs HelloPanel with `--window`, resizes the window, sees the label show the new size at each step, and sees the edge stop at 240 x 120, the minimum that the sample sets in code.
 **Needs:** Phase 2
 
-- [ ] **3.1 Add the size properties and Resized**
+- [x] **3.1 Add the size properties and Resized**
   - Description: Add `Size`, `MinimumSize`, `Resizable`, `Resized`, `CanResize`, `SyncGrips()`, and the two `CreateInfo` members to `WindowChrome.cs`, by "Size, MinimumSize, Resizable, Resized". The constructor writes both sizes through the properties. Declare the properties in the order of the Public API section. `ResizeTo` calls `Resized` last.
   - File(s): `WindowChrome.cs`
   - Estimate: 10 steps
 
-- [ ] **3.2 Turn the grips off**
+- [x] **3.2 Turn the grips off**
   - Description: Add `OnStatesChanged` to `Element.cs`, and call it at the end of the `States` setter after a change. Override it in `WindowChrome`. Add the `CanResize` checks to the press handler, the move handler, and `CapturesMoves` of `WindowResizeGrip`.
   - File(s): `Element.cs`, `WindowChrome.cs`, `WindowResizeGrip.cs`
   - Estimate: 7 steps
 
-- [ ] **3.3 Add the builder methods**
+- [x] **3.3 Add the builder methods**
   - Description: Add `Size`, `MinimumSize`, and `OnResized` to `ElementBuilder.Widgets.cs`, on the pattern of `Position` and `OnMoved`.
   - File(s): `ElementBuilder.Widgets.cs`
   - Estimate: 4 steps
 
-- [ ] **3.4 Write the size tests**
+- [x] **3.4 Write the size tests**
   - Description: Write `WindowSizeTests.cs`: each getter with nothing set, before and after a layout, and with a sheet size. Test each setter with a valid value, 0, a negative value, `NaN`, and infinity, and a mix of a valid and a bad component. Test the two `CreateInfo` members, the layout minimum on a small `Size` from code, and no floor on it. Test one `Resized` call for each changed size with the window as the sender, no call for a set, a layout change, a viewport change, and a move at a limit. Test the order: `Moved`, then `Resized`, with both new values visible in `Moved`. Test an auto height that stays auto after a right edge drag.
   - File(s): `WindowSizeTests.cs`
   - Estimate: 11 steps
 
-- [ ] **3.5 Test the inactive window**
+- [x] **3.5 Test the inactive window**
   - Description: Extend `WindowGripTests.cs`: with `Resizable` false and with a disabled window, a press on each inner band reaches the bar or the content, a press on the outer band reaches an element below or nothing, and a hidden window takes nothing. A press on the top band of a window that is not resizable moves the window. A set to false, a disable, and a hide during a drag each end the drag and keep the last size. A return inside the same gesture starts from a fresh anchor, with the pointer on and off the grip. Add both slots to the gate of task 2.6, and set the start values through `Size`.
   - File(s): `WindowGripTests.cs`, `WindowResizeAllocationTests.cs`
   - Estimate: 9 steps
 
-- [ ] **3.6 Edit the shared and the markup tests**
+- [x] **3.6 Edit the shared and the markup tests**
   - Description: Edit the shared and the markup tests in this phase, because the generator writes the rows at once. `TreeCompare.cs`: compare `Inline.Width` and `Inline.Height` under the member name `Size`, and compare `MinimumSize`, `Resizable`, and `Resized`. The getter of `Size` reads the layout when code set nothing, so the helper must not read it. `TreeCompareTests`: one difference case for each member. `BuilderTreeTests` and `ElementBuilderWidgetTests`: the three methods, with the null tests. `BuiltInRowListTests`: the row list `name, class, pickable, focusable, title, title-key, closable, position, size, minimum-size, resizable`. `BuiltInTypeTests`: the three values and the three defaults. `WindowTemplateTests` and `EightTypeTreeTests`: the three attributes in both forms.
   - File(s): `TreeCompare.cs`, `TreeCompareTests.cs`, `BuilderTreeTests.cs`, `ElementBuilderWidgetTests.cs`, `BuiltInRowListTests.cs`, `BuiltInTypeTests.cs`, `WindowTemplateTests.cs`, `EightTypeTreeTests.cs`
   - Estimate: 12 steps
 
-- [ ] **3.7 Show the size in the sample and edit the docs**
+- [x] **3.7 Show the size in the sample and edit the docs**
   - Description: Edit `HelloWindow.cs`: `MinimumSize = (240, 120)` in the create-info, and a static `Resized` handler that writes `Size: <w> x <h>` into the content label. Format into a fixed byte buffer, in the pattern of `HelloScreen.StickText`, because the sample fails a run that allocates in the UI region. Edit `docs/technical-design.md`: section 5 (four bullets, and the note that `.window-title` and `.window-content` need `flex-shrink: 1`), the window row of the element table and the two method lists of the Builder API in section 11, and the new counts in section 14. Extend the two testing items with the minimum and the label.
   - File(s): `HelloWindow.cs`, `technical-design.md`, `testing-linux.md`, `testing-windows.md`
   - Estimate: 7 steps

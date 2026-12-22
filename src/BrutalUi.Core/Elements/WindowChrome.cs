@@ -43,6 +43,13 @@ namespace BrutalUi.Core;
 /// 24 pixels applies to a drag only. <see cref="ResizeTo"/> holds the formula.
 /// </para>
 /// <para>
+/// The active rule: a grip resizes only while the window is <see cref="Resizable"/> and not
+/// <see cref="PseudoStates.Disabled"/>. Otherwise the grips are not pickable, and a press on a band reaches the
+/// title bar, the content, or an element below the window. A press on the top band of such a window moves the
+/// window on the bar. A set to <see langword="false"/>, a disable, and a hide during a drag each end the drag, and
+/// the window keeps the last size.
+/// </para>
+/// <para>
 /// Three rules for a sheet. Put <c>overflow: hidden</c> on <c>.window-content</c> and not on the window, because a
 /// clip of the window also cuts the outer part of each grip. Do not give the title bar a fixed width, and keep the
 /// close button at one end of the bar. The reach rule expects a bar that grows and shrinks with the window. When a
@@ -64,7 +71,8 @@ namespace BrutalUi.Core;
 /// keeps its hold: a set of <see cref="Closable"/> to <see langword="true"/> clears only the inline value.
 /// </para>
 /// <para>
-/// The reports: <see cref="Moved"/> runs after a drag or a resize writes a new position, and <see cref="CloseRequested"/> runs
+/// The reports: <see cref="Moved"/> runs after a drag or a resize writes a new position, <see cref="Resized"/> runs
+/// after a drag resize writes a new size, and <see cref="CloseRequested"/> runs
 /// after a click or a key on the close button. Only user input calls them. A set from code calls nothing.
 /// </para>
 /// <para>
@@ -142,6 +150,9 @@ public sealed class WindowChrome : Element
     /// <summary>The resize grips. The constructor fills the array after it adds the content area.</summary>
     private readonly WindowResizeGrip[] _grips;
 
+    /// <summary>The backing field of <see cref="Resizable"/>. The default is <see langword="true"/>.</summary>
+    private bool _resizable = true;
+
     /// <summary>
     /// The size of the containing block, from the last <see cref="Place"/> call. It is NaN on both axes before the
     /// first layout.
@@ -171,9 +182,10 @@ public sealed class WindowChrome : Element
     /// <summary>Creates a window with its four parts.</summary>
     /// <remarks>
     /// The constructor checks the two titles of the create-info first, so the message names the create-info before any
-    /// part exists. It then writes the inline values of the window, builds the parts with their classes, writes the
-    /// cached close handler into the button, and joins the tree: the bar at index 0 with the title and the close
-    /// button, the content area at index 1, and the resize grips after the content area.
+    /// part exists. It then writes the inline values of the window, including the two sizes of the create-info, through
+    /// the properties, builds the parts with their classes, writes the cached close handler into the button, and joins
+    /// the tree: the bar at index 0 with the title and the close button, the content area at index 1, and the resize
+    /// grips after the content area.
     /// </remarks>
     /// <param name="info">The create-info.</param>
     /// <exception cref="ArgumentException"><see cref="CreateInfo.Title"/> and <see cref="CreateInfo.LocalizedTitle"/> are both set.</exception>
@@ -191,6 +203,8 @@ public sealed class WindowChrome : Element
         Inline.Right = Length.Auto;
         Inline.Bottom = Length.Auto;
         Inline.FlexDirection = FlexDirection.Column;
+        Size = info.Size;
+        MinimumSize = info.MinimumSize;
 
         _titleBar = new WindowTitleBar(this);
         _titleBar.Classes.Add(s_classTitleBar);
@@ -348,6 +362,125 @@ public sealed class WindowChrome : Element
         }
     }
 
+    /// <summary>Gets or sets the size of the window in pixels, the border box.</summary>
+    /// <remarks>
+    /// <para>
+    /// The property reads and writes the inline <c>Width</c> and <c>Height</c>, in the manner of
+    /// <see cref="Position"/>. The element holds no second copy. The getter gives the inline pixel value of an
+    /// axis when it has one, and the width or the height of the last layout on each other axis. Before the first
+    /// layout, an axis with no set value gives 0. The getter gives the set value, also when the layout shows a
+    /// clamped one.
+    /// </para>
+    /// <para>
+    /// The setter: a finite component above 0 writes the inline pixel value of its axis. Each other component
+    /// clears the inline value of its axis, so the sheet gives the size again. A set calls nothing.
+    /// </para>
+    /// </remarks>
+    public float2 Size
+    {
+        get
+        {
+            Length width = Inline.Width;
+            Length height = Inline.Height;
+            return new float2(
+                IsPixelSize(width) ? width.Value : Layout.Rect.Z,
+                IsPixelSize(height) ? height.Value : Layout.Rect.W);
+        }
+
+        set
+        {
+            if (float.IsFinite(value.X) && value.X > 0f)
+            {
+                Inline.Width = Length.Px(value.X);
+            }
+            else
+            {
+                Inline.Clear(StyleProperty.Width);
+            }
+
+            if (float.IsFinite(value.Y) && value.Y > 0f)
+            {
+                Inline.Height = Length.Px(value.Y);
+            }
+            else
+            {
+                Inline.Clear(StyleProperty.Height);
+            }
+        }
+    }
+
+    /// <summary>Gets or sets the smallest size of the window in pixels, the border box.</summary>
+    /// <remarks>
+    /// <para>
+    /// The property reads and writes the inline <c>MinWidth</c> and <c>MinHeight</c>. The getter gives the inline
+    /// pixel value of an axis and 0 on each other axis; it does not read the sheet. The setter follows the rule of
+    /// <see cref="Size"/>: a finite component above 0 writes the value, and each other component clears the inline
+    /// value of its axis. A value of (0, 0) clears both, so the sheet minimum or the built-in floor applies. A set
+    /// calls nothing.
+    /// </para>
+    /// <para>
+    /// The layout applies this minimum to a size from code and to a drag. The floor of <see cref="FloorWidth"/>
+    /// and of the title bar height plus <see cref="FloorContentHeight"/> limits a drag only.
+    /// </para>
+    /// </remarks>
+    public float2 MinimumSize
+    {
+        get
+        {
+            Length width = Inline.MinWidth;
+            Length height = Inline.MinHeight;
+            return new float2(
+                IsPixelSize(width) ? width.Value : 0f,
+                IsPixelSize(height) ? height.Value : 0f);
+        }
+
+        set
+        {
+            if (float.IsFinite(value.X) && value.X > 0f)
+            {
+                Inline.MinWidth = Length.Px(value.X);
+            }
+            else
+            {
+                Inline.Clear(StyleProperty.MinWidth);
+            }
+
+            if (float.IsFinite(value.Y) && value.Y > 0f)
+            {
+                Inline.MinHeight = Length.Px(value.Y);
+            }
+            else
+            {
+                Inline.Clear(StyleProperty.MinHeight);
+            }
+        }
+    }
+
+    /// <summary>Gets or sets a value that says whether the player can resize the window. The default is <see langword="true"/>.</summary>
+    /// <remarks>
+    /// <para>
+    /// <see langword="false"/> writes <see langword="false"/> into <see cref="Element.IsPickable"/> of each grip,
+    /// so the hit walk passes the bands on: a press there reaches the title bar, the content, or an element below
+    /// the window, and no grip starts a drag. A set during a drag ends the drag, and the window keeps the last
+    /// size. The value works at once, with no style pass.
+    /// </para>
+    /// <para>
+    /// A <see cref="PseudoStates.Disabled"/> window acts the same way: the window is active when it is resizable
+    /// and not disabled. The builder has no method for this property, and the create-info has no member, as for
+    /// <see cref="Closable"/>.
+    /// </para>
+    /// </remarks>
+    public bool Resizable
+    {
+        get => _resizable;
+
+        set
+        {
+            _resizable = value;
+            SyncGrips();
+        }
+    }
+
     /// <summary>Gets the owned UTF-8 text of the title.</summary>
     /// <remarks>The span is valid until the next change of the title text.</remarks>
     public ReadOnlySpan<byte> Title => _titleLabel.Text;
@@ -420,6 +553,21 @@ public sealed class WindowChrome : Element
     /// </remarks>
     public Action<WindowChrome>? Moved { get; set; }
 
+    /// <summary>Gets or sets the delegate that a drag resize calls. The delegate gets the window as the sender.</summary>
+    /// <remarks>
+    /// <para>
+    /// Only the player calls the delegate, through a drag on an edge or a corner. The window calls it one time for
+    /// each drag move that changes the size, after <see cref="Moved"/>. Both new values are in place before
+    /// <see cref="Moved"/> runs. A set from code, a layout change, a viewport change, and a move at a limit call
+    /// nothing.
+    /// </para>
+    /// <para>
+    /// Register handlers at build time. <see cref="ElementBuilder.OnResized(WindowChrome, Action{WindowChrome})"/>
+    /// adds with <c>+=</c>.
+    /// </para>
+    /// </remarks>
+    public Action<WindowChrome>? Resized { get; set; }
+
     /// <summary>Gets or sets the delegate that a close request calls. The delegate gets the window as the sender.</summary>
     /// <remarks>
     /// <para>
@@ -442,6 +590,36 @@ public sealed class WindowChrome : Element
 
     /// <summary>Gets the resize grips, for the tests. The child index of a grip is 2 plus its index here.</summary>
     internal WindowResizeGrip[] Grips => _grips;
+
+    /// <summary>Gets a value that says whether a grip can resize the window now: <see cref="Resizable"/> is
+    /// <see langword="true"/> and <see cref="Element.States"/> does not hold <see cref="PseudoStates.Disabled"/>.</summary>
+    /// <remarks>
+    /// The grip handlers, <see cref="IDragCapture.CapturesMoves"/>, and <see cref="SyncGrips"/> read this member
+    /// only. It reads no style, so a set works at once.
+    /// </remarks>
+    internal bool CanResize => _resizable && (States & PseudoStates.Disabled) == 0;
+
+    /// <summary>Syncs the pickable flag of each grip with <see cref="CanResize"/>.</summary>
+    /// <remarks>
+    /// The <see cref="Resizable"/> setter and the <see cref="Element.OnStatesChanged"/> override call the method. A
+    /// grip that is not pickable passes the hit on, so a press on its band reaches the title bar, the content, or
+    /// an element below the window. The method writes a plain property on each grip, marks no dirty bit, and
+    /// allocates nothing.
+    /// </remarks>
+    private void SyncGrips()
+    {
+        bool pickable = CanResize;
+        foreach (WindowResizeGrip grip in _grips)
+        {
+            grip.IsPickable = pickable;
+        }
+    }
+
+    /// <summary>Syncs the grips when <see cref="Element.States"/> changes, so a disabled window turns its grips off.</summary>
+    internal override void OnStatesChanged()
+    {
+        SyncGrips();
+    }
 
     /// <summary>Gives the position that the layout shows: <see cref="Position"/> after the clamp (Decision 2).</summary>
     /// <remarks>
@@ -749,7 +927,8 @@ public sealed class WindowChrome : Element
     /// <para>
     /// The write: the method compares each dragged axis with <see cref="AppliedSize"/> and returns when no dragged axis
     /// changed. It else writes each changed axis, so an auto value of the other axis stays auto. It then writes
-    /// <see cref="Position"/> when the new position differs, and calls <see cref="Moved"/> one time after that write.
+    /// <see cref="Position"/> when the new position differs, calls <see cref="Moved"/> one time after that write, and
+    /// calls <see cref="Resized"/> one time at the end. Both new values are in place before <see cref="Moved"/> runs.
     /// </para>
     /// <para>The cases:</para>
     /// <list type="table">
@@ -904,6 +1083,8 @@ public sealed class WindowChrome : Element
             Position = position;
             Moved?.Invoke(this);
         }
+
+        Resized?.Invoke(this);
     }
 
     /// <summary>Gives the range of the width for a resize, by the formula of <see cref="ResizeTo"/>.</summary>
@@ -1058,5 +1239,19 @@ public sealed class WindowChrome : Element
 
         /// <summary>The start position in pixels. The default is (0, 0).</summary>
         public float2 Position;
+
+        /// <summary>
+        /// The start size in pixels, the border box. The constructor writes it through the
+        /// <see cref="WindowChrome.Size"/> property, so a component that is not above 0 leaves the sheet in charge.
+        /// The default is (0, 0): the sheet gives the size.
+        /// </summary>
+        public float2 Size;
+
+        /// <summary>
+        /// The smallest size in pixels, the border box. The constructor writes it through the
+        /// <see cref="WindowChrome.MinimumSize"/> property, so a component that is not above 0 leaves the sheet
+        /// minimum or the built-in floor in charge. The default is (0, 0).
+        /// </summary>
+        public float2 MinimumSize;
     }
 }
