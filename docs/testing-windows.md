@@ -80,8 +80,8 @@ Do each item in this order. Each item states one action and one result. This lis
 19. Close the window from the taskbar. Right-click the taskbar button, then click Close window.
 20. Run `$LASTEXITCODE`. It prints `0`.
 21. Run `Get-Process HelloPanel -ErrorAction SilentlyContinue`. It prints nothing.
-22. Run `dotnet run --project samples/HelloPanel/HelloPanel.csproj --no-build -- --window`. Press the title bar of the demo window with the left button and drag. The window follows the pointer. Close the window.
-23. Start the sample again with `--no-build -- --window`. Press each of the four edges and each of the four corners of the demo window with the left button and drag. The edge or the corner follows the pointer, the opposite edge stands still, and the content label shows the new size as `Size: <w> x <h>` at each step. Then drag the left edge far to the right. The edge stops at a width of 240, the minimum width that the sample sets in code, and the right edge stands still. Then drag the top edge far down. The edge stops at a height of 120, the minimum height that the sample sets in code, and the bottom edge stands still. Finally move the pointer over each edge and each corner without pressing. The cursor shows the resize direction there: a horizontal arrow on the left and the right edge, a vertical arrow on the top and the bottom edge, and a diagonal arrow on each corner. The arrow shows at each other place. Close the window.
+22. Run `dotnet run --project samples/HelloPanel/HelloPanel.csproj --no-build -- --window`. Two windows that overlap show above the panels, and `Notes` is in front of `Demo Window`. Press the visible part of `Demo Window`. It comes to the front. Press the visible part of `Notes`. It comes to the front again. Then press the title bar of `Demo Window` with the left button and drag. The window comes to the front with the same press and follows the pointer. Press F1. The panels change, and both windows stay above them in the same order. Close the sample.
+23. Start the sample again with `--no-build -- --window`. Press each of the four edges and each of the four corners of `Demo Window` with the left button and drag. The edge or the corner follows the pointer, the opposite edge stands still, and the content label shows the new size as `Size: <w> x <h>` at each step. Then drag the left edge far to the right. The edge stops at a width of 240, the minimum width that the sample sets in code, and the right edge stands still. Then drag the top edge far down. The edge stops at a height of 120, the minimum height that the sample sets in code, and the bottom edge stands still. Finally move the pointer over each edge and each corner without pressing. The cursor shows the resize direction there: a horizontal arrow on the left and the right edge, a vertical arrow on the top and the bottom edge, and a diagonal arrow on each corner. The arrow shows at each other place. Close the window.
 
 ## 5. The report block
 
@@ -111,8 +111,8 @@ test script: <the PASS line, or the FAIL lines>
 18-19 minimize again and close from the taskbar: <yes or no>
 20 LASTEXITCODE after the close is 0: <yes or no, and the value>
 21 no HelloPanel process: <yes or no>
-22 --window shows a draggable demo window: <yes or no>
-23 --window each edge and corner resizes the demo window, stops at the minimum, and shows the resize cursor: <yes or no>
+22 --window shows two windows above the panels, a press brings the rear one to the front, and the title bar drags: <yes or no>
+23 --window each edge and corner resizes Demo Window, stops at the minimum, and shows the resize cursor: <yes or no>
 time from the pull to this block (second run): <minutes>
 ctrl+c exit code (optional): <the value of $LASTEXITCODE after Ctrl+C>
 ctrl+c full output (optional): <copy the full output after Ctrl+C, with the line test-windows: FAIL at <step>: interrupted>

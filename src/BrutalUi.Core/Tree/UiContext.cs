@@ -310,7 +310,10 @@ public sealed class UiContext
     /// </summary>
     internal static IUiRenderer? CurrentMeasurer => t_measurer;
 
-    /// <summary>Gets the root elements in the order of add.</summary>
+    /// <summary>
+    /// Gets the root elements in the draw order. <see cref="AddRoot(Element)"/> adds at the end, and
+    /// <see cref="MoveRoot(int, int)"/> changes the order.
+    /// </summary>
     /// <remarks>
     /// The span is valid until the next change of the roots.
     /// After a growth, the span can read null or the children of another element.
@@ -412,6 +415,35 @@ public sealed class UiContext
     }
 
     /// <summary>
+    /// Moves a root to another index of <see cref="Roots"/>. The roots between the two indexes shift by one.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The order of the roots is the draw order, so the last root is on top. The hit order is the reverse, so the last
+    /// root gets a press first.
+    /// </para>
+    /// <para>
+    /// The call is no join: each root keeps its style, its tweens, and its bindings. It marks no dirty bit, because
+    /// the order changes no style and no layout. The next <see cref="Draw(IUiRenderer)"/> uses the new order. An equal
+    /// index changes nothing. The call allocates nothing.
+    /// </para>
+    /// <para>
+    /// The call checks both indexes before a change. A binding handler must not call it, because the binding pass
+    /// holds a span over the roots. See <see cref="IsBinding"/>.
+    /// </para>
+    /// </remarks>
+    /// <param name="fromIndex">The index of the root to move, from 0 to the count of the roots minus 1.</param>
+    /// <param name="toIndex">The index that the root has after the move, from 0 to the count of the roots minus 1.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="fromIndex"/> or <paramref name="toIndex"/> is not in the range 0 to the count of the roots
+    /// minus 1.
+    /// </exception>
+    public void MoveRoot(int fromIndex, int toIndex)
+    {
+        _roots.Move(fromIndex, toIndex);
+    }
+
+    /// <summary>
     /// Adds a style sheet at the end of the sheets. The next <see cref="Update(float)"/> restyles each element of each root.
     /// </summary>
     /// <remarks>
@@ -494,6 +526,14 @@ public sealed class UiContext
 
         return true;
     }
+
+    /// <summary>Gets a value that tells whether the binding pass of this context runs now.</summary>
+    /// <remarks>
+    /// The value is <see langword="true"/> only inside a binding handler of this context. The binding pass holds a span
+    /// over the roots and over each child list that it walks. Thus a change of the roots or of a child list is a fault
+    /// while the value is <see langword="true"/>. Code that changes the tree can read it and throw.
+    /// </remarks>
+    public bool IsBinding => _binding;
 
     /// <summary>
     /// Runs the binding pass alone on each root. <see cref="Update(float)"/> calls it after the input pass and before
@@ -804,7 +844,8 @@ public sealed class UiContext
     }
 
     /// <summary>
-    /// Draws each root and its subtree with a renderer, in tree order. The roots come in the order of add.
+    /// Draws each root and its subtree with a renderer, in tree order. The roots come in the order of
+    /// <see cref="Roots"/>.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -1247,9 +1288,9 @@ public sealed class UiContext
     /// key to it (Decision 8 of keyboard-focus). This feature binds no gamepad button and no arrow key.
     /// </para>
     /// <para>
-    /// The order is the paint order: the roots in the order of add, and a parent before its children. The search
-    /// skips an element with <see cref="Display.None"/> and an element with an opacity product of 0 or less, and
-    /// their subtrees. It reads no clip, so a clipped element can take the focus. After the last element, the focus
+    /// The order is the paint order: the roots in the order of <see cref="Roots"/>, and a parent before its children.
+    /// The search skips an element with <see cref="Display.None"/> and an element with an opacity product of 0 or less,
+    /// and their subtrees. It reads no clip, so a clipped element can take the focus. After the last element, the focus
     /// wraps to the first element. With no owner, or with an owner that the search does not see, the focus goes to
     /// the first element. When the owner is the only element that accepts the focus, the owner keeps it. With no
     /// element that accepts the focus, the owner clears.

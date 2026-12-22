@@ -261,6 +261,8 @@ public sealed class UiContext
     public ReadOnlySpan<Element> Roots { get; }
     public void AddRoot(Element root);         // marks the root and each descendant Style
     public bool RemoveRoot(Element root);
+    public void MoveRoot(int fromIndex, int toIndex);  // the draw order, the hit order is the reverse. No join, no dirty bit
+    public bool IsBinding { get; }             // true inside a binding handler: a change of the tree is a fault then
     public void AddSheet(StyleSheet sheet);    // allocates, call it in load code
     public bool RemoveSheet(StyleSheet sheet); // allocates, call it in load code
     public float2 ViewportSize { get; set; }   // available size of each root, default (0, 0)
@@ -1241,6 +1243,21 @@ The service registry rules:
 - The loaded record rule: a loaded record gives the same diff as a C# record. `DefinitionParityTests` guards it.
 
 `BeforeUpdateTests`, `UiManagerTests`, `ModeDiffTests`, `LayoutSwapTests`, `ModeActionMapTests`, `ModeHistoryTests`, and `UiManagerRegisterTests` guard the rules (section 14).
+
+### Window manager
+
+- `WindowManager` is a sealed class in `BrutalUi.Framework`. The game creates one for each `UiManager`, and a second one throws `InvalidOperationException`. It lives as long as its `UiManager`, and there is no detach.
+- The layer rule: the constructor adds one root to the context, the window layer. The layer covers the viewport, carries the class `window-layer`, and is not pickable, so a press next to each window reaches the panels and the game. After a layout swap, `UiManager` moves its new layout root to the index of the layer with `UiContext.MoveRoot`. The layer and each root above it shift up by one, so the windows stay above the panels, and a root that the game adds above the layer stays above it. The move is no join, so a swap restyles no window.
+- The register rule: the game registers the content panel before the window. `Register(WindowDefinition)` checks, in order: a `null` definition, a call inside the mode diff, a duplicate name, and an unknown panel. Each check comes before a change, so a rejected register leaves the name free. The call builds the one `WindowChrome` of the window from the definition, and the window starts closed. It runs no factory.
+- The open rule: `Open(name)` builds the content root with `PanelController.EnsureRoot`, puts the window at the end of the stack, and adds it to the layer. An open of an open window brings it to the front. A factory exception leaves `Open` with no wrap, and the window stays closed. A factory can open or register another window. An open keeps the keyboard focus.
+- The stack rule: the front window is the last one, and the children of the layer have the order of the stack. A press of each pointer button on a window brings it to the front. The layer reads the press in the capture phase and does not stop it. Thus a handler in the window cannot stop the raise, the press reaches its target, and a drag can start with the same press.
+- The keep rule: the `WindowChrome` holds the content, the position, and the size for the life of the manager. `GetChrome(name)` gives it, also for a closed window.
+- The guard rule: the constructor and `Open` throw `InvalidOperationException` inside a binding handler (`UiContext.IsBinding`) and inside the mode diff. The guard also runs for a call that would change nothing.
+- `IsOpen(name)` gives the recorded state, and `IsShown(name)` tells whether the layer holds the window. An unknown name throws `ArgumentException` with the parameter name `name` on each member.
+- The 0-byte rule: `Register` and the first `Open` of a window allocate. A game that wants no factory in a frame calls `EnsureRoot` at build time. After warm-up, a raise allocates 0 bytes.
+- The thread rule: the manager runs on the UI thread and uses no lock.
+
+`RootOrderTests` and `WindowManagerTests` guard the rules.
 
 ---
 

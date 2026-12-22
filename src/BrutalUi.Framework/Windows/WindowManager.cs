@@ -1,0 +1,450 @@
+using System;
+using System.Text;
+using BrutalUi.Core;
+
+namespace BrutalUi.Framework;
+
+/// <summary>
+/// The owner of the windows: it registers a <see cref="WindowDefinition"/>, opens the window above the panels, and
+/// brings a window to the front on a press.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The layer rule: the constructor adds one root to the context, the window layer. The layer covers the viewport, it
+/// carries the class <c>window-layer</c>, and it is not pickable, so a press next to each window reaches the panels
+/// and the game. <see cref="UiManager"/> keeps its layout root below the layer. A root that the game adds after the
+/// layer stays above it. The layer lives as long as the manager, and there is no detach. One <see cref="UiManager"/>
+/// has one window manager.
+/// </para>
+/// <para>
+/// The stack rule: the open windows form a stack, and the front window is the last one. The children of the layer have
+/// the order of the stack. <see cref="Open(ReadOnlySpan{byte})"/> puts a window at the front, also when the window is
+/// open already. A press of each pointer button on a window, or on an element in it, brings the window to the front.
+/// The layer reads the press in the capture phase and does not stop it. Thus the press still reaches its target, a
+/// drag can start with the same press, and a handler in the window cannot stop the raise. A raise is no join: each
+/// window keeps its style and its tweens.
+/// </para>
+/// <para>
+/// The keep rule: one window has one <see cref="WindowChrome"/> for its life. <see cref="Register(WindowDefinition)"/>
+/// builds it, and the first <see cref="Open(ReadOnlySpan{byte})"/> puts the content root of the panel in it. The
+/// element holds the content, the position, and the size. The manager reads the position and the size of the definition
+/// one time, at register.
+/// </para>
+/// <para>
+/// The guard rule: a binding handler must not create a window manager and must not open a window, because the binding
+/// pass holds a span over the child lists. A panel factory or an action map that runs inside the mode diff must not
+/// do this and must not register a window. Each such call throws <see cref="InvalidOperationException"/> before a
+/// change, also when the call would change nothing. Open the window from a command, an input handler, or the game loop.
+/// </para>
+/// <para>
+/// The build-time rule: the first <see cref="Open(ReadOnlySpan{byte})"/> of a window runs the factory of its panel, and
+/// the factory allocates. A game that wants no factory in a frame calls <see cref="PanelController.EnsureRoot"/> at
+/// build time. <see cref="Register(WindowDefinition)"/> also allocates, so use it at build time. An open of a window
+/// with a built root and a raise allocate nothing after warm-up.
+/// </para>
+/// <para>
+/// The manager runs on the UI thread and has no thread guard, as <see cref="UiManager"/> has none.
+/// </para>
+/// </remarks>
+public sealed class WindowManager
+{
+    /// <summary>The message of a null <see cref="CreateInfo.Ui"/>.</summary>
+    private const string NullUiMessage = "The Ui of the WindowManager.CreateInfo must not be null.";
+
+    /// <summary>The message of a call from a binding handler.</summary>
+    private const string BindingMessage =
+        "A binding handler must not create a window manager and must not open, close, or toggle a window.";
+
+    /// <summary>The message of a call inside the mode diff.</summary>
+    private const string ApplyingMessage = "A window manager must not change during the mode diff.";
+
+    /// <summary>The message of a <see langword="null"/> window definition.</summary>
+    private const string NullWindowMessage = "The window definition of Register must not be null.";
+
+    /// <summary>The message of a window name that the manager holds.</summary>
+    private const string DuplicateWindowMessage = "The manager already holds a window with this name.";
+
+    /// <summary>The message of a panel name of a window that the <see cref="UiManager"/> cannot resolve.</summary>
+    private const string UnknownPanelMessage = "A window names a panel that the UiManager has not registered.";
+
+    /// <summary>The message of a window name that the manager cannot resolve.</summary>
+    private const string UnknownWindowMessage = "No registered window holds the name.";
+
+    /// <summary>The class of the window layer.</summary>
+    private static readonly ClassId s_layerClass = ClassName.Intern("window-layer");
+
+    /// <summary>One registered window. It is a class, so an entry stays valid when an array grows.</summary>
+    private sealed class WindowEntry
+    {
+        /// <summary>The manager that holds the entry.</summary>
+        public required WindowManager Owner;
+
+        /// <summary>The definition of the window.</summary>
+        public required WindowDefinition Definition;
+
+        /// <summary>The controller of the content panel.</summary>
+        public required PanelController Panel;
+
+        /// <summary>The one element of the window.</summary>
+        public required WindowChrome Chrome;
+
+        /// <summary><see langword="true"/> while <see cref="_open"/> holds the entry.</summary>
+        public bool IsOpen;
+    }
+
+    /// <summary>
+    /// The one root of the manager. Its children are the shown windows of <see cref="_open"/>, in the same order.
+    /// </summary>
+    private readonly Element _layer;
+
+    /// <summary>The windows in the order of register.</summary>
+    private WindowEntry[] _entries = [];
+
+    /// <summary>The count of used entries.</summary>
+    private int _count;
+
+    /// <summary>
+    /// The open windows in stack order, the front window last. The array has the length of <see cref="_entries"/>, so
+    /// an open never grows it.
+    /// </summary>
+    private WindowEntry[] _open = [];
+
+    /// <summary>The count of open windows.</summary>
+    private int _openCount;
+
+    /// <summary>
+    /// Creates a window manager and adds the window layer to the context of the <see cref="UiManager"/>.
+    /// </summary>
+    /// <remarks>Each check comes before a change, so a rejected call adds no root.</remarks>
+    /// <param name="info">The create-info with the <see cref="UiManager"/>.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <see cref="CreateInfo.Ui"/> of <paramref name="info"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The <see cref="UiManager"/> already has a window manager, a binding handler runs, or the mode diff runs. See the
+    /// guard rule in the remarks of the class.
+    /// </exception>
+    public WindowManager(in CreateInfo info)
+    {
+        if (info.Ui is null)
+        {
+            throw new ArgumentNullException(nameof(info), NullUiMessage);
+        }
+
+        Ui = info.Ui;
+        ThrowIfBlocked();
+
+        _layer = new Element { IsPickable = false };
+        _layer.Classes.Add(s_layerClass);
+        _layer.OnPointerDownCapture = OnLayerPointerDown;
+
+        Ui.Attach(this);
+        Ui.Context.AddRoot(_layer);
+    }
+
+    /// <summary>Gets the manager of the panels, the layouts, and the modes.</summary>
+    public UiManager Ui { get; }
+
+    /// <summary>Gets the window layer. <see cref="UiManager"/> keeps its layout root below it.</summary>
+    internal Element Layer => _layer;
+
+    /// <summary>
+    /// Registers a window. The manager builds the element of the window, and the window starts closed.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Register the content panel with <see cref="UiManager.Register(PanelDefinition)"/> before the window. The call
+    /// runs no factory and changes no tree, so it is valid inside a binding handler.
+    /// </para>
+    /// <para>
+    /// The check rule: each check comes before a change. A rejected call leaves the name free, so the game can fix the
+    /// definition and call <c>Register</c> again.
+    /// </para>
+    /// <para>The call allocates. Use it at build time.</para>
+    /// </remarks>
+    /// <param name="window">The definition of the window. It must not be <see langword="null"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The mode diff runs.</exception>
+    /// <exception cref="ArgumentException">
+    /// The manager holds a window with the name of <paramref name="window"/>, or the <see cref="UiManager"/> holds no
+    /// panel with the panel name of <paramref name="window"/>. The <see cref="ArgumentException.ParamName"/> is
+    /// <c>window</c>.
+    /// </exception>
+    public void Register(WindowDefinition window)
+    {
+        if (window is null)
+        {
+            throw new ArgumentNullException(nameof(window), NullWindowMessage);
+        }
+
+        if (Ui.IsApplying)
+        {
+            throw new InvalidOperationException(ApplyingMessage);
+        }
+
+        if (Find(window.Name) is not null)
+        {
+            throw new ArgumentException(DuplicateWindowMessage, nameof(window));
+        }
+
+        int panel = Ui.FindPanel(window.Panel);
+        if (panel < 0)
+        {
+            throw new ArgumentException(UnknownPanelMessage, nameof(window));
+        }
+
+        // Nothing holds the element yet, so an exception of the build still changes nothing.
+        WindowChrome chrome = CreateChrome(window);
+
+        if (_count == _entries.Length)
+        {
+            int length = _count == 0 ? 4 : _count * 2;
+            Array.Resize(ref _entries, length);
+            Array.Resize(ref _open, length);
+        }
+
+        _entries[_count] = new WindowEntry
+        {
+            Owner = this,
+            Definition = window,
+            Panel = Ui.GetPanel(panel),
+            Chrome = chrome,
+        };
+        _count++;
+    }
+
+    /// <summary>Opens a window at the front. An open window comes to the front.</summary>
+    /// <remarks>
+    /// <para>
+    /// The first open builds the content root through <see cref="PanelController.EnsureRoot"/>. An exception of the
+    /// factory leaves the call with no wrap. The window then stays closed, and the next open tries again. The factory
+    /// can open or register another window.
+    /// </para>
+    /// <para>
+    /// The window joins the layer, so it starts no tween. The next <see cref="UiContext.Update(float)"/> gives it a
+    /// style and a layout. The call keeps <see cref="UiContext.FocusedElement"/>.
+    /// </para>
+    /// </remarks>
+    /// <param name="name">The UTF-8 name of a registered window.</param>
+    /// <exception cref="ArgumentException">
+    /// No registered window holds <paramref name="name"/>. The <see cref="ArgumentException.ParamName"/> is
+    /// <c>name</c>.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// A binding handler or the mode diff runs, the factory of the panel returned <see langword="null"/>, or the content
+    /// root is a root of a <see cref="UiContext"/>.
+    /// </exception>
+    public void Open(ReadOnlySpan<byte> name)
+    {
+        Open(GetEntry(name));
+    }
+
+    /// <summary>Tells whether a window is open.</summary>
+    /// <param name="name">The UTF-8 name of a registered window.</param>
+    /// <returns><see langword="true"/> when the window is open.</returns>
+    /// <exception cref="ArgumentException">
+    /// No registered window holds <paramref name="name"/>. The <see cref="ArgumentException.ParamName"/> is
+    /// <c>name</c>.
+    /// </exception>
+    public bool IsOpen(ReadOnlySpan<byte> name)
+    {
+        return GetEntry(name).IsOpen;
+    }
+
+    /// <summary>Tells whether a window is open and in the window layer now.</summary>
+    /// <param name="name">The UTF-8 name of a registered window.</param>
+    /// <returns><see langword="true"/> when the window layer holds the window.</returns>
+    /// <exception cref="ArgumentException">
+    /// No registered window holds <paramref name="name"/>. The <see cref="ArgumentException.ParamName"/> is
+    /// <c>name</c>.
+    /// </exception>
+    public bool IsShown(ReadOnlySpan<byte> name)
+    {
+        return ReferenceEquals(GetEntry(name).Chrome.Parent, _layer);
+    }
+
+    /// <summary>Gets the one element of a window.</summary>
+    /// <remarks>
+    /// The call gives the same element for the life of the manager, also while the window is closed. Use it to set a
+    /// report slot, such as <see cref="WindowChrome.Resized"/>, or to add a class. Do not add the element to a tree or
+    /// remove it from one, because the manager does this.
+    /// </remarks>
+    /// <param name="name">The UTF-8 name of a registered window.</param>
+    /// <returns>The element.</returns>
+    /// <exception cref="ArgumentException">
+    /// No registered window holds <paramref name="name"/>. The <see cref="ArgumentException.ParamName"/> is
+    /// <c>name</c>.
+    /// </exception>
+    public WindowChrome GetChrome(ReadOnlySpan<byte> name)
+    {
+        return GetEntry(name).Chrome;
+    }
+
+    /// <summary>Builds the element of a window from its definition.</summary>
+    /// <param name="window">The definition.</param>
+    /// <returns>The element, with no content and no parent.</returns>
+    private static WindowChrome CreateChrome(WindowDefinition window)
+    {
+        WindowChrome chrome = new(new WindowChrome.CreateInfo
+        {
+            LocalizedTitle = window.LocalizedTitle,
+            Position = window.DefaultPosition,
+
+            // A size of (0, 0) sets no inline size, so the sheet or the content gives the size.
+            Size = window.DefaultSize ?? default,
+            MinimumSize = window.MinimumSize,
+        })
+        {
+            Name = Encoding.UTF8.GetString(window.Name),
+            Resizable = window.Resizable,
+            Closable = window.Closable,
+        };
+
+        // SetTitle clears the localized title, so an empty text must not reach it.
+        if (!window.Title.IsEmpty)
+        {
+            chrome.SetTitle(window.Title);
+        }
+
+        return chrome;
+    }
+
+    /// <summary>Throws when a binding handler or the mode diff runs.</summary>
+    /// <exception cref="InvalidOperationException">A binding handler or the mode diff runs.</exception>
+    private void ThrowIfBlocked()
+    {
+        if (Ui.Context.IsBinding)
+        {
+            throw new InvalidOperationException(BindingMessage);
+        }
+
+        if (Ui.IsApplying)
+        {
+            throw new InvalidOperationException(ApplyingMessage);
+        }
+    }
+
+    /// <summary>Opens the window of an entry, or brings the open window to the front.</summary>
+    /// <param name="entry">The entry.</param>
+    private void Open(WindowEntry entry)
+    {
+        ThrowIfBlocked();
+        if (entry.IsOpen)
+        {
+            BringToFront(entry);
+            return;
+        }
+
+        // Game code can run here: the factory can open or register another window. Read no state of the stack before it.
+        entry.Chrome.Content = entry.Panel.EnsureRoot();
+
+        _open[_openCount] = entry;
+        _openCount++;
+        entry.IsOpen = true;
+        _layer.Children.Add(entry.Chrome);
+    }
+
+    /// <summary>
+    /// Moves an open window to the end of the stack and to the end of the layer. A window that the layer does not hold
+    /// moves in the stack only.
+    /// </summary>
+    /// <param name="entry">The entry. An entry that is not in the stack changes nothing.</param>
+    private void BringToFront(WindowEntry entry)
+    {
+        int index = 0;
+        while (index < _openCount && !ReferenceEquals(_open[index], entry))
+        {
+            index++;
+        }
+
+        if (index == _openCount)
+        {
+            return;
+        }
+
+        for (int i = index; i < _openCount - 1; i++)
+        {
+            _open[i] = _open[i + 1];
+        }
+
+        _open[_openCount - 1] = entry;
+
+        int child = _layer.Children.IndexOf(entry.Chrome);
+        if (child >= 0)
+        {
+            _layer.Children.Move(child, _layer.Children.Count - 1);
+        }
+    }
+
+    /// <summary>
+    /// Brings the window of a press to the front. The handler sits on the layer in the capture phase, so no handler
+    /// below it can stop the raise. It does not stop the event.
+    /// </summary>
+    /// <param name="e">The press.</param>
+    private void OnLayerPointerDown(ref PointerEvent e)
+    {
+        Element? element = e.Header.Target;
+        while (element is not null && !ReferenceEquals(element.Parent, _layer))
+        {
+            element = element.Parent;
+        }
+
+        if (element is WindowChrome chrome && Find(chrome) is { } entry)
+        {
+            BringToFront(entry);
+        }
+    }
+
+    /// <summary>Finds the entry of a window by name.</summary>
+    /// <param name="name">The UTF-8 name of the window.</param>
+    /// <returns>The entry.</returns>
+    /// <exception cref="ArgumentException">No registered window holds <paramref name="name"/>.</exception>
+    private WindowEntry GetEntry(ReadOnlySpan<byte> name)
+    {
+        return Find(name) ?? throw new ArgumentException(UnknownWindowMessage, nameof(name));
+    }
+
+    /// <summary>Finds the entry of a window by name.</summary>
+    /// <param name="name">The UTF-8 name of the window.</param>
+    /// <returns>The entry, or <see langword="null"/>.</returns>
+    private WindowEntry? Find(ReadOnlySpan<byte> name)
+    {
+        for (int i = 0; i < _count; i++)
+        {
+            if (_entries[i].Definition.Name.SequenceEqual(name))
+            {
+                return _entries[i];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Finds the entry of a window by its element.</summary>
+    /// <param name="chrome">The element.</param>
+    /// <returns>The entry, or <see langword="null"/>.</returns>
+    private WindowEntry? Find(WindowChrome chrome)
+    {
+        for (int i = 0; i < _count; i++)
+        {
+            if (ReferenceEquals(_entries[i].Chrome, chrome))
+            {
+                return _entries[i];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The create-info of a <see cref="WindowManager"/>.
+    /// </summary>
+    public struct CreateInfo
+    {
+        /// <summary>
+        /// The manager of the panels, the layouts, and the modes. It must not be <see langword="null"/>. The windows
+        /// take their content panels from it, and the window layer goes into its <see cref="UiManager.Context"/>.
+        /// </summary>
+        public required UiManager Ui;
+    }
+}

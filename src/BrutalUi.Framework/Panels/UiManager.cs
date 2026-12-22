@@ -25,7 +25,7 @@ namespace BrutalUi.Framework;
 /// </para>
 /// <para>
 /// The root rule: the manager adds and removes its layout roots only. The game does not add a layout root itself.
-/// A root that the game adds stays.
+/// A root that the game adds stays. A <see cref="WindowManager"/> adds one more root, the window layer.
 /// </para>
 /// <para>
 /// The layout-root rule of the action map: the layout factory sets <see cref="Element.IsPickable"/> to
@@ -52,7 +52,10 @@ namespace BrutalUi.Framework;
 /// unmounts each panel from the slots of the old layout, because the new slots are other elements. A layout root
 /// lives for the life of the manager, and a swap back adds the same root again.
 /// <see cref="UiContext.AddRoot(Element)"/> marks the full layout subtree for the style pass (the join rule of
-/// Core), so a swap restyles the layout.
+/// Core), so a swap restyles the layout. With a <see cref="WindowManager"/>, the new layout root goes below the window
+/// layer: it takes the index of the layer, and the layer and each root above it shift up by one. The windows take no
+/// join, so a swap restyles no window. When the game removed the layer from the context, the new layout root stays at
+/// the end.
 /// </para>
 /// <para>
 /// The map rule (A6): the diff calls <see cref="UiActionMap.Activate(UiContext)"/> on the map of the new mode, also
@@ -139,6 +142,10 @@ public sealed class UiManager
     /// <summary>The message of a register call or a <see cref="SetMode(ReadOnlySpan{byte})"/> call during the diff.</summary>
     private const string ApplyingMessage = "A register call and a SetMode call must not run during the mode diff.";
 
+    /// <summary>The message of a second window manager.</summary>
+    private const string SecondWindowManagerMessage =
+        "The UiManager already has a window manager. Create one WindowManager for each UiManager.";
+
     /// <summary>One registered panel: its controller, the slot that holds its root now, and the slot of the next mode.</summary>
     private struct PanelEntry
     {
@@ -223,6 +230,9 @@ public sealed class UiManager
 
     /// <summary><see langword="true"/> while <see cref="Apply"/> runs the diff. A register call, a <see cref="SetMode(ReadOnlySpan{byte})"/> call, and a back step then throw.</summary>
     private bool _applying;
+
+    /// <summary>The window manager of this manager, or <see langword="null"/> when none exists.</summary>
+    private WindowManager? _windows;
 
     /// <summary>
     /// Creates a manager that writes the before-update slot of a context.
@@ -536,6 +546,26 @@ public sealed class UiManager
     internal bool IsApplying => _applying;
 
     /// <summary>
+    /// Stores the one window manager of this manager. The constructor of <see cref="WindowManager"/> calls it.
+    /// </summary>
+    /// <param name="windows">The window manager.</param>
+    /// <exception cref="InvalidOperationException">The manager already has a window manager.</exception>
+    internal void Attach(WindowManager windows)
+    {
+        if (_windows is not null)
+        {
+            throw new InvalidOperationException(SecondWindowManagerMessage);
+        }
+
+        _windows = windows;
+    }
+
+    /// <summary>Gets the controller of a panel.</summary>
+    /// <param name="panel">The index of the panel entry, from <see cref="FindPanel"/>.</param>
+    /// <returns>The controller.</returns>
+    internal PanelController GetPanel(int panel) => _panels[panel].Controller;
+
+    /// <summary>
     /// Counts the panels of a mode over all its slots.
     /// </summary>
     /// <param name="mode">The definition of the mode.</param>
@@ -606,7 +636,7 @@ public sealed class UiManager
     /// <summary>Finds the index of a panel by name.</summary>
     /// <param name="name">The UTF-8 name of the panel.</param>
     /// <returns>The index of the panel entry, or -1.</returns>
-    private int FindPanel(ReadOnlySpan<byte> name)
+    internal int FindPanel(ReadOnlySpan<byte> name)
     {
         for (int i = 0; i < _panelCount; i++)
         {
@@ -704,6 +734,7 @@ public sealed class UiManager
                 }
 
                 Context.AddRoot(_layouts[target.Layout].Root);
+                PlaceBelowWindows();
                 _shown = target.Layout;
             }
 
@@ -741,6 +772,25 @@ public sealed class UiManager
         finally
         {
             _applying = false;
+        }
+    }
+
+    /// <summary>
+    /// Moves the last root, the layout root that the diff added, to the index of the window layer. The layer and each
+    /// root above it shift up by one. With no window manager, and with no layer in the context, the call changes
+    /// nothing.
+    /// </summary>
+    private void PlaceBelowWindows()
+    {
+        ReadOnlySpan<Element> roots = Context.Roots;
+        for (int i = 0; _windows is not null && i < roots.Length - 1; i++)
+        {
+            if (ReferenceEquals(roots[i], _windows.Layer))
+            {
+                // The code does not read the span after the move.
+                Context.MoveRoot(roots.Length - 1, i);
+                return;
+            }
         }
     }
 
