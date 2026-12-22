@@ -39,6 +39,7 @@ public sealed class EightTypeTreeTests
           <ui:TextField name="player" capacity="8" text="abc" />
           <ui:ScrollView name="list" scroll-speed="60" scroll-offset="0 30" />
           <ui:Image name="icon" texture="icon" uv="0 0 0.5 0.5" tint="#ff000080" scale-mode="scale-to-fit" />
+          <ui:WindowChrome name="bag" title="Bag" closable="false" position="40 60" />
         </ui:Element>
         """u8;
 
@@ -55,6 +56,7 @@ public sealed class EightTypeTreeTests
           <ui:TextField text="abc" capacity="8" name="player" />
           <ui:ScrollView scroll-offset="0 30" scroll-speed="60" name="list" />
           <ui:Image scale-mode="scale-to-fit" tint="#ff000080" uv="0 0 0.5 0.5" texture="icon" name="icon" />
+          <ui:WindowChrome position="40 60" closable="false" title="Bag" name="bag" />
         </ui:Element>
         """u8;
 
@@ -101,6 +103,7 @@ public sealed class EightTypeTreeTests
             .Child(new Slider(new Slider.CreateInfo { Maximum = 10f }).Name("level").Range(0f, 10f, 1f).Value(7f))
             .Child(new TextField(new TextField.CreateInfo { Capacity = 8 }).Name("player").Text("abc"u8))
             .Child(new ScrollView(new ScrollView.CreateInfo { ScrollSpeed = 60f }).Name("list").ScrollOffset(new float2(0f, 30f)))
-            .Child(new Image(new Image.CreateInfo { Texture = Icon }).Name("icon").Uv(new float4(0f, 0f, 0.5f, 0.5f)).Tint(Tint).ScaleMode(ImageScaleMode.ScaleToFit));
+            .Child(new Image(new Image.CreateInfo { Texture = Icon }).Name("icon").Uv(new float4(0f, 0f, 0.5f, 0.5f)).Tint(Tint).ScaleMode(ImageScaleMode.ScaleToFit))
+            .Child(new WindowChrome(new WindowChrome.CreateInfo { Title = "Bag", Position = new float2(40f, 60f) }) { Closable = false }.Name("bag"));
     }
 }

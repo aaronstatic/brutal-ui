@@ -1,8 +1,8 @@
 # windows/window-chrome - Context & Decisions
 
-**Last Updated:** 2026-12-22 08:48
-**Current Phase:** Phase 3 - The Window Reports and Takes a Title
-**Status:** 🟢 Phase 3 check PASS, Demo MANUAL
+**Last Updated:** 2026-12-22 10:02
+**Current Phase:** Phase 4 - The XML Form
+**Status:** 🟢 Phase 4 check PASS, Demo PASS. All 25 tasks are done. `/update-feature` and the merge stay for the coordinator.
 
 ---
 
@@ -18,10 +18,14 @@
 - ✅ Task 3.1 to 3.4 (Phase 3, Group 1): the `Moved` and `CloseRequested` slots with the cached close handler, the disabled window rule, the three `SetTitle` overloads, and the builder methods. Suite: 3268 total, 0 failed, 3 skipped (the same counts as the baseline; the group adds no tests).
 - ✅ Task 3.8, 3.5, 3.6, and 3.7 (Phase 3, Group 2): the `Closable` property, `WindowReportTests` (13 tests) with the close click and the two delegates in the `WindowAllocationTests` step, the `WindowChrome` case in `TreeCompare` with the builder-test additions, the demo close handler, and the docs. Suite: 3282 total, 0 failed, 3 skipped (+14).
 - Phase 3 check: PASS, Demo MANUAL
+- ✅ Task 4.1 and 4.2 (Phase 4, Group 1): the content-child rule in the loader (`ContentSetter`, `ElementTypeInfo.SetContent`, the `Register` leaf check, and the frame, step 2, and `Attach` of `TemplateReader`) and the `ContentProperty` plumbing in the generator (attribute, read, check with the two BRUTALUI0006 causes, model, and writer line). No type gets a content property yet, so both paths stay inert. Suite: 3282 total, 0 failed, 3 skipped - the same counts as the baseline (the group adds no tests), and the gauge output test passes with no edit.
+- ✅ Task 4.3 and 4.4 (Phase 4, Group 2): `WindowChromeDeclaration` in `BuiltInElements.cs` with the two title create rows and the `ContentProperty` marker, and `TryReadText` with the attribute names as parameters. New `WindowTemplateTests` (8 tests) plus rows in the five named classes and the two generator classes. Suite: 3299 total, 0 failed, 3 skipped (+17).
+- ✅ Task 4.5 (Phase 4, Group 3): `technical-design.md` sections 10, 11, 14, and 16 (Decision 28) and the three `CHANGELOG.md` bullets. `scripts/test-linux.sh` passed every step to `package` and stopped at `gpu` for the recorded driver mismatch (Decision 8); the lavapipe smoke equals the Decision 8 counts with 0 bytes. Suite: 3299 total, 0 failed, 3 skipped.
+- Phase 4 check: PASS, Demo PASS
 
 **What's Next:**
-- 📋 Phase 4 - The XML Form: the last phase, after `/update-feature` closes this one.
-- 📋 A person drags the demo window on a real display and clicks the close button (acceptance A4 of the brief; Phases 1 to 3 demos).
+- 📋 `/update-feature windows/window-chrome`, then the coordinator copies the Needs Human Verification lines to `human-testing.md` after the merge into the epic branch.
+- 📋 A person drags the demo window on a real display and clicks the close button (acceptance A4 of the brief; Phases 1 to 3 demos), and repeats `scripts/test-linux.sh` after the nvidia driver reload.
 
 **Blockers:**
 - None open. The `change medium` `Closable` line (inbox 2026-12-22 07:00) is settled: the user answered at 08:12 to build the `Closable` property in Phase 3 (new task 3.8) and put the `closable` attribute into Phase 4 (tasks 4.3 and 4.4). The plan is edited (Decision 19), and both inbox lines are done.
@@ -171,6 +175,42 @@
 **Decision:** Each step pushes a press and a release at `OverClose` after its first `Update` and before the bar press: 6 events, 2 `Moved` calls (the inside move and the clamped move), and 1 `CloseRequested` call per step. `BuildScene` wires the two delegates with lambdas that only add to fields of the scene. `TheMeasuredBodyDoesRealWork` asserts the counts (4 and 2 for two steps), so the delegates provably ran in the measure.
 **Impact:** The gate still reads 0 bytes with both delegates set (3 tests pass).
 
+### Decision 23: The reader frame holds the registered type and a mutable child flag
+**Date:** 2026-12-22
+**Context:** Task 4.1 needs the parent's `SetContent` and a per-parent `HasChild` flag inside `ReadElement`. The frame was a `Stack<(Element?, string, bool)>` of parent, type name, and leaf flag.
+**Decision:** The frame becomes `Stack<(Element? Parent, RegisteredType? Type, bool HasChild)>`. The leaf check reads `Type is { IsLeaf: true }` and names the parent through `Type.Name`, so the leaf message keeps its text. The failed frame pushes `(null, null, false)`, which keeps the old no-check behavior under a failed element. Step 2 sets `HasChild` with a pop and push, before the type lookup, so the first child takes the content slot also when it faults as an unknown element or in the factory. A child outside the namespace faults at step 1 and does not take the slot. `Attach` calls `SetContent(parent, element)` when the parent type has a setter, and `parent.Children.Add(element)` otherwise.
+**Impact:** `BuiltInRowListTests` and `TemplateErrorTests` pass with no edit: no type has a setter yet, so every new path is inert and no existing message changes.
+
+### Decision 24: The generated SetContent line follows the IsLeaf line, and the model gains one field
+**Date:** 2026-12-22
+**Context:** Task 4.2 needs the content property name to reach the writer. `ElementModel` is a positional record with one construction site.
+**Decision:** `ElementModel` gains `string? ContentProperty` right after `IsLeaf` (the two fields hold the child policy). The writer emits, only when the model has a name: `SetContent = static (global::BrutalUi.Core.Element element, global::BrutalUi.Core.Element content) => (({TargetType})element).{Name} = content,` after the `IsLeaf` line, matching the plan section word for word. `ReadNamedArguments` reads `ContentProperty` as a `string?` next to `IsLeaf` and `Target`.
+**Impact:** The output of every type without the argument stays byte-identical, so `TheGaugeSampleGivesTheExpectedSource` passes with no edit. Task 4.4 pins the line for a type that has one.
+
+### Decision 25: The ContentProperty check reports BRUTALUI0006 with the class name as argument one
+**Date:** 2026-12-22
+**Context:** Task 4.2 gives two fault causes but not the message argument. Every existing BRUTALUI0006 cause uses `classSymbol.ToDisplayString(MessageFormat)` on the class name token.
+**Decision:** `CheckContentProperty` runs after `CheckElementType`, before the factory checks, and reuses `IsInit`. A `null` `ContentProperty` passes with no work. A leaf with a `ContentProperty` gets the cause `it is a leaf and has a ContentProperty` and no property walk (it matches the runtime `Register` throw, which also rejects the pair). Otherwise `FindContentProperty` walks the base types for the ordinal name and refuses a static property, an indexer, a non-public property or setter, an `init` setter, and a property type other than exactly `BrutalUi.Core.Element` (`IsCoreType`; a derived type would not compile in the generated cast-and-assign lambda). One cause with the class name goes into `'{0}' is not a valid element type: {1}.`
+**Impact:** Verified outside the repo with a generated-code smoke: both faults land on the class name with the plan texts verbatim, and a `Target` form emits the `SetContent` line. Task 4.4 pins them in `RowAndTypeDiagnosticTests`.
+
+### Decision 26: `TryReadText` takes the attribute names, and the message noun drops the `-key` suffix
+**Date:** 2026-12-22
+**Context:** Task 4.3 gives `TryReadText` the two attribute names as parameters. The existing empty-key message says "empty text key", and `TemplateErrorTests` pins only kinds and positions, not that text.
+**Decision:** The helper reads `textAttribute` and `keyAttribute` by name. The message noun is the key attribute without its `-key` suffix, so `"text-key"` keeps "'' is an empty text key. Write a key with one or more characters." word-identical, and `"title-key"` gives "'' is an empty title key. Write a key with one or more characters." The noun fallback for a key name that does not end in `-key` is the whole name.
+**Impact:** `Label`, `Button`, and `TextField` pass `"text"` and `"text-key"` and change nothing in their faults. The window factory passes `"title"` and `"title-key"`. `WindowTemplateTests.AnEmptyTitleKeyGivesInvalidValue` pins the new message word for word at the attribute position.
+
+### Decision 27: The window row list puts the create rows before the set rows
+**Date:** 2026-12-22
+**Context:** The group-2 brief states the pinned list as `name, class, pickable, focusable, closable, title, title-key, position`. The `ElementSourceWriter` writes the create rows of the factory first, then the set rows from `WalkProperties` in declaration order (`Closable` before `Position` in `WindowChrome.cs`), and `BuiltInRowListTests` states the same rule in its remarks ("the create rows first, in the order of the factory attributes, and then the set rows"). `TheCreateRowsComeBeforeTheSetRows` in `GeneratorOutputTests` pins that order.
+**Decision:** Pin the list the generator writes: `name, class, pickable, focusable, title, title-key, closable, position`. The brief's order interleaves the set row `closable` between the base rows and the create rows, which no part of the writer produces.
+**Impact:** `TheRowsOfWindowChromeStayTheSame` passes, and the rule stated in the file and the plan "The Rules" stays the one source of truth. The set rows keep declaration order, so a reorder of `Closable` and `Position` in `WindowChrome.cs` fails this test on purpose.
+
+### Decision 28: The doc pass states the shipped rule, not the plan wording
+**Date:** 2026-12-22
+**Context:** Task 4.5 finished `docs/technical-design.md` and `CHANGELOG.md`. Two texts were older than the shipped code: section 10 still put `WindowChrome` in the Framework table, and the section 14 gate text for the twenty-fourth gate did not hold the close click that Decision 22 added (task 3.7 edited only sections 5 and 11).
+**Decision:** Section 10: the row reads `WindowManager`, `WindowPersistence` and the "Chrome is an element" clause is gone; no section 10 line names `WindowChrome`. Section 11: the loader block gains `ElementTypeInfo.SetContent` and the `ContentSetter` delegate; the element table gains the `WindowChrome` row (leaf `no`, the `title`/`title-key` create rows, the `closable`/`position` set rows); a new **The content child.** paragraph states the general rule with the shipped second-child message verbatim; the `UnexpectedChild` error row names the second-child cause; `Register`'s check list names the leaf-and-setter rule; the generator text states the `ContentProperty` named argument, its checks, and the generated `SetContent` line (declaration order: after the `IsLeaf` line); the `BRUTALUI0006` row holds the two new causes. The A4 bullet gained a `title-key` line with the "empty title key" message noun of Decision 26. Section 14: the gate text now holds the close click and the `Moved` and `CloseRequested` counts of Decision 22, and two new bullets name every new test class with its solo-run count: `WindowDragTests` 9, `WindowPartsTests` 9, `WindowClampTests` 44, `WindowReportTests` 13, `WindowTemplateTests` 8, `BuiltInRowListTests` 9, `BuiltInTypeTests` 13, `EightTypeTreeTests` 2, `CustomTypeTests` 9, `GeneratorOutputTests` 9, `RowAndTypeDiagnosticTests` 4, and the untouched `TemplateErrorTests` 12, with the suite total 3299 (0 failed, 3 skipped). `CHANGELOG.md`: three bullets under `### Added` of `## [Unreleased]`: the Core element, the template form, and the HelloPanel `--window` demo. Section 16 states that `WindowChrome` is in Core, and the stale phase 6 line "Window dragging lands with the window manager in phase 4" now reads "landed with `WindowChrome` in Core".
+**Impact:** Definition of Done I3 holds: section 10 names no `WindowChrome`, and sections 5, 6, 11, 14, and 16 describe the feature. The doc-only edits changed no test, and the gate run that followed proves the state.
+
 ---
 
 ## Gotchas & Learnings
@@ -197,6 +237,7 @@
 - [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --window`, drags the window by its title bar, and sees it follow the pointer.
 - [ ] Phase 2 demo: a person runs HelloPanel with `--window`, drags the window past each edge of the screen, and still sees the full height of the title bar and a part to grab.
 - [ ] Phase 3 demo: a person runs HelloPanel with `--window`, clicks the close button, and sees the window go away, because the sample handles `CloseRequested`.
+- [ ] Phase 4 demo: a developer runs `WindowTemplateTests` and sees that a `<ui:WindowChrome>` template with one child equals the C# tree.
 
 ---
 
@@ -270,3 +311,31 @@ Phase work can start with the plan as it stands. A person can change each of the
 - Guards passed: the Phase 3 change set equals the twelve planned files plus the four feature docs; no diff for `Layout/`, the hot paths, any `.csproj`, or `Directory.Packages.props`; the usage guard prints the usage line with exit 2; the `--window` launch check runs to the xvfb timeout on lavapipe with a clean output.
 - Inbox part 5: no open line. The two `change medium` `Closable` lines are done (Decision 19). No `bug` line and no fix round ran; the first verification passed.
 - Demo line added to Needs Human Verification above; `human-testing.md` stays for the coordinator after the merge.
+
+### 2026-12-22 09:02 (Phase 4, Group 1 build)
+- Worked tasks 4.1 and 4.2: `ContentSetter` and `ElementTypeInfo.SetContent` with the copy into `RegisteredType`, the leaf-and-setter throw in `TemplateLoader.Register`, the frame/step 2/`Attach` changes in `TemplateReader` (Decision 23), and the `ContentProperty` attribute, read, model, writer line, and two BRUTALUI0006 causes in the generator (Decision 24, Decision 25).
+- Gate: `dotnet build brutal-ui.sln` gives 0 warnings, 0 errors. `dotnet test --solution brutal-ui.sln` gives total 3282, failed 0, succeeded 3279, skipped 3 - the baseline counts (the group adds no tests). `--filter-class '*GeneratorOutputTests'` gives 8 total, 0 failed, so `TheGaugeSampleGivesTheExpectedSource` needs no edit.
+- Smoke, outside the repo (two throwaway projects under `/tmp/opencode`, deleted after the run): a registered type with a `SetContent` setter put its one child into the content, gave `UnexpectedChild` twice with the exact second-child message for a second and a third child, counted a bad first child, attached a grandchild to `Children`, threw `ArgumentException` for a leaf with a setter, and let an outside-namespace first child pass the slot to the next child. A declaration-form type with `ContentProperty = nameof(Holder.Content)` compiled to the plan's `SetContent` line, and the two fault samples each gave BRUTALUI0006 on the class name with the plan cause text.
+- `git status` shows exactly the nine files of the brief. No test file, no `BuiltInElements.cs`, and no doc outside the two feature docs changed.
+
+### 2026-12-22 09:25 (Phase 4, Group 2 build)
+- Worked tasks 4.3 and 4.4: `WindowChromeDeclaration` in `BuiltInElements.cs` (the marker with `Target` and `ContentProperty = nameof(WindowChrome.Content)`, the factory with the `title` and `title-key` create rows, the "eight" comments to "nine"), `TryReadText` with the attribute names as parameters (Decision 26), and the window row-list pins (Decision 27).
+- New `WindowTemplateTests.cs` (8 tests): the XML window equals the C# window with `title`, `position`, `closable`, and one child (the phase Demo proof); `title-key` gives the `LocalizedTitle`; the child sits in `Content` and not in `Children`; no child gives no content; a second and a third child each give one `UnexpectedChild` at their own position with the Group 1 message word-identical; a bad first child (`ui:Ghost`) still takes the slot; an empty `title-key` gives `InvalidValue`.
+- Rows added: `BuiltInRowListTests` (window list + its own content-child test, because `AssertTakesAChild` counts the direct children, which are the two built parts); `BuiltInTypeTests` (four tests: `title`, `title-key`, `closable`, `position`, with the plain-window defaults); `EightTypeTreeTests` (a window with `name`, `title`, `closable`, `position` in both templates and in the C# tree; file and method names kept); `CustomTypeTests` (a game `Holder` type with `SetContent` loads one child into the setter and rejects a second; a leaf with a setter gives the `Register` fault); `GeneratorOutputTests` (the `SetContent` line follows the `IsLeaf` line); `RowAndTypeDiagnosticTests` (the two BRUTALUI0006 causes on the class names).
+- Gate: `dotnet build brutal-ui.sln` 0 warnings, 0 errors. `dotnet test --solution brutal-ui.sln` total 3299, failed 0, succeeded 3296, skipped 3 (baseline 3282, +17). Solo: `*WindowTemplateTests` 8/8, `*BuiltInRowListTests` 9/9, `*BuiltInTypeTests` 13/13, `*EightTypeTreeTests` 2/2, `*CustomTypeTests` 9/9, `*TemplateErrorTests` 12/12 (no edit needed: no pinned message or position shifted), `*GeneratorOutputTests` 9/9, `*RowAndTypeDiagnosticTests` 4/4.
+- Note: `src/BrutalUi.Markup/obj/Debug/net10.0/generated/BrutalUiMarkupTemplateElements.g.cs` on disk is a stale dump from the element-generator phase (`EmitCompilerGeneratedFiles` is off), so the new table was verified through the loader tests and the `#US` string heap of the built DLL.
+
+### 2026-12-22 09:55 (Phase 4, Group 3 build)
+- Worked task 4.5: the doc pass of Decision 28 over `docs/technical-design.md` (sections 10, 11, 14, 16) and the three `windows/window-chrome` bullets in `## [Unreleased]` of `CHANGELOG.md`. No code file changed.
+- Solo class runs (`--filter-class`, each `failed: 0`): Core `WindowDragTests` 9, `WindowPartsTests` 9, `WindowClampTests` 44, `WindowReportTests` 13, `WindowAllocationTests` 3; Markup `WindowTemplateTests` 8, `BuiltInRowListTests` 9, `BuiltInTypeTests` 13, `EightTypeTreeTests` 2, `CustomTypeTests` 9, `TemplateErrorTests` 12; Generators `GeneratorOutputTests` 9, `RowAndTypeDiagnosticTests` 4.
+- Gate: `dotnet build brutal-ui.sln` 0 warnings, 0 errors. `scripts/test-linux.sh` passed preflight, build, test (total 3299, succeeded 3296, failed 0, skipped 3), pack, package-restore, and package (`package-test: PASS Gauge level 0.5`), then failed at the `gpu` step with the recorded environment reason (kernel module 595.99.02 against user space 595.112.07, Decision 8), exit 1. No other step faulted.
+- Smoke in the Decision 8 form (`xvfb-run -a env VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --frames 120`): exit 0, `120 frames rendered`, `bytes after warm-up: Update and Draw 0`, and every deterministic count equal to the earlier runs.
+- A person must repeat `scripts/test-linux.sh` after the driver reload, so the `gpu`, `loader`, and nvidia `smoke` steps run on this host.
+- Task 4.5 is done; the feature's 25 tasks are complete. The three Demo lines in Needs Human Verification and the open questions O1 to O5 stay for a person.
+
+### 2026-12-22 10:02 (Phase 4 check)
+- The verifier returned PASS with Demo PASS, and changed no file. Build 0 warnings, 0 errors. `dotnet test --solution brutal-ui.sln`: total 3299, failed 0, succeeded 3296, skipped 3 - no flake.
+- Solo classes, all 0 failed: `WindowTemplateTests` 8/8 (the Demo run, with `TheXmlWindowEqualsTheCSharpWindow`), `BuiltInRowListTests` 9/9, `BuiltInTypeTests` 13/13, `EightTypeTreeTests` 2/2, `CustomTypeTests` 9/9, `TemplateErrorTests` 12/12 (no edit), `GeneratorOutputTests` 9/9 (so `TheGaugeSampleGivesTheExpectedSource` needed no edit), `RowAndTypeDiagnosticTests` 4/4.
+- Guards passed: the change set equals the ten src files, seven test files, the two project docs, and the two feature docs; no diff under `src/BrutalUi.Core`, Framework, ImGui, Glfw, or samples, and none for any `.csproj` or `Directory.Packages.props` since the base. The window row-order pin was checked against live generator output (Decision 27). Docs guards pass: section 10 names no `WindowChrome` row, section 16 states Core, and `CHANGELOG.md` names the feature.
+- `scripts/test-linux.sh` passed preflight, build, test, pack, package-restore, and package, then stopped at `gpu` for the recorded driver mismatch (Decision 8, a person repeats it after the reload). The lavapipe smoke stand-in gives 120 frames, Update and Draw 0 bytes, and the Decision 8 widget counts, exit 0.
+- The first verification passed: no fix round ran and no `bug` line opened. The inbox has no open line. The Demo is machine-checked; its line was still added to Needs Human Verification, and `human-testing.md` stays for the coordinator after the merge.

@@ -165,6 +165,35 @@ public sealed class GeneratorOutputTests
         Assert.True(setRow > createRow, $"set row ({setRow}) must follow the create row ({createRow}).");
     }
 
+    /// <summary>A type with a <c>ContentProperty</c> gets one <c>SetContent</c> line that casts and assigns the
+    /// named property. The line follows the <c>IsLeaf</c> line, as the plan states.</summary>
+    [Fact]
+    public void ATypeWithAContentPropertyWritesTheSetContentLine()
+    {
+        GeneratorRun run = GeneratorHarness.Run("""
+            using BrutalUi.Core;
+            using BrutalUi.Markup;
+
+            namespace Sample;
+
+            [TemplateElement("Holder", ContentProperty = nameof(Holder.Body))]
+            internal sealed class Holder : Element
+            {
+                public Element? Body { get; set; }
+            }
+            """);
+        Assert.Empty(run.Diagnostics);
+        Assert.Empty(run.CompilationDiagnostics);
+        string text = Assert.Single(run.GeneratedTexts).Value;
+        Assert.Contains(
+            "SetContent = static (global::BrutalUi.Core.Element element, global::BrutalUi.Core.Element content) => ((global::Sample.Holder)element).Body = content,",
+            text);
+        int isLeaf = text.IndexOf("IsLeaf = false,", StringComparison.Ordinal);
+        int setContent = text.IndexOf("SetContent = static", StringComparison.Ordinal);
+        Assert.True(isLeaf >= 0, "IsLeaf line missing");
+        Assert.True(setContent > isLeaf, $"SetContent line ({setContent}) must follow the IsLeaf line ({isLeaf}).");
+    }
+
     /// <summary>An assembly with no marked type gets no source.</summary>
     [Fact]
     public void AnAssemblyWithNoMarkedTypeGetsNoSource()

@@ -190,7 +190,7 @@ public sealed partial class TemplateElementGenerator : IIncrementalGenerator
         LocationInfo? typeLocation = LocationInfo.From(classSyntax.Identifier.GetLocation());
         var faults = ImmutableArray.CreateBuilder<DiagnosticInfo>();
 
-        (bool isLeaf, INamedTypeSymbol? target) = ReadNamedArguments(attribute);
+        (bool isLeaf, INamedTypeSymbol? target, string? contentProperty) = ReadNamedArguments(attribute);
 
         // A type that breaks The element type gets BRUTALUI0006 and no further checks.
         if (!CheckElementType(faults, classSymbol, target, xmlName, typeLocation))
@@ -199,6 +199,13 @@ public sealed partial class TemplateElementGenerator : IIncrementalGenerator
         }
 
         INamedTypeSymbol elementType = target ?? classSymbol;
+
+        // A bad content property gets BRUTALUI0006 and no further checks.
+        if (!CheckContentProperty(faults, classSymbol, elementType, isLeaf, contentProperty, typeLocation))
+        {
+            return new ElementResult(null, new EquatableArray<DiagnosticInfo>(faults.ToImmutable()), nameLocation, typeName);
+        }
+
         var createSources = new List<RowSource>();
         if (!CheckCreate(faults, classSymbol, elementType, typeLocation, ct, createSources,
             out string? factoryCall, out EquatableArray<CreateRowModel> createRows))
@@ -218,6 +225,7 @@ public sealed partial class TemplateElementGenerator : IIncrementalGenerator
         ElementModel model = new(
             xmlName,
             isLeaf,
+            contentProperty,
             elementType.ToDisplayString(GlobalFormat),
             factoryCall,
             createRows,

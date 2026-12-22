@@ -160,6 +160,8 @@ internal sealed record SetRowModel(
 /// <summary>One marked element type, cached as a value.</summary>
 /// <param name="XmlName">The XML name of the element.</param>
 /// <param name="IsLeaf"><see langword="true"/> when the element rejects children.</param>
+/// <param name="ContentProperty">The CLR name of the content property, or <see langword="null"/> when the type has
+/// no content child.</param>
 /// <param name="TargetType">The global name of the target type, with <c>global::</c>.</param>
 /// <param name="FactoryCall">The global call of the factory, without arguments, for example
 /// <c>global::Ns.Meter.Create</c>. <see langword="null"/> when the generator writes the no-parameter constructor
@@ -169,6 +171,7 @@ internal sealed record SetRowModel(
 internal sealed record ElementModel(
     string XmlName,
     bool IsLeaf,
+    string? ContentProperty,
     string TargetType,
     string? FactoryCall,
     EquatableArray<CreateRowModel> CreateRows,

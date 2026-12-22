@@ -1,7 +1,7 @@
 # windows/window-chrome - Task Checklist
 
-**Last Updated:** 2026-12-22 08:41
-**Progress:** 20/25 tasks complete (80%)
+**Last Updated:** 2026-12-22 09:55
+**Progress:** 25/25 tasks complete (100%)
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`. A file name with no path is a test file in the folder of the section "File Tree".
 
@@ -129,32 +129,32 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
-## Phase 4: The XML Form (0/5 complete)
+## Phase 4: The XML Form (5/5 complete)
 
 **Demo:** a developer runs `WindowTemplateTests` and sees that a `<ui:WindowChrome>` template with one child equals the C# tree.
 **Needs:** Phase 1 and Phase 3
 
-- [ ] **4.1 Add the content child rule to the loader**
+- [x] **4.1 Add the content child rule to the loader**
   - Description: Add `ContentSetter` and `SetContent` to `ElementTypeInfo.cs`, and copy the setter into `RegisteredType`. Add the leaf check to `TemplateLoader.Register`. Change the frame, step 2, and `Attach` of `TemplateReader` by "The Content Child in a Template". The message: `'{child}' is a second child of {parent}, and {parent} takes one child. Remove it, or put both children into one Element.`
   - File(s): `src/BrutalUi.Markup/Template/ElementTypeInfo.cs`, `src/BrutalUi.Markup/Template/TemplateLoader.cs`, `src/BrutalUi.Markup/Template/TemplateReader.cs`, `src/BrutalUi.Markup/Template/TemplateReader.Elements.cs`
   - Estimate: 9 steps
 
-- [ ] **4.2 Add ContentProperty to the generator**
+- [x] **4.2 Add ContentProperty to the generator**
   - Description: Add `ContentProperty` to `TemplateElementAttribute`, to `ReadNamedArguments`, and to `ElementModel`. Write the `SetContent` line only for a type that has one, so the output of each other type stays the same. A fault gives the existing `BRUTALUI0006` on the class name, with one of two causes: `the ContentProperty '{name}' is not a public settable property of type Element`, or `it is a leaf and has a ContentProperty`. The check walks the base types, and it refuses a static property, an indexer, and an `init` accessor (reuse `IsInit`).
   - File(s): `src/BrutalUi.Markup/Template/TemplateElementAttribute.cs`, `src/BrutalUi.Generators/TemplateElementGenerator.cs`, `src/BrutalUi.Generators/TemplateElementGenerator.Checks.cs`, `src/BrutalUi.Generators/Models.cs`, `src/BrutalUi.Generators/ElementSourceWriter.cs`
   - Estimate: 9 steps
 
-- [ ] **4.3 Declare WindowChrome as a built-in type**
+- [x] **4.3 Declare WindowChrome as a built-in type**
   - Description: Add `WindowChromeDeclaration` to `BuiltInElements.cs` with the create rows `title` and `title-key`. Give `TryReadText` the two attribute names as parameters. The generator writes the set rows `position` and `closable` from the properties. `Content`, `Moved`, and `CloseRequested` give no row, because no read supports their types. Change "eight" to "nine" in the comments.
   - File(s): `src/BrutalUi.Markup/Template/BuiltInElements.cs`
   - Estimate: 4 steps
 
-- [ ] **4.4 Write the template tests and extend the existing ones**
+- [x] **4.4 Write the template tests and extend the existing ones**
   - Description: Write `WindowTemplateTests.cs`: the C# tree equals the XML tree with `title`, `position`, `closable`, and one child, `title-key` gives a `LocalizedTitle`, the child is `Content`, a window with no child has no content, a second and a third child each give one `UnexpectedChild` at their position, a bad first child still counts, and an empty `title-key` gives `InvalidValue`. Add these rows to the existing tests. `BuiltInRowListTests`: the row list `name, class, pickable, focusable, closable, title, title-key, position`, with its own child test, because `AssertTakesAChild` counts the direct children. `BuiltInTypeTests`: one test for each window row. `EightTypeTreeTests`: a window in both templates and in the C# tree. `CustomTypeTests`: a game type with `SetContent`, and the leaf fault. `GeneratorOutputTests`: the `SetContent` line. `RowAndTypeDiagnosticTests`: the two faults.
   - File(s): `tests/BrutalUi.Markup.Tests/Template/WindowTemplateTests.cs`, `tests/BrutalUi.Markup.Tests/Template/BuiltInTypeTests.cs`, `tests/BrutalUi.Markup.Tests/Template/EightTypeTreeTests.cs`, `tests/BrutalUi.Markup.Tests/Template/CustomTypeTests.cs`, `tests/BrutalUi.Markup.Tests/Generated/BuiltInRowListTests.cs`, `tests/BrutalUi.Generators.Tests/GeneratorOutputTests.cs`, `tests/BrutalUi.Generators.Tests/RowAndTypeDiagnosticTests.cs`
   - Estimate: 15 steps
 
-- [ ] **4.5 Finish the docs and run the full gate**
+- [x] **4.5 Finish the docs and run the full gate**
   - Description: Finish `docs/technical-design.md`. Section 10: remove `WindowChrome` and "Chrome is an element" from the Framework table. Section 11: `SetContent`, the element table, the `UnexpectedChild` row, `ContentProperty`, and the `BRUTALUI0006` row. Section 16: state that `WindowChrome` is in Core. Section 14: the new test classes. Add the feature to `## [Unreleased]` of `CHANGELOG.md`. Run `scripts/test-linux.sh`.
   - File(s): `docs/technical-design.md`, `CHANGELOG.md`
   - Estimate: 8 steps

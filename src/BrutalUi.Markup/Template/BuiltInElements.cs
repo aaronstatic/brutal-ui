@@ -5,13 +5,13 @@ using BrutalUi.Core;
 namespace BrutalUi.Markup;
 
 /// <summary>
-/// The declarations and the factories of the eight built-in element types.
+/// The declarations and the factories of the nine built-in element types.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Each nested class marks one Core type with <c>TemplateElement</c> and a <c>Target</c>, and holds the factory with
 /// its create rows. The generator writes the set rows from the public settable properties of the target, and writes
-/// the register call for the eight types. See the element-generator plan, "The Rules" and "The Generated Source".
+/// the register call for the nine types. See the element-generator plan, "The Rules" and "The Generated Source".
 /// </para>
 /// <para>
 /// The loader runs the factory before the set rows, so the order of the attributes in the source does not change the
@@ -50,7 +50,7 @@ internal static class BuiltInElements
         [TemplateCreateRow("text-key")]
         internal static Element? Create(ElementCreateArgs args)
         {
-            return TryReadText(args, out string? text, out LString? localized)
+            return TryReadText(args, "text", "text-key", out string? text, out LString? localized)
                 ? new Label(new Label.CreateInfo { Text = text, LocalizedText = localized })
                 : null;
         }
@@ -68,7 +68,7 @@ internal static class BuiltInElements
         [TemplateCreateRow("text-key")]
         internal static Element? Create(ElementCreateArgs args)
         {
-            return TryReadText(args, out string? text, out LString? localized)
+            return TryReadText(args, "text", "text-key", out string? text, out LString? localized)
                 ? new Button(new Button.CreateInfo { Text = text, LocalizedText = localized })
                 : null;
         }
@@ -175,7 +175,7 @@ internal static class BuiltInElements
                 return null;
             }
 
-            if (!TryReadText(args, out string? text, out LString? localized))
+            if (!TryReadText(args, "text", "text-key", out string? text, out LString? localized))
             {
                 return null;
             }
@@ -240,22 +240,64 @@ internal static class BuiltInElements
         }
     }
 
-    /// <summary>Reads <c>text</c> and <c>text-key</c> from the create args by the rule of A4.</summary>
+    /// <summary>The declaration of <see cref="WindowChrome"/>: the two title create rows, the set rows
+    /// <c>closable</c> and <c>position</c>, and one content child through <see cref="WindowChrome.Content"/>.</summary>
     /// <remarks>
-    /// <c>text-key</c> wins: the out values then hold the <see cref="LString"/> and a <see langword="null"/> text.
-    /// A missing <c>text</c> gives the empty template. An empty <c>text-key</c> gives
-    /// <see cref="TemplateErrorKind.InvalidValue"/> at the attribute, because <see cref="LString"/> rejects an empty id.
+    /// The class marker names <c>Content</c> as the content property, so the reader puts the one child of
+    /// <c>&lt;ui:WindowChrome&gt;</c> into the content area and rejects a second child. <c>Content</c>, <c>Moved</c>,
+    /// and <c>CloseRequested</c> give no row, because no read supports their types.
     /// </remarks>
-    /// <returns><see langword="true"/> when the read gives no error.</returns>
-    private static bool TryReadText(ElementCreateArgs args, out string? text, out LString? localizedText)
+    [TemplateElement("WindowChrome", Target = typeof(WindowChrome), ContentProperty = nameof(WindowChrome.Content))]
+    internal static class WindowChromeDeclaration
     {
-        text = args.TryGet("text", out AttributeContext textContext) ? textContext.Value : null;
+        /// <summary>Makes a window from <c>title</c> and <c>title-key</c>, or <see langword="null"/> after an error.</summary>
+        /// <param name="args">The create args of the element.</param>
+        /// <returns>The new window, or <see langword="null"/> after an error.</returns>
+        /// <remarks>
+        /// The loader writes <c>closable</c> and <c>position</c> after the factory, through the set rows of the
+        /// properties.
+        /// </remarks>
+        [TemplateFactory]
+        [TemplateCreateRow("title")]
+        [TemplateCreateRow("title-key")]
+        internal static Element? Create(ElementCreateArgs args)
+        {
+            return TryReadText(args, "title", "title-key", out string? title, out LString? localized)
+                ? new WindowChrome(new WindowChrome.CreateInfo { Title = title, LocalizedTitle = localized })
+                : null;
+        }
+    }
+
+    /// <summary>Reads one text attribute pair from the create args by the rule of A4.</summary>
+    /// <remarks>
+    /// <para>
+    /// <c>text-key</c> wins: the out values then hold the <see cref="LString"/> and a <see langword="null"/> text.
+    /// A missing text attribute gives the empty template. An empty key attribute gives
+    /// <see cref="TemplateErrorKind.InvalidValue"/> at the attribute, because <see cref="LString"/> rejects an empty id.
+    /// </para>
+    /// <para>
+    /// The message names the attribute: the key attribute of the pair ends in <c>-key</c>, and the noun is the
+    /// prefix before that suffix. The call for <c>text</c> and <c>text-key</c> thus keeps the message "empty text key".
+    /// </para>
+    /// </remarks>
+    /// <param name="args">The create args of the element.</param>
+    /// <param name="textAttribute">The name of the text attribute.</param>
+    /// <param name="keyAttribute">The name of the key attribute.</param>
+    /// <param name="text">The text, or <see langword="null"/>.</param>
+    /// <param name="localizedText">The localizable text, or <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when the read gives no error.</returns>
+    private static bool TryReadText(ElementCreateArgs args, string textAttribute, string keyAttribute, out string? text, out LString? localizedText)
+    {
+        text = args.TryGet(textAttribute, out AttributeContext textContext) ? textContext.Value : null;
         localizedText = null;
-        if (args.TryGet("text-key", out AttributeContext keyContext))
+        if (args.TryGet(keyAttribute, out AttributeContext keyContext))
         {
             if (keyContext.Value.Length == 0)
             {
-                keyContext.AddError(TemplateErrorKind.InvalidValue, "'' is an empty text key. Write a key with one or more characters.");
+                string noun = keyAttribute.EndsWith("-key", StringComparison.Ordinal)
+                    ? keyAttribute.Substring(0, keyAttribute.Length - 4)
+                    : keyAttribute;
+                keyContext.AddError(TemplateErrorKind.InvalidValue, $"'' is an empty {noun} key. Write a key with one or more characters.");
                 return false;
             }
 

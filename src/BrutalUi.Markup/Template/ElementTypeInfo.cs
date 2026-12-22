@@ -35,6 +35,15 @@ public delegate void AttributeSetter(Element element, AttributeContext context);
 public delegate bool AttributeHandler(Element element, string name, string value, AttributeContext context);
 
 /// <summary>
+/// Writes the content child of an element. The loader calls it in place of
+/// <see cref="Element.Children"/> for the first child of a type that has one. Each later child gives a
+/// <see cref="TemplateErrorKind.UnexpectedChild"/> error, so the setter runs at most once per element.
+/// </summary>
+/// <param name="element">The parent element that takes the content.</param>
+/// <param name="content">The child element to set as the content.</param>
+public delegate void ContentSetter(Element element, Element content);
+
+/// <summary>
 /// The kind of an <see cref="AttributeRow"/>. The kind says who reads the attribute.
 /// </summary>
 public enum AttributeRowKind : byte
@@ -107,7 +116,8 @@ public readonly struct AttributeRow
 }
 
 /// <summary>
-/// The table entry of one element type: the XML name, the factory, the own rows, and the leaf flag.
+/// The table entry of one element type: the XML name, the factory, the own rows, the leaf flag, and the content
+/// setter.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -136,6 +146,13 @@ public struct ElementTypeInfo
     /// <see cref="TemplateErrorKind.UnexpectedChild"/>.
     /// </summary>
     public bool IsLeaf;
+
+    /// <summary>
+    /// The setter for the content child, or <see langword="null"/> when the type takes its children in
+    /// <see cref="Element.Children"/>. A type may not have <see cref="IsLeaf"/> and this setter together:
+    /// <see cref="TemplateLoader.Register(in ElementTypeInfo)"/> throws <see cref="ArgumentException"/>.
+    /// </summary>
+    public ContentSetter? SetContent;
 }
 
 /// <summary>
@@ -152,6 +169,7 @@ internal sealed class RegisteredType
         Name = info.Name;
         Create = info.Create;
         IsLeaf = info.IsLeaf;
+        SetContent = info.SetContent;
 
         AttributeRow[] ownRows = info.Rows ?? Array.Empty<AttributeRow>();
         Rows = new AttributeRow[baseRows.Length + ownRows.Length];
@@ -197,6 +215,9 @@ internal sealed class RegisteredType
 
     /// <summary>Gets the leaf flag.</summary>
     internal bool IsLeaf { get; }
+
+    /// <summary>Gets the content setter, or <see langword="null"/> when the type takes children in the element list.</summary>
+    internal ContentSetter? SetContent { get; }
 
     /// <summary>Gets the rows: the base rows, then the own rows, in the order in which the loader runs them.</summary>
     internal AttributeRow[] Rows { get; }

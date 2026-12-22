@@ -131,6 +131,34 @@ public sealed class RowAndTypeDiagnosticTests
         Assert.Empty(run.GeneratedTexts);
     }
 
+    /// <summary>A leaf type with a <c>ContentProperty</c>, and a name that is not a public settable Element
+    /// property, each give BRUTALUI0006 on the class name with the plan cause text (task 4.2).</summary>
+    [Fact]
+    public void ABadContentPropertyGivesBRUTALUI0006()
+    {
+        GeneratorRun run = GeneratorHarness.Run("""
+            using BrutalUi.Core;
+            using BrutalUi.Markup;
+
+            namespace Sample;
+
+            [TemplateElement("Alpha", IsLeaf = true, ContentProperty = nameof(Alpha.Body))]
+            internal sealed class Alpha : Element
+            {
+                public Element? Body { get; set; }
+            }
+
+            [TemplateElement("Beta", ContentProperty = "Missing")]
+            internal sealed class Beta : Element
+            {
+            }
+            """);
+        Assert.Equal(2, run.Diagnostics.Length);
+        GeneratorHarness.AssertDiagnostic(run.Diagnostics[0], "BRUTALUI0006", 7, 23, "'Sample.Alpha' is not a valid element type: it is a leaf and has a ContentProperty.");
+        GeneratorHarness.AssertDiagnostic(run.Diagnostics[1], "BRUTALUI0006", 13, 23, "'Sample.Beta' is not a valid element type: the ContentProperty 'Missing' is not a public settable property of type Element.");
+        Assert.Empty(run.GeneratedTexts);
+    }
+
     /// <summary>A sample with each supported type, a factory, a declaration class, a renamed row, an ignored
     /// property, and an <see cref="System.Action"/> property gives no diagnostic (A5).</summary>
     [Fact]
