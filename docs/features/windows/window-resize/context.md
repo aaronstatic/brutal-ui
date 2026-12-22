@@ -1,8 +1,8 @@
 # windows/window-resize - Context & Decisions
 
-**Last Updated:** 2026-12-22 13:00
-**Current Phase:** Phase 4 built and checked (PASS, Demo MANUAL); the code review is Resolved - 4 findings, 4 fixed, one review-fix check PASS
-**Status:** 🟡 In Progress
+**Last Updated:** 2026-12-22 13:05
+**Current Phase:** Complete (phases 1 to 4, the cross-phase review, and the review fixes are done, committed through `4400a87`)
+**Status:** ✅ Ready for Review. The docs step ran: 25/25 tasks, four review findings closed, one review-fix verifier PASS, suite 3489. The merge to `epic/windows` and the person checks stay for the coordinator and a person.
 
 ---
 
@@ -19,12 +19,15 @@
 - Phase 4 check: PASS, Demo MANUAL. The verifier agent ran `.beast-mode/briefs/windows/window-resize/phase-4-verify.md`, changed no file, and made no git write.
 - ✅ Review fixes (cross-phase review `code-review.md`): all 4 findings fixed. CR-1 and CR-3 by group 1 (`review-fix-g1`), CR-2 by group 2 (`review-fix-g2`), CR-4 by group 3 (`review-fix-g3`), one `game-dev` agent each. See the Fix Record in `code-review.md`.
 - Review-fix check: PASS, Demo none. The verifier agent ran `.beast-mode/briefs/windows/window-resize/review-fix-verify.md`, changed no file, and made no git write. Suite: total 3489, failed 0, succeeded 3485, skipped 4.
+- ✅ Commits: the coordinator committed the review fixes as `4400a87` on `aaronstatic/window-resize`, on top of the phase commits `2d82494`, `a2a51f4`, `3a6dc02`, and `cf5cdde`. The working tree was clean before the docs step.
+- ✅ Docs step (`/update-feature windows/window-resize`): this file, `tasks.md`, and the `implementation.md` header hold the close state, with the review and the review fixes folded in. `inbox.md` holds no open line; no bug needed promotion to `docs/bugs/`.
 
 **What's Next:**
-- 📋 The coordinator: the feature is 25/25 tasks with the code review resolved (4/4 fixed, uncommitted on `cf5cdde`). Commit, docs, and the merge to the epic branch are the coordinator's steps. The five open human demos (Phases 1-4, plus the phase 3 plant) and the phase 4 ImGui check wait for a person with a display.
+- 📋 The coordinator: merge `aaronstatic/window-resize` into `epic/windows`, copy the six Needs Human Verification lines to `docs/features/windows/human-testing.md` as a `## window-resize` section, then run `/update-epic windows` and `/update-master`. The `epic-overview.md` row still reads Planned, and `/update-epic windows` owns it.
+- 📋 A person runs the four phase demos, the Phase 3 sample plant, and the Phase 4 ImGui check on a real display, and repeats `scripts/test-linux.sh` after the nvidia driver reload.
 
 **Blockers:**
-- None.
+- None for the code. The six Needs Human Verification lines and the open questions O1 to O5 wait for a person.
 
 ---
 
@@ -233,3 +236,11 @@ The plan holds the full text and a recommendation for each one. No phase waits f
 - CR-4 (LOW): both runbooks now state the left-edge stop at a width of 240 and add a top-edge drag that stops at a height of 120; the untrue "never wins" clause left the `UiContext.CursorShape` remarks. Text only; no code line changed.
 - Review-fix check: PASS, Demo none, verifier changed no file. Build 0 warnings, 0 errors. Suite: total 3489, failed 0, succeeded 3485, skipped 4 (the same display skips). Solo, 0 failed: `WindowResizeTests` 76, `WindowGripTests` 51, `WindowResizeAllocationTests` 2 (0 bytes), `WindowSizeTests` 26, `WindowCursorTests` 22, and the older window classes unchanged. Guards: no diff against `cf5cdde` in the DoD protected paths; the `UiContext.cs` diff holds only the remark.
 - The delegator (the worker) edited `code-review.md` (4 ticked lines + Fix Record), this file, and one stale count in `docs/technical-design.md` section 14 (`WindowGripTests` 50 to 51 with the release-clear guard). No git write; the fix set is uncommitted on `cf5cdde` for the coordinator. Inbox: no user message reached this run; no open line.
+
+### 2026-12-22 13:05 (docs step, `/update-feature windows/window-resize`)
+- The docs step closed the feature record. All 25 tasks are done, and the cross-phase review and its fix run are folded into `tasks.md` (progress line) and into this file (header, Quick Status, this note). `implementation.md` now reads `Status: Ready for Review` with a new Last Updated; its plan text and task counts are unchanged, and no source file changed in this step.
+- State at the close: branch `aaronstatic/window-resize`, HEAD `4400a87` (the review fixes, committed after the 13:00 review-fix note above said "uncommitted on `cf5cdde`"). Suite: total 3489, failed 0, succeeded 3485, skipped 4 (the display-less-host GLFW skips). Build 0 warnings, 0 errors. `scripts/test-linux.sh` passes to `package` and stops at `gpu` for the driver mismatch (window-chrome Decision 8). No git write was made in this step.
+- Inbox (section 12 rule 7): no open line, no `bug` line, so nothing was promoted to `docs/bugs/` (the folder does not exist). Folded done item:
+- Inbox note: `implementation.md` ends with two leaked tool tags (`</content>` and `</invoke>`) at its end. Remove those two lines; change nothing else in the plan. (done: phase-4 brief — the tags were removed in Phase 4, as the Phase 4 build and check notes record)
+- Open for a person: the six Needs Human Verification lines (the Phase 1 to 4 demos, the Phase 3 plant, and the Phase 4 ImGui check), the open scope questions O1 to O5, and the two `tasks.md` Technical Debt lines (`LayoutMath.BoundAxisWithinMinAndMax`, the `WindowTitleBar` stale anchor).
+- Focus of the next session: the coordinator merges to `epic/windows`, copies the demo lines to `docs/features/windows/human-testing.md`, and runs `/update-epic windows` and `/update-master`. No further code work is planned for this feature.

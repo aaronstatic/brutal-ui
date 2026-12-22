@@ -1,7 +1,7 @@
 # windows/window-resize - Task Checklist
 
-**Last Updated:** 2026-12-22 15:45
-**Progress:** 25/25 tasks complete (100%)
+**Last Updated:** 2026-12-22 13:05
+**Progress:** 25/25 tasks complete (100%) — four phases built and gate-verified, the cross-phase review closed (4 findings, 4 fixed), and the review fixes verified
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`. The section "File Tree" there holds the folder of each file.
 
