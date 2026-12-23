@@ -49,7 +49,7 @@ The implementation workflow is the default. The code review workflow applies onl
 ## Implementation workflow
 
 1. Read `docs/features/<feature-name>/tasks.md` and `context.md`, and take the next phase.
-2. Pick the `*-advanced` agent of the domain of the phase, such as `frontend-dev-advanced`. With no such agent, tell the user, and ask the user to choose: run `/upgrade-beast-mode` to create the advanced agents, or use the standard agent for this phase.
+2. Pick the `*-advanced` agent of the domain of the phase, such as `frontend-dev-advanced`. With no such agent, tell the user, and ask the user to choose: create the advanced agent now after `.beast-mode/agent-structure-example.md` (with the body of the standard agent), or use the standard agent for this phase.
 3. Write the brief, and delegate the phase to the advanced agent, per `.beast-mode/phase-handoff.md`. This command always delegates, because the advanced agent is its point. Split the phase into task groups only when section 1 calls for it.
 4. Run the post-phase step of section 10 of `.beast-mode/phase-handoff.md`, with the test prompt. A `FAIL` or an open `bug` line goes back to the advanced agent as a fix brief. Run up to three fix rounds for one fault. When the fault stays, stop, and show the error text. A large change ends the step, per section 12 rule 10.
 5. Update `tasks.md` and `context.md`, when the agent did not.

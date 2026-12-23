@@ -41,7 +41,7 @@ command does not restate those rules.
 
 - Decide for each phase whether to build it yourself or to delegate it, per section 8 of `.beast-mode/phase-handoff.md`. In a run over many phases, lean to delegation, because every step of yours resends the whole run. One implementation agent runs at a time.
 - Ask nothing between routine steps. Pick the option that fits the plan and the existing patterns, and go on.
-- Follow the tier of the plan. A phase with `**Agent tier: ADVANCED**`, and load-bearing work (auth, concurrency, schema, sync), goes to the matched `*-advanced` agent with no question. With no such agent, use the standard agent, note it in `context.md`, and name `/upgrade-beast-mode` in the final summary.
+- Follow the tier of the plan. A phase with `**Agent tier: ADVANCED**`, and load-bearing work (auth, concurrency, schema, sync), goes to the matched `*-advanced` agent with no question. With no such agent, use the standard agent, note it in `context.md`, and name `.beast-mode/agent-structure-example.md` as the guide to create one in the final summary.
 - Apply section 12 rule 3 of `.beast-mode/phase-handoff.md` to each user message of the run.
 - Touch no shared or production environment: no deploy, no service restart, and no build on a server. A local type-check, lint, test, or build is for verification only.
 

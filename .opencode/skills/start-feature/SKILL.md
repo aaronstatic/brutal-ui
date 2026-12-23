@@ -43,6 +43,7 @@ For a feature inside an epic, every `docs/features/$ARGUMENTS/` path below is `d
 6. **Create `tasks.md`** from `.beast-mode/templates/tasks.md`:
    - Break each phase of the plan into tasks, under the same phase headings. A task names what to do, the files that it touches, and an estimate in steps.
    - Copy the `**Demo:**` line and the `**Needs:**` line of each phase, word for word, right below its `## Phase` heading, as plain lines and never as `- [ ]` tasks. Keep the `(Base)` label of a heading. A phase with no Demo line gets no line.
+   - A step that only a person can confirm is no task: write it as a `- [ ]` line under `## Needs Human Verification` of `context.md`, per section 2 of `.beast-mode/doc-status.md`.
    - Set the progress line to `0/<total> tasks complete (0%)`.
 7. **Summarize.** Show the folder, the files, and the task and phase counts. Name the next commands: `/proceed` for the next phase, `/proceed-advanced` for a hard phase, and `/update-feature $ARGUMENTS` before a compaction.
 

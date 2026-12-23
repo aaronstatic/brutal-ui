@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "beastModeVersion": "6.5.2",
+  "beastModeVersion": "6.5.3",
   "harness": "opencode",
   "harnessRoot": ".opencode",
-  "generated": "2026-12-22T06:23:03.969Z",
+  "generated": "2026-12-23T16:45:23.399Z",
   "files": [
     {
       "destination": ".opencode/skills/audit-feature/SKILL.md",
@@ -32,13 +32,25 @@
     {
       "destination": ".opencode/skills/autorun-feature/SKILL.md",
       "source": "templates/skills/autorun-feature/SKILL.md",
-      "sha256": "19956952e59218037cc1231b65d81b6bc124ca08f9b7e44013a0e6a89c444d27",
+      "sha256": "0ecaa1d963f1b02dfe01ca6ca1c40c4cb70d7377a416a5e5b1541adfa51ac184",
       "owned": true
     },
     {
       "destination": ".opencode/commands/autorun-feature.md",
       "source": "templates/skills/autorun-feature/SKILL.md",
       "sha256": "2844a1fe06863d733273d3dbfd51f8718299ffaeda07a921a20e6dadf44a8345",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/skills/cleanup-docs/SKILL.md",
+      "source": "templates/skills/cleanup-docs/SKILL.md",
+      "sha256": "c5159c2faf2dd645f012d756a66ab72facfcb08af67cfa202a82b2dea3b0fa30",
+      "owned": true
+    },
+    {
+      "destination": ".opencode/commands/cleanup-docs.md",
+      "source": "templates/skills/cleanup-docs/SKILL.md",
+      "sha256": "ca2e4a06f693e0f2165ecfd3367b141132f4c8839487d0cc5826bf45e234431d",
       "owned": true
     },
     {
@@ -188,7 +200,7 @@
     {
       "destination": ".opencode/skills/proceed-advanced/SKILL.md",
       "source": "templates/skills/proceed-advanced/SKILL.md",
-      "sha256": "bd5b9875ebbabe41da03058c1a53917e2f16653e1c6060100871a07cfd3fa37d",
+      "sha256": "6c3a87c20bbeea83a105a3019ae8eac10e1dc50584eb1c0e15d49640f0de91f2",
       "owned": true
     },
     {
@@ -284,7 +296,7 @@
     {
       "destination": ".opencode/skills/start-feature/SKILL.md",
       "source": "templates/skills/start-feature/SKILL.md",
-      "sha256": "a391dae889ef5fdae1a4df257396e1148e58b21a31cbfdf3d56ab5224463e490",
+      "sha256": "6ba20111d28276b82b6d13702ec6f92e69b32fb2989adc5d8748093595586347",
       "owned": true
     },
     {
@@ -332,7 +344,7 @@
     {
       "destination": ".opencode/skills/update-epic/SKILL.md",
       "source": "templates/skills/update-epic/SKILL.md",
-      "sha256": "2e751cacee1267396afe9d7b9267aea03ba872bd40a645ac46ba37176e948a6e",
+      "sha256": "84f8ed4c2a661a6192c517a5faa982f19bb9a141976a7a74289c9104d8c59b1c",
       "owned": true
     },
     {
@@ -344,7 +356,7 @@
     {
       "destination": ".opencode/skills/update-feature/SKILL.md",
       "source": "templates/skills/update-feature/SKILL.md",
-      "sha256": "c86520061d30a92d3b38d74d5ebe53870d454d51b37d57a0cb5cb605b3c575b4",
+      "sha256": "8bdbc11098c554d049b13094a4b75c6174ee99970b1be4494090ed1413847af3",
       "owned": true
     },
     {
@@ -356,7 +368,7 @@
     {
       "destination": ".opencode/skills/update-master/SKILL.md",
       "source": "templates/skills/update-master/SKILL.md",
-      "sha256": "ffe573ed5e058141d61d2a227be7d8975c111521042fcbf96bbca2c55ca6546f",
+      "sha256": "543c6c3efa057dbbd7954fa60abbd77e0dbe1a2e8af939f120fd75a34f3626a0",
       "owned": true
     },
     {
@@ -380,92 +392,98 @@
     {
       "destination": ".beast-mode/templates/context.md",
       "source": "templates/dev-docs/context.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "9216cd1b73dbd3b6ae792b993c3ffabbd039bdff739b03eb14a6b3a726c18c58",
+      "owned": true
     },
     {
       "destination": ".beast-mode/templates/epic-overview.md",
       "source": "templates/dev-docs/epic-overview.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "7cb23fff44134e65493a453b28f3880a66a7b28c77a3eb80600fbc2fb94d601f",
+      "owned": true
     },
     {
       "destination": ".beast-mode/templates/epic-requirements.md",
       "source": "templates/dev-docs/epic-requirements.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "64e3ca70bebd123cf73c9cae8cbca7308dd31475aa25d7725a0b45ac18239602",
+      "owned": true
     },
     {
       "destination": ".beast-mode/templates/human-testing.md",
       "source": "templates/dev-docs/human-testing.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "ddf9ae7d8c79e35b700dbe599d75581c6846db0c1feed7b223cd5990cf1295a1",
+      "owned": true
     },
     {
       "destination": ".beast-mode/templates/implementation.md",
       "source": "templates/dev-docs/implementation.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "5e8ec33b7a8af508f3ef242db06ac1ae58c26ceb08eeabbcdcf7be01b26a3928",
+      "owned": true
     },
     {
       "destination": ".beast-mode/templates/inbox.md",
       "source": "templates/dev-docs/inbox.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "d98784176d5f3af73fcb10bce5e7a94cdf1f48aa5720cb6c488fd8766684b289",
+      "owned": true
     },
     {
       "destination": ".beast-mode/templates/tasks.md",
       "source": "templates/dev-docs/tasks.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "33f6146b775038fe32984f6624a1fb0761076fa50405ef64f1fee08cb947c445",
+      "owned": true
     },
     {
       "destination": ".beast-mode/agent-structure-example.md",
       "source": "templates/formats/agent-structure-example.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "f94fdef352a772ad7901fcdfc70e2042e82bb6922de2042e8751171098930613",
+      "owned": true
+    },
+    {
+      "destination": ".beast-mode/doc-status.md",
+      "source": "templates/formats/doc-status.md",
+      "sha256": "e2f0c87e5e2a99d8aaa0de249512e157dd686466ef951fe7a82f97ab46574274",
+      "owned": true
     },
     {
       "destination": ".beast-mode/epic-resolution.md",
       "source": "templates/formats/epic-resolution.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "6a9895b211c771d21276ae42c6d8b7bf217754354ce70d67fe1df94d46b32090",
+      "owned": true
     },
     {
       "destination": ".beast-mode/interview.md",
       "source": "templates/formats/interview.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "8ddb1e6a1cfa62f3cf56c5c831cb53b65c2dc038e32958a600441ee3cb9fab93",
+      "owned": true
     },
     {
       "destination": ".beast-mode/mission-statement-template.md",
       "source": "templates/formats/mission-statement-template.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "134e9cc29ba5307b70a8fdc8c77b1c272bade9461f29023997a65136ee340537",
+      "owned": true
     },
     {
       "destination": ".beast-mode/orca-coordinator.md",
       "source": "templates/formats/orca-coordinator.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "57c01da45d80c3c403ee2857e65a8188abad35f03b5f415c56b431d9878b2ebb",
+      "owned": true
     },
     {
       "destination": ".beast-mode/phase-handoff.md",
       "source": "templates/formats/phase-handoff.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "fd1d448fbfe76e6e44f1656d35e61ae222931c7fd869aeeabfb2fb838fffe787",
+      "owned": true
     },
     {
       "destination": ".beast-mode/technical-design-template.md",
       "source": "templates/formats/technical-design-template.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "1d8bce65d4617f9249089854d37668ad8ad5a1f483c9680b4ac4cb57694b445f",
+      "owned": true
     },
     {
       "destination": ".beast-mode/tool-rules.md",
       "source": "templates/formats/tool-rules.md",
-      "owned": false,
-      "reason": "the file already existed at install time"
+      "sha256": "41da522a4994c2670061ce2aa02b2c29fa5eb9acf4f96475be8625a9fd891502",
+      "owned": true
     }
   ]
 }

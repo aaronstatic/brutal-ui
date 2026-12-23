@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "beastModeVersion": "6.5.2",
+  "beastModeVersion": "6.5.3",
   "harness": "claude",
   "harnessRoot": ".claude",
-  "generated": "2026-12-22T05:55:51.880Z",
+  "generated": "2026-12-23T16:45:23.375Z",
   "files": [
     {
       "destination": ".claude/skills/audit-feature/SKILL.md",
@@ -20,7 +20,13 @@
     {
       "destination": ".claude/skills/autorun-feature/SKILL.md",
       "source": "templates/skills/autorun-feature/SKILL.md",
-      "sha256": "789f227a17e10b3fee6e3be410db3acc0f70e2282fe7dd72c3b13ad5dac0ac3e",
+      "sha256": "6b40cb33ca94e6f39b287726bf1fccf415a9d930f1e50287042b39def6d633cf",
+      "owned": true
+    },
+    {
+      "destination": ".claude/skills/cleanup-docs/SKILL.md",
+      "source": "templates/skills/cleanup-docs/SKILL.md",
+      "sha256": "12fc939c95f1b97fb8f46beb53ef285ec775a2636340cecd46ccbe27db8bc002",
       "owned": true
     },
     {
@@ -98,7 +104,7 @@
     {
       "destination": ".claude/skills/proceed-advanced/SKILL.md",
       "source": "templates/skills/proceed-advanced/SKILL.md",
-      "sha256": "2a45ee05841441aeec7772e894a5bbb5ebf79d9073dcd8adc697c50ccaceb1b3",
+      "sha256": "76e7ccf06c6d2770c06a9ed76a3ef96ced5b3479d0a5a162c476a2a9df50060d",
       "owned": true
     },
     {
@@ -146,7 +152,7 @@
     {
       "destination": ".claude/skills/start-feature/SKILL.md",
       "source": "templates/skills/start-feature/SKILL.md",
-      "sha256": "7419e99b2ae3a808a5369d6d48cabadd58ea7cca4e8ed57994cb03622a80f3c2",
+      "sha256": "2cfe28f298672be9bf227a904133b15a243d2a3effdbc3ae90111484b2a47ec5",
       "owned": true
     },
     {
@@ -170,19 +176,19 @@
     {
       "destination": ".claude/skills/update-epic/SKILL.md",
       "source": "templates/skills/update-epic/SKILL.md",
-      "sha256": "193ea3b53dbd0edbfe7da83a5a4a5d88e5489c3d12347100ba5656b75c1fcefb",
+      "sha256": "77fcb0928c346fe8cd9906dc9ae910aa198145cd06b8939cafdc8dac8733357f",
       "owned": true
     },
     {
       "destination": ".claude/skills/update-feature/SKILL.md",
       "source": "templates/skills/update-feature/SKILL.md",
-      "sha256": "e36dcdaddcb427628dcfc74a9735fa6e9f9740da969ab32ab931fddbab8d19b0",
+      "sha256": "de1aafe9663376e89e46dbd1aa1e6684573c8b284dc3d2fef2779bba20ab1eef",
       "owned": true
     },
     {
       "destination": ".claude/skills/update-master/SKILL.md",
       "source": "templates/skills/update-master/SKILL.md",
-      "sha256": "7c60fc48e752ff78878a8e57d57cf71fdbcaa962a46c0ef31a8ed71e4ca3f895",
+      "sha256": "80dae184807eef9299c797e56b270be3a95742924d213805f0802cc26de677a2",
       "owned": true
     },
     {
@@ -236,7 +242,7 @@
     {
       "destination": ".beast-mode/templates/tasks.md",
       "source": "templates/dev-docs/tasks.md",
-      "sha256": "d38f14f8e45ee5122ae7707b48825c91a4c3693f43db597d4b9295870eb4d368",
+      "sha256": "33f6146b775038fe32984f6624a1fb0761076fa50405ef64f1fee08cb947c445",
       "owned": true
     },
     {
@@ -246,9 +252,15 @@
       "owned": true
     },
     {
+      "destination": ".beast-mode/doc-status.md",
+      "source": "templates/formats/doc-status.md",
+      "sha256": "e2f0c87e5e2a99d8aaa0de249512e157dd686466ef951fe7a82f97ab46574274",
+      "owned": true
+    },
+    {
       "destination": ".beast-mode/epic-resolution.md",
       "source": "templates/formats/epic-resolution.md",
-      "sha256": "9d84e34d775956ee99f685046a34662e7b691e6a188ba79145125a4f501f89f3",
+      "sha256": "6a9895b211c771d21276ae42c6d8b7bf217754354ce70d67fe1df94d46b32090",
       "owned": true
     },
     {

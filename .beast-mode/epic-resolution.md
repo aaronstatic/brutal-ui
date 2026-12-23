@@ -194,6 +194,7 @@ Keep the block identical across commands except for one trailing clause naming w
 | `review-pr` | `$ARGUMENTS` is a PR number; when mapping changed files to feature docs (pr-notes, branch name) descend into epic folders and use the nested `<epic>/<feature>` path. |
 | `suggest-feature` | takes no argument; when surveying features, treat each epic as a unit (read `epic-overview.md`, descend into children) and a suggestion may be a new feature inside an existing epic (`<epic>/<feature>`). |
 | `suggest-epic` | takes no argument; when surveying features, treat each epic as a unit (read `epic-overview.md`, descend into children). A suggestion is always a new top-level epic, never a feature inside an existing epic and never a nested epic. It writes `epic-requirements.md` only, never `epic-overview.md`. |
+| `cleanup-docs` | and check every child feature when the target is an epic. With no argument, descend into every epic. |
 | `token-report` | the command takes no argument and reports on the whole project. Detect epics by `epic-overview.md` only to name each session against its feature or epic. |
 | `review-session` | the command takes a session id, not a feature name. Detect epics by `epic-overview.md` only to resolve a feature path that the log names, as `<epic>/<feature>`. |
 

@@ -92,10 +92,7 @@
   - Scenarios: [List scenarios]
   - Files: `*.integration.test.ts`
 
-- [ ] **Manual testing checklist**
-  - [ ] Test scenario 1
-  - [ ] Test scenario 2
-  - [ ] Edge case testing
+A check that only a person can do is no task. It goes under `## Needs Human Verification` of `context.md`.
 
 ---
 
