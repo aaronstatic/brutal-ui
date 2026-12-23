@@ -1,7 +1,7 @@
 # windows/window-persistence - Task Checklist
 
-**Last Updated:** 2026-12-22 18:38
-**Progress:** 13/13 tasks complete (100%)
+**Last Updated:** 2026-12-23 02:00
+**Progress:** 13/13 tasks complete (100%) — three phases built and gate-verified, the cross-phase review closed (7 findings, 7 fixed), and the review fixes verified
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`.
 
@@ -135,9 +135,13 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
+**Review-fix run (2026-12-23, cross-phase review, groups 1 to 4, one verifier PASS, not counted in the 13 tasks):** CR-1 to CR-7 of `code-review.md` closed. Group 1 (CR-1, CR-2, CR-7): `ReadState` now skips a leading UTF-8 byte order mark after the guard; the private `TryReadNumber` reads the four line numbers with strict styles, rejects a NUL byte and white space, and the version line rejects a NUL byte; five private comments are correct, and `WindowManager.cs` line 64 is wrapped. The writer is unchanged. Group 2 (CR-3, CR-4): XML remarks and one docs bullet only. The user decision in `inbox.md` kept A6, so the skip rule of `HasStateChanged` and section 10 of `docs/technical-design.md` now state that a read stores the state that it ends with. The four remark cases of CR-4 are corrected. Group 3 (CR-5): the theory `OneChangedAxisMakesTheCheckTrue` with four single-axis rows joins `WindowStateChangeTests` (now 24 cases). No `src` file changed. Group 4 (CR-6): three facts join `WindowStateReadTests` (now 54 cases) — a handler that calls `ReadState`, a handler that throws, and a window whose element is a context root; no `src` file changed. Section 14 of `docs/technical-design.md` now names the nine guard and re-entry cases, and both it and the `CHANGELOG.md` line hold the measured counts. Verifier: PASS, Demo PASS. Suite 3756 → 3768 (0 failed, 4 skipped); solo, 0 failed: `WindowStateRoundTripTests` 8, `WindowStateReadTests` 54, `WindowStateChangeTests` 24, `WindowStateAllocationTests` 2 (0 bytes). All seven findings ticked in `code-review.md`; the file reads Resolved. See Decisions 5 to 8 in `context.md`.
+
+---
+
 ## Bugs & Issues
 
-None.
+- None. The seven cross-phase review findings (CR-1 to CR-7) are fixed, ticked in `code-review.md`, and verified.
 
 ## Technical Debt
 

@@ -1,8 +1,8 @@
 # windows/window-persistence - Context & Decisions
 
-**Last Updated:** 2026-12-23 (Review fixes, Group 4)
-**Current Phase:** Review fixes - Group 4 (CR-6) complete
-**Status:** 🟢 Phase 3 done, 13/13 tasks. Review fixes: groups 1 to 4 of the code review are done; all seven findings are fixed.
+**Last Updated:** 2026-12-23 02:00
+**Current Phase:** Complete (phases 1 to 3, the cross-phase review, and the review fixes are done, committed through `e2c5e40`)
+**Status:** ✅ Ready for Review. The docs step ran: 13/13 tasks, seven review findings closed, one review-fix verifier PASS, suite 3768. The merge and the person checks stay for the coordinator and a person.
 
 ---
 
@@ -32,7 +32,8 @@
 - Review fixes check: PASS, Demo PASS (independent verifier, 2026-12-23: gate build 0 warnings and 0 errors, suite total 3768, failed 0, skipped 4; all seven findings confirmed in code; the four state classes run solo give 8, 54, 24, and 2 with `failed: 0`; scope is the ten expected paths)
 
 **What's Next:**
-- The coordinator runs the review check for Group 4, then merges the feature into the epic branch and copies the open human tests from Needs Human Verification.
+- 📋 Nothing in this feature. The docs step ran: `tasks.md`, this file, and the `implementation.md` header now hold the close state with the cross-phase review folded in. The coordinator merges `aaronstatic/window-persistence` into `epic/windows` and copies the six open `Needs Human Verification` lines here to `docs/features/windows/human-testing.md` as a `## window-persistence` section. `/update-epic windows` owns the still-Planned row 6 of `epic-overview.md`, and `/update-master` owns the epic's rollup row.
+- 📋 Merge note: modal-windows runs beside this branch. It shares `WindowManager.cs`, `docs/technical-design.md`, and `CHANGELOG.md`, and it can add the twenty-seventh allocation gate. The feature that merges second renumbers its gate to the twenty-eighth.
 
 **Blockers:**
 - None.
@@ -50,7 +51,7 @@
 - `src/BrutalUi.Framework/Actions/UiActionMap.BindingsText.cs` - the model of the text form. Do not edit it.
 - `src/BrutalUi.Core/Elements/WindowChrome.cs` - `Position`, `Size`, and the inline values. Do not edit it.
 - `tests/BrutalUi.Framework.Tests/Windows/WindowScene.cs` - the shared fixture. Do not edit it.
-- `tests/BrutalUi.Framework.Tests/Windows/WindowStateReadTests.cs` - new, phase 2, plus the review fixes: the damaged text, definition, viewport, guard, and re-entry tests, the byte order mark test, and the NUL and white space rows (51 cases).
+- `tests/BrutalUi.Framework.Tests/Windows/WindowStateReadTests.cs` - new, phase 2, plus the review fixes: the damaged text, definition, viewport, guard, and re-entry tests, the byte order mark test, the NUL and white space rows, and the three review-fix call tests (54 cases: 21 facts, 33 theory rows).
 - `docs/features/windows/window-persistence/implementation.md` - the plan with the grammar, the read code, and the rules.
 
 ---
@@ -148,3 +149,15 @@ Copy `ChromeIsRootMessage` and the `ReportFailure` type into the class as privat
 ## Open Questions
 
 - O1 to O3 and the conflicts C1 to C4 are in the Notes of `implementation.md`.
+
+---
+
+## Session Notes
+
+### 2026-12-23 02:00 (docs step)
+- Ran `/update-feature windows/window-persistence` as the docs worker of the Orca run. No source file and no plan text changed. The pass folded the cross-phase review and the review fixes into `tasks.md` (header progress 13/13, one review-fix run paragraph, Bugs & Issues), this file (header status, What's Next, the `WindowStateReadTests` count in Key Files), and the `implementation.md` header (`Ready for Review`, `Last Updated`). The branch `aaronstatic/window-persistence` holds the phase and fix commits through `e2c5e40`; this pass made no git write, so the doc edits stand uncommitted for the coordinator.
+- Progress: 13/13 tasks, phases 1 to 3, seven review findings fixed in groups 1 to 4, one independent verifier PASS with Demo PASS. Suite 3768 total, failed 0, skipped 4; the four state classes give 8, 54, 24, and 2 cases, each failed 0; the twenty-seventh allocation gate measures 0 bytes.
+- Inbox: `inbox.md` exists and holds no open line. All 13 tasks are done, so rule 7 of section 12 found no `bug` line to promote; `docs/bugs/` does not exist and this pass created nothing there. The one done line folds below.
+- Inbox note: Decision of the user on review finding CR-3: keep assumption A6 and document it. Add one sentence to the skip rule in the remarks of `HasStateChanged` and to section 10 of `docs/technical-design.md`: a read stores the state that it ends with, also for a window that the text does not name and for a change of a handler. Do not change the behavior. (done: review-fix1.md and review-fix2.md hold it)
+- Decisions: none new. Open questions O1 to O3 and conflicts C1 to C4 in `implementation.md` stand with the first choice of each. The header status follows the close convention of the sibling features: `Ready for Review`, merge and person checks with the coordinator.
+- Blockers: none. Focus of the next session: none for this feature. The coordinator merges `aaronstatic/window-persistence` into `epic/windows`, copies the six `Needs Human Verification` lines here to `docs/features/windows/human-testing.md` as a `## window-persistence` section, then runs `/update-epic windows` and `/update-master`. A person runs the six demo checks of the four state test classes. modal-windows runs beside this branch; the feature that merges second renumbers its allocation gate.
