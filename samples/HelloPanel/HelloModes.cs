@@ -9,25 +9,32 @@ namespace HelloPanel;
 /// <summary>
 /// The mode model of the sample: one layout with the slots <c>top</c> and <c>bottom</c>, the panels
 /// <c>hello.widgets</c>, <c>hello.state</c>, and <c>hello.info</c>, and the modes <c>hello.main</c> and
-/// <c>hello.detail</c>. The six records come from <c>HelloDefinitions.xml</c>. The class also owns the two
-/// commands, the two actions, the two keys, and the mode button.
+/// <c>hello.detail</c>. The fourteen records come from <c>HelloDefinitions.xml</c>. The class also owns the two
+/// commands, the two actions, the two keys, the mode button, the window button, and the window manager.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The register order: <see cref="Register"/> calls
 /// <see cref="DefinitionLoadResult.RegisterTo(UiManager)"/> one time before the window, inside
-/// <see cref="HelloMarkup.Load"/>. It registers the three panels, then the layout, then the two modes, in the
-/// text order of <c>HelloDefinitions.xml</c>. The file must keep this order, because
+/// <see cref="HelloMarkup.Load"/>. It registers the seven panels, then the layout, then the two modes, then the
+/// four windows, in the text order of <c>HelloDefinitions.xml</c>. The file must keep this order, because
 /// <see cref="UiManager.Register(ModeDefinition)"/> resolves each layout name, each slot name, and each panel
 /// name against the names registered before it, and a miss throws there (Decision 3). The frame loop calls
 /// <see cref="UiManager.SetMode(ReadOnlySpan{byte})"/> with <c>hello.main</c> one time before the first update.
 /// </para>
 /// <para>
-/// The build rule: <see cref="Mount"/> calls <see cref="PanelController.EnsureRoot"/> on each controller that
-/// <see cref="Register"/> returns, so every root exists before the first frame and no factory runs in a frame.
-/// The panel factories read the checker texture, so they stay inside <see cref="Mount"/>, after the window
+/// The build rule: <see cref="Mount"/> calls <see cref="PanelController.EnsureRoot"/> on each of the seven
+/// controllers that <see cref="Register"/> returns, so every root exists before the first frame and no factory runs
+/// in a frame. The window content panels are four of those seven; their factories build labels and buttons only.
+/// The widget panel factory reads the checker texture, so it stays inside <see cref="Mount"/>, after the window
 /// (Decision 5). The manager mounts the built roots at the first apply. <see cref="HelloScreen"/> builds the
 /// widget, info, and layout trees, and <c>HelloState.xml</c> builds the state tree.
+/// </para>
+/// <para>
+/// The window rule: the constructor builds <see cref="Windows"/> right after <see cref="Manager"/>, because
+/// <see cref="DefinitionLoadResult.RegisterTo(UiManager)"/> throws for records with windows and no window manager.
+/// The <see cref="WindowManager"/> constructor calls no native function, so markup faults still print before GLFW
+/// (Decision 1).
 /// </para>
 /// <para>
 /// The map rule: both modes name the one action map of <see cref="HelloState"/>, so the switch keeps the map. The
@@ -152,8 +159,8 @@ internal sealed class HelloModes
     private HelloWidgets? _widgets;
 
     /// <summary>
-    /// Creates the mode model: the commands, the keys, the mode button, the panel context, and the manager. The
-    /// records register later, in <see cref="Register"/>.
+    /// Creates the mode model: the commands, the keys, the mode button, the window button, the panel context, the
+    /// manager, and the window manager. The records register later, in <see cref="Register"/>.
     /// </summary>
     /// <remarks>
     /// The constructor needs no GPU. The panel factories run only inside <see cref="Mount"/>, after the texture
@@ -182,6 +189,11 @@ internal sealed class HelloModes
         ModeButton = new Button(new Button.CreateInfo { Text = "Mode (F1)" }).BindCommand(
             state.Map.Commands, "hello.mode"u8);
 
+        // The Window (F3) button runs the same command as the F3 key. BindCommand needs no registered command at
+        // the bind time; the window register call adds window.toggle.hello.size later, in Register.
+        WindowButton = new Button(new Button.CreateInfo { Text = "Window (F3)" }).BindCommand(
+            state.Map.Commands, "window.toggle.hello.size"u8);
+
         PanelContext panels = new()
         {
             Commands = state.Map.Commands,
@@ -189,11 +201,15 @@ internal sealed class HelloModes
             Services = new ServiceRegistry(),
         };
         Manager = new UiManager(new UiManager.CreateInfo { Context = context, Panels = panels });
+
+        // RegisterTo needs the window manager for the four window records, and the constructor calls no native
+        // function (Decision 1).
+        Windows = new WindowManager(new WindowManager.CreateInfo { Ui = Manager });
     }
 
     /// <summary>
-    /// Registers the loaded records with the manager: the three panels, then the layout, then the two modes
-    /// (<see cref="DefinitionLoadResult.RegisterTo(UiManager)"/>). <see cref="HelloMarkup.Load"/> calls this method
+    /// Registers the loaded records with the manager: the seven panels, then the layout, then the two modes, then
+    /// the four windows (<see cref="DefinitionLoadResult.RegisterTo(UiManager)"/>). <see cref="HelloMarkup.Load"/> calls this method
     /// one time before the window, so a mode that names an unknown slot throws there, and the run ends with no
     /// GLFW call (A3, Decision 3).
     /// </summary>
@@ -336,6 +352,13 @@ internal sealed class HelloModes
     public UiManager Manager { get; }
 
     /// <summary>
+    /// Gets the window manager that holds the four windows of <c>HelloDefinitions.xml</c>. The constructor builds
+    /// it right after <see cref="Manager"/>, so <see cref="Register"/> can register the window records
+    /// (Decision 1). <c>HelloWindow</c> opens the two demo windows in <c>Start</c>.
+    /// </summary>
+    public WindowManager Windows { get; }
+
+    /// <summary>
     /// Gets the definition of the main mode: the widget panel in <c>top</c> and the state panel in <c>bottom</c>.
     /// <see cref="Mount"/> sets it from the loaded records. The <c>hello.mode</c> handler reads it.
     /// </summary>
@@ -349,6 +372,10 @@ internal sealed class HelloModes
 
     /// <summary>Gets the <c>Mode (F1)</c> button. A click runs <c>hello.mode</c>.</summary>
     public Button ModeButton { get; }
+
+    /// <summary>Gets the <c>Window (F3)</c> button. A click runs <c>window.toggle.hello.size</c>, the command of
+    /// the <c>F3</c> key.</summary>
+    public Button WindowButton { get; }
 
     /// <summary>Gets the count of runs of <c>hello.mode</c>.</summary>
     public int Switches { get; private set; }
@@ -415,8 +442,8 @@ internal sealed class HelloModes
     /// <returns>The root of the widget panel.</returns>
     internal Element CreateWidgetPanel(PanelContext context) =>
         HelloScreen.BuildWidgetPanel(
-            _checker, ModeButton, out _gateLabel, out _inputLabel, out _stickLabel, out _moveLabel, out _schemeLabel,
-            out _rebindLabel, out _widgets);
+            _checker, ModeButton, WindowButton, out _gateLabel, out _inputLabel, out _stickLabel, out _moveLabel,
+            out _schemeLabel, out _rebindLabel, out _widgets);
 
     /// <summary>The factory of <c>hello.info</c>.</summary>
     /// <param name="context">The panel context. The factory reads nothing from it.</param>

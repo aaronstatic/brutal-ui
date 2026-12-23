@@ -40,14 +40,16 @@ namespace HelloPanel;
 /// 1 for a runtime failure, for an allocation of the UI region after warm-up, or for a smoke run in which the
 /// synthetic input did not reach the UI, the gate read the pointer over the UI in each measured frame, a widget got no
 /// change, the state row got no command, no action, or no store change, a mode count is 0, or a markup count is 0,
-/// and 2 for a usage error. A run with <c>--window</c> opens two styled demo windows above the panels. A person
+/// and 2 for a usage error. Every run opens two styled demo windows above the panels, from the records of
+/// <c>HelloDefinitions.xml</c>. A person
 /// drags them by the title bar, and a press brings a window to the front. The <c>X</c> button in a title bar closes
-/// that window, and F3 brings <c>Demo Window</c> back in front at the same place and size. F4 opens a modal dialog over
+/// that window, and F3 or the <c>Window (F3)</c> button brings <c>Demo Window</c> back in front at the same place and
+/// size. F4 opens a modal dialog over
 /// a dimmed screen: a click on a panel or on another window does nothing, and the <c>X</c> button of the dialog closes
 /// it again. The <c>Delete</c> button of that dialog opens a second dialog over it, and its <c>Yes</c> button or its
-/// <c>X</c> button closes it and gives the focus back to <c>Delete</c>. The warm-up of a <c>--window</c> run opens and
-/// closes both dialogs once, in the first two frames, so the first F4 press and the first <c>Delete</c> click allocate
-/// nothing after warm-up. A run with both <c>--frames</c> and <c>--window</c> is a usage error.
+/// <c>X</c> button closes it and gives the focus back to <c>Delete</c>. The build opens and closes both dialogs once,
+/// before the first update, so the first F4 press and the first <c>Delete</c> click allocate
+/// nothing after warm-up, and no rendered frame shows a dialog.
 /// The command line contract is in <c>docs/features/dev-ops/solution-skeleton/context.md</c>.
 /// </para>
 /// <para>
@@ -86,7 +88,7 @@ internal static class Program
     private const int ExitUsage = 2;
 
     /// <summary>The usage line that the sample writes on a usage error.</summary>
-    private const string UsageLine = "Usage: HelloPanel [--frames <N> | --window]";
+    private const string UsageLine = "Usage: HelloPanel [--frames <N>]";
 
     /// <summary>The frame limit that means "run until the user closes the window".</summary>
     private const int NoFrameLimit = 0;
@@ -253,14 +255,14 @@ internal static class Program
         try
         {
             // Parse the arguments before any GLFW call, so a usage check needs no GPU and no display.
-            if (!TryParseArguments(args, out int frameLimit, out bool showWindow, out string? usageError))
+            if (!TryParseArguments(args, out int frameLimit, out string? usageError))
             {
                 Console.Error.WriteLine(UsageLine);
                 Console.Error.WriteLine($"HelloPanel: {usageError}");
                 return ExitUsage;
             }
 
-            return Run(frameLimit, showWindow);
+            return Run(frameLimit);
         }
         catch (Exception exception)
         {
@@ -270,43 +272,23 @@ internal static class Program
     }
 
     /// <summary>
-    /// Parses the command line. The arguments are <c>--frames &lt;N&gt;</c>, with <c>N</c> from 1 to
-    /// <see cref="int.MaxValue"/>, and <c>--window</c>. No argument gives <see cref="NoFrameLimit"/> and no window.
-    /// A run with both arguments is a usage error.
+    /// Parses the command line. The argument is <c>--frames &lt;N&gt;</c>, with <c>N</c> from 1 to
+    /// <see cref="int.MaxValue"/>. No argument gives <see cref="NoFrameLimit"/>. Any other argument is a usage
+    /// error.
     /// </summary>
     /// <param name="args">The command line arguments.</param>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
-    /// <param name="showWindow">Whether the run shows the demo windows of <see cref="HelloWindow"/>.</param>
     /// <param name="error">The reason for a usage error, or <see langword="null"/>.</param>
     /// <returns><see langword="true"/> when the arguments are valid.</returns>
-    private static bool TryParseArguments(string[] args, out int frameLimit, out bool showWindow, out string? error)
+    private static bool TryParseArguments(string[] args, out int frameLimit, out string? error)
     {
         frameLimit = NoFrameLimit;
-        showWindow = false;
         error = null;
         bool hasFrames = false;
 
         for (int i = 0; i < args.Length; i++)
         {
             string argument = args[i];
-            if (argument == "--window")
-            {
-                if (showWindow)
-                {
-                    error = "The argument '--window' occurs more than one time.";
-                    return false;
-                }
-
-                if (hasFrames)
-                {
-                    error = "The arguments '--frames' and '--window' conflict. Use one of them.";
-                    return false;
-                }
-
-                showWindow = true;
-                continue;
-            }
-
             if (argument != "--frames")
             {
                 error = $"Unknown argument '{argument}'.";
@@ -316,12 +298,6 @@ internal static class Program
             if (hasFrames)
             {
                 error = "The argument '--frames' occurs more than one time.";
-                return false;
-            }
-
-            if (showWindow)
-            {
-                error = "The arguments '--frames' and '--window' conflict. Use one of them.";
                 return false;
             }
 
@@ -431,10 +407,8 @@ internal static class Program
     /// </para>
     /// </remarks>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
-    /// <param name="showWindow">When <see langword="true"/>, the run shows two demo windows above the panels and waits
-    /// for F4 to open the modal dialog.</param>
     /// <returns>The exit code.</returns>
-    private static int Run(int frameLimit, bool showWindow)
+    private static int Run(int frameLimit)
     {
         StyleSheet sheet = HelloScreen.LoadSheet();
 
@@ -462,6 +436,12 @@ internal static class Program
             return ExitFailure;
         }
 
+        // The demo windows show in every run. The constructor sets the resize handler of hello.size and adds the
+        // F3 and the F4 action. The two key binds must come before the first update, because the map takes its
+        // reset snapshot at the first Activate. The constructor registers no record and opens no window; the
+        // Start call in RunImGui primes the two dialogs and opens the two demo windows.
+        HelloWindow demo = new(modes.Windows, state.Map);
+
         if (!Glfw.Init())
         {
             GlfwErrorCode code = Glfw.GetError(out string? description);
@@ -472,7 +452,7 @@ internal static class Program
         RunResult result;
         try
         {
-            result = RunWindow(sheet, uiRenderer, ui, state, modes, frameLimit, showWindow);
+            result = RunWindow(sheet, uiRenderer, ui, state, modes, frameLimit, demo);
         }
         finally
         {
@@ -557,7 +537,7 @@ internal static class Program
                 return ExitFailure;
             }
 
-            // The markup check. The load of HelloDefinitions.xml gives the six records, and the template panel
+            // The markup check. The load of HelloDefinitions.xml gives the fourteen records, and the template panel
             // builds the state row with three command buttons and one score binding. A count of 0 means that the
             // markup panel did not load.
             if (result.Markup.Elements == 0 || result.Markup.Bindings == 0 || result.Markup.Commands == 0
@@ -587,8 +567,8 @@ internal static class Program
     /// <param name="modes">The modes of the sample, built before GLFW, registered before GLFW in
     /// <see cref="HelloMarkup.Load"/>, and mounted inside <see cref="RunImGui"/>.</param>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
-    /// <param name="showWindow">When <see langword="true"/>, the run opens the two windows of
-    /// <see cref="HelloWindow"/> before frame 0 and registers its two closed modal dialogs.</param>
+    /// <param name="demo">The demo windows built in <see cref="Run"/>. The method passes it to
+    /// <see cref="RunImGui"/>, which primes the dialogs and opens the windows before the first frame.</param>
     /// <returns>
     /// The result of the run: the frame count, the draw list counts of the last frame, and the allocation sums of the
     /// measured frames.
@@ -600,7 +580,7 @@ internal static class Program
         HelloState state,
         HelloModes modes,
         int frameLimit,
-        bool showWindow)
+        HelloWindow demo)
     {
         if (!Glfw.VulkanSupported())
         {
@@ -635,7 +615,7 @@ internal static class Program
         try
         {
             return RunImGui(
-                window, vulkan, checker, sheet, uiRenderer, ui, state, modes, frameLimit, showWindow);
+                window, vulkan, checker, sheet, uiRenderer, ui, state, modes, frameLimit, demo);
         }
         finally
         {
@@ -670,8 +650,9 @@ internal static class Program
     /// <param name="modes">The modes of the sample, built in <see cref="Run"/>, registered in
     /// <see cref="HelloMarkup.Load"/>, and mounted here.</param>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
-    /// <param name="showWindow">When <see langword="true"/>, the run opens the two windows of
-    /// <see cref="HelloWindow"/> before frame 0 and registers its two closed modal dialogs.</param>
+    /// <param name="demo">The demo windows built in <see cref="Run"/>. The method calls
+    /// <see cref="HelloWindow.Start"/> after the mount, so the dialogs are primed and the two demo windows are
+    /// open before the first frame.</param>
     /// <returns>
     /// The result of the run: the frame count, the draw list counts of the last frame, and the allocation sums of the
     /// measured frames.
@@ -686,7 +667,7 @@ internal static class Program
         HelloState state,
         HelloModes modes,
         int frameLimit,
-        bool showWindow)
+        HelloWindow demo)
     {
         // ImGui writes no imgui.ini file into the working directory.
         ImGuiIOPtr io = ImGui.GetIO();
@@ -729,11 +710,14 @@ internal static class Program
             ui.AddSheet(sheet);
 
             // Mount builds each panel root at build time and runs the panel factories, now that the texture
-            // handle exists (the build rule, Decision 5). HelloMarkup.Load registered the records and ran the
-            // layout factory before the window (Decision 3). SetMode records hello.main. The first Update adds
-            // the layout root, mounts the panels, and activates the map before the input pass of frame 0, so
-            // the sample does not call UiActionMap.Activate.
+            // handle exists (the build rule, Decision 5). It runs the seven factories, the four window content
+            // factories included, so no factory runs in a frame. HelloMarkup.Load registered the records and ran
+            // the layout factory before the window (Decision 3). Start primes the two dialogs and opens the two
+            // demo windows before the first mode applies (Decision 2). SetMode records hello.main. The first
+            // Update adds the layout root, mounts the panels, and activates the map before the input pass of
+            // frame 0, so the sample does not call UiActionMap.Activate.
             HelloMount mount = modes.Mount(handle);
+            demo.Start();
             modes.Manager.SetMode(HelloModes.MainName);
 
             return RunFrames(
@@ -747,8 +731,7 @@ internal static class Program
                 mount,
                 state,
                 modes,
-                frameLimit,
-                showWindow);
+                frameLimit);
         }
         finally
         {
@@ -843,18 +826,16 @@ internal static class Program
     /// <c>hello.detail</c>. The read is a reference compare inside the UI region, so it allocates nothing.
     /// </para>
     /// <para>
-    /// The demo windows (<see cref="HelloWindow"/>, the <c>--window</c> flag): when <paramref name="showWindow"/> is
-    /// <see langword="true"/>, the method builds them before the loop, with the map of <paramref name="state"/>.
-    /// <see cref="WindowManager"/> adds its layer to the context at once, and <c>UiManager</c> puts its layout root
-    /// below that layer in the first update, so each window shows above each panel. The first layout of the windows
-    /// runs in the warm-up frames, so no measured frame pays for it. The build also adds the <c>hello.window</c>
-    /// action and the <c>hello.dialog</c> action, so F3 toggles <c>Demo Window</c> and F4 toggles the modal dialog.
-    /// Each dialog starts closed, and the build call gives it a root, so its open runs no factory in a frame. The
-    /// loop primes the modal path in the warm-up: <see cref="HelloWindow.ToggleDialog"/> and
-    /// <see cref="HelloWindow.ToggleSure"/> open the dialog and the second dialog in frame 0 and close them again in
-    /// frame 1, and frame 0 renders with both dialogs shown. Each first open rents the pooled child array of its
-    /// content area, so the first F4 and the first <c>Delete</c> click in a measured frame allocate 0 bytes.
-    /// A run without the flag creates no window manager and adds no action.
+    /// The demo windows (<see cref="HelloWindow"/>): every run shows them. <see cref="HelloMarkup.Load"/>
+    /// registered the four window records, the constructor built in <see cref="Run"/> set the resize handler and
+    /// added the <c>hello.window</c> and the <c>hello.dialog</c> actions, so F3 toggles <c>Demo Window</c> and F4
+    /// toggles the modal dialog, and <see cref="HelloWindow.Start"/> in <see cref="RunImGui"/> primed the two
+    /// dialogs and opened the two demo windows, all before the first update. <see cref="WindowManager"/> adds its
+    /// layer to the context at once, and <c>UiManager</c> puts its layout root below that layer in the first
+    /// update, so each window shows above each panel. The first layout of the windows runs in the warm-up frames,
+    /// so no measured frame pays for it. Each dialog starts closed and has a built root, so its open runs no
+    /// factory in a frame. The prime paid the rent of each pooled child array before frame 0, so the first F4 and
+    /// the first <c>Delete</c> click in a measured frame allocate 0 bytes, and no rendered frame shows a dialog.
     /// </para>
     /// <para>
     /// The UI region runs between <c>ImGui.NewFrame</c> and <c>ImGui.Render</c>, because the renderer draws on the
@@ -909,9 +890,6 @@ internal static class Program
     /// mode, and reads the switch and back counts after the last frame.
     /// </param>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
-    /// <param name="showWindow">When <see langword="true"/>, the method builds <see cref="HelloWindow"/> before the
-    /// loop, so its two windows show above the panels from frame 0, and its two dialogs wait for F4 and for the
-    /// <c>Delete</c> button.</param>
     /// <returns>
     /// The result of the run: the frame count, the draw list counts of the last frame, the allocation sums of the
     /// measured frames, the gate counts of the measured frames, the widget counts of the full run, the state counts
@@ -928,8 +906,7 @@ internal static class Program
         HelloMount mount,
         HelloState state,
         HelloModes modes,
-        int frameLimit,
-        bool showWindow)
+        int frameLimit)
     {
         // The frame body keeps its old local names. The mount takes the place of the eight tree arguments.
         Element panel = mount.WidgetPanel;
@@ -982,20 +959,6 @@ internal static class Program
         // The counter value after the last release of the allocation context, or -1 before the first release.
         long releasedBytes = -1;
 
-        // The demo windows of the --window flag. The constructor registers and opens them before the first frame, so
-        // no factory runs in a frame, and adds the hello.window and the hello.dialog action, so F3 toggles Demo Window
-        // and F4 toggles the modal dialog. Both dialogs start closed, and the constructor builds each root, so the
-        // open of F4 and the open of the Delete button run no factory. The loop opens the two dialogs in warm-up
-        // frame 0 and closes them in warm-up frame 1, so each first open rents the pooled child array of its content
-        // area in a frame that the allocation sums do not measure. UiManager keeps its layout root below the window
-        // layer, so the order of the two adds does not matter. The loop keeps the HelloWindow for the warm-up
-        // toggles.
-        HelloWindow? demo = null;
-        if (showWindow)
-        {
-            demo = new HelloWindow(modes.Manager, state.Map);
-        }
-
         while (frameLimit == NoFrameLimit || framesRendered < frameLimit)
         {
             // ImGui and the adapter both get each key event. The adapter pushes no key while ImGui wants the keyboard.
@@ -1036,26 +999,6 @@ internal static class Program
             {
                 GC.Collect(0, GCCollectionMode.Forced, blocking: true);
                 releasedBytes = GC.GetAllocatedBytesForCurrentThread();
-            }
-
-            // The warm-up prime of the modal path (the --window flag only). Frame 0 opens the dialog and the second
-            // dialog, and frame 1 closes them again, the newest first. Each first open rents the pooled child array of
-            // its content area, and both frames stay out of the allocation sums, so the first F4 and the first Delete
-            // click in a measured frame allocate 0 bytes. Frame 0 runs one update and one draw with the two dialogs
-            // shown, so the blocker gets its first style, layout, and draw in the warm-up too, and the focus save of
-            // the lower dialog runs once. Frames 0 and 1 are warm-up frames while WarmUpFrames is 3.
-            if (demo is not null && framesRendered < 2)
-            {
-                if (framesRendered == 0)
-                {
-                    demo.ToggleDialog();
-                    demo.ToggleSure();
-                }
-                else
-                {
-                    demo.ToggleSure();
-                    demo.ToggleDialog();
-                }
             }
 
             // The UI region. Put no other call inside it. The raw slot holds the poll of this frame before

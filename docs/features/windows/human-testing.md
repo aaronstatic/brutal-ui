@@ -1,15 +1,15 @@
 # windows — Human Testing
 
 **Epic:** windows
-**Last Updated:** 2026-12-22 10:12
+**Last Updated:** 2026-12-23 09:43
 
 > An `/autorun-epic` run adds one section per feature, and one demo line per slice as the slice lands. Check an item after you test it.
 
 ## window-chrome
 
-- [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --window`, drags the window by its title bar, and sees it follow the pointer.
-- [ ] Phase 2 demo: a person runs HelloPanel with `--window`, drags the window past each edge of the screen, and still sees the full height of the title bar and a part to grab.
-- [ ] Phase 3 demo: a person runs HelloPanel with `--window`, clicks the close button, and sees the window go away, because the sample handles `CloseRequested`.
+- [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj`, drags `Demo Window` by its title bar, and sees it follow the pointer.
+- [ ] Phase 2 demo: a person runs HelloPanel, drags `Demo Window` past each edge of the screen, and still sees the full height of the title bar and a part to grab.
+- [ ] Phase 3 demo: a person runs HelloPanel, clicks the `X` button of `Demo Window`, and sees the window go away, because the sample handles `CloseRequested`.
 - [ ] Phase 4 demo: a developer runs `WindowTemplateTests` and sees that a `<ui:WindowChrome>` template with one child equals the C# tree.
 
 ## window-definition
@@ -20,19 +20,19 @@
 
 ## window-resize
 
-- [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --window`, drags the bottom-right corner of the window, and sees the window grow and shrink with the pointer.
-- [ ] Phase 2 demo: a person runs HelloPanel with `--window`, drags the left edge far to the right, and sees the edge stop at the minimum while the right edge stands still.
-- [ ] Phase 3 demo: a person runs HelloPanel with `--window`, resizes the window, sees the content label show `Size: <w> x <h>` at each step, and sees the edge stop at 240 x 120, the minimum that the sample sets in code.
+- [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj`, drags the bottom-right corner of `Demo Window`, and sees the window grow and shrink with the pointer.
+- [ ] Phase 2 demo: a person runs HelloPanel, drags the left edge of `Demo Window` far to the right, and sees the edge stop at the minimum while the right edge stands still.
+- [ ] Phase 3 demo: a person runs HelloPanel, resizes `Demo Window`, sees the content label show `Size: <w> x <h>` at each step, and sees the edge stop at 240 x 120, the minimum that the sample sets in `HelloDefinitions.xml`.
 - [ ] Phase 3 plant: an allocation planted in the sample's `ShowSize` path must fail the smoke run's 0-byte gate. This headless host stops at `GLFW init failed: PlatformUnavailable`, so a person with a window runs it.
-- [ ] Phase 4 demo: a person runs HelloPanel with `--window`, moves the pointer over each edge and each corner, and sees the resize cursor there and the arrow at each other place. On Windows each corner shows its own diagonal arrow. Under X11 a missing diagonal shape shows the four-arrow shape, and a plain desktop usually shows both edge arrows.
-- [ ] Phase 4 ImGui check: with the flag set, an ImGui window under HelloPanel no longer changes the cursor, and the UI resize shapes survive.
+- [ ] Phase 4 demo: a person runs HelloPanel, moves the pointer over each edge and each corner of `Demo Window`, and sees the resize cursor there and the arrow at each other place. On Windows each corner shows its own diagonal arrow. Under X11 a missing diagonal shape shows the four-arrow shape, and a plain desktop usually shows both edge arrows.
+- [ ] Phase 4 ImGui check: in any HelloPanel run, an ImGui window under HelloPanel no longer changes the cursor, and the UI resize shapes survive.
 
 ## window-manager
 
-- [ ] Phase 1: run `dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --window` on a desktop. Step 15 of section 8 in `docs/testing-linux.md` holds the actions and the results. An agent run on a virtual display (Xvfb, synthetic pointer) showed the two windows, the raise, and the drag. No person has done the check.
-- [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --window`, sees two overlapping windows from `WindowManager` above the panels, presses the rear window, and sees it come to the front.
-- [ ] Phase 2 demo: a person runs the sample with `-- --window`, drags `Demo Window`, clicks the `X` button in its title bar, and sees it go. The person presses F3 and sees it come back in front at the same place and size. Steps 15 and 16 of section 8 in `docs/testing-linux.md` hold the checks.
-- [ ] Phase 3 demo: a person runs the sample with `-- --window` and presses F1. `Notes` goes, and `Demo Window` stays above the panels. F1 again brings `Notes` back at its place in the stack, behind `Demo Window` after the drag, with the place and size it had. Steps 15 of section 8 in `docs/testing-linux.md` and 22 in `docs/testing-windows.md` hold the checks. An agent drove F1 twice on Xvfb `:99` with a synthetic key: the log read `modes: switches 2, detail frames 1391`, and the run kept 0 bytes after warm-up. No person has done the check.
+- [ ] Phase 1: run `dotnet run --project samples/HelloPanel/HelloPanel.csproj` on a desktop. Step 15 of section 8 in `docs/testing-linux.md` holds the actions and the results. An agent run on a virtual display (Xvfb, synthetic pointer) showed the two windows, the raise, and the drag. No person has done the check.
+- [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj`, sees two overlapping windows from `WindowManager` above the panels, presses the rear window, and sees it come to the front.
+- [ ] Phase 2 demo: a person runs the sample, drags `Demo Window`, clicks the `X` button in its title bar, and sees it go. The person presses F3 or clicks the `Window (F3)` button and sees it come back in front at the same place and size. Steps 15 and 16 of section 8 in `docs/testing-linux.md` hold the checks.
+- [ ] Phase 3 demo: a person runs the sample and presses F1. `Notes` goes, and `Demo Window` stays above the panels. F1 again brings `Notes` back at its place in the stack, behind `Demo Window` after the drag, with the place and size it had. Steps 15 of section 8 in `docs/testing-linux.md` and 22 in `docs/testing-windows.md` hold the checks. An agent drove F1 twice on Xvfb `:99` with a synthetic key: the log read `modes: switches 2, detail frames 1391`, and the run kept 0 bytes after warm-up. No person has done the check.
 - [ ] Phase 4 demo: a person runs the test class `DefinitionWindowTests`, and it passes: a text with two `<ui:Window>` entries registers through `RegisterTo`, and each window opens by its name with its content. The verifier ran the class solo (9 tests, 0 failed) and read both register tests; `human-testing.md` stays for the coordinator after the merge.
 
 ## window-persistence
@@ -46,6 +46,6 @@
 
 ## modal-windows
 
-- [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --window` and presses F4. A modal window opens over a dimmed screen. A click on the panels or on the other windows does nothing. The X button closes the modal window, and the clicks work again. An agent proved each step on a private Xvfb with XTEST input and script-read screenshots (round 2, `/tmp/opencode/mm-verify-p1/`); a `--window` run also shows the dialog for one frame at startup, which is the warm-up prime of Decision 7. `docs/testing-linux.md` item 17 and `docs/testing-windows.md` item 24 hold the person steps. No person has done the check.
-- [ ] Phase 2 demo: a person runs HelloPanel with `--window`, clicks `Click me`, and presses F4. `Keep` has the yellow border. Tab moves it to `Delete`, to the X button, and back to `Keep`, and no panel gets it. The person presses `Keep`. The dialog closes, and `Click me` has the yellow border again.
-- [ ] Phase 3 demo: a person runs HelloPanel with `--window`, presses F4, and clicks `Delete`. A second dialog opens, and the first one is dimmed. The person clicks its X button. The first dialog is bright again, and `Delete` has the yellow border. An agent proved each step on `Xvfb :99` with XTEST input and pixel checks (`/tmp/opencode/modal-p3-verify/`, 22 of 22 checks); `docs/testing-linux.md` item 17 and `docs/testing-windows.md` item 24 hold the person steps. No person has done the check.
+- [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj` and presses F4. A modal window opens over a dimmed screen. A click on the panels or on the other windows does nothing. The X button closes the modal window, and the clicks work again. An agent proved each step on a private Xvfb with XTEST input and script-read screenshots (round 2, `/tmp/opencode/mm-verify-p1/`). That round showed the dialog for one frame at startup. The `Start` method now primes both dialogs before frame 0, which is Decision 2 of `window-sample`, so no rendered frame shows a dialog. `docs/testing-linux.md` item 17 and `docs/testing-windows.md` item 24 hold the person steps. No person has done the check.
+- [ ] Phase 2 demo: a person runs HelloPanel, clicks `Click me`, and presses F4. `Keep` has the yellow border. Tab moves it to `Delete`, to the X button, and back to `Keep`, and no panel gets it. The person presses `Keep`. The dialog closes, and `Click me` has the yellow border again.
+- [ ] Phase 3 demo: a person runs HelloPanel, presses F4, and clicks `Delete`. A second dialog opens, and the first one is dimmed. The person clicks its X button. The first dialog is bright again, and `Delete` has the yellow border. An agent proved each step on `Xvfb :99` with XTEST input and pixel checks (`/tmp/opencode/modal-p3-verify/`, 22 of 22 checks); `docs/testing-linux.md` item 17 and `docs/testing-windows.md` item 24 hold the person steps. No person has done the check.
