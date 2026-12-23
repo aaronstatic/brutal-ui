@@ -1,8 +1,8 @@
 # windows/window-sample - Context & Decisions
 
-**Last Updated:** 2026-12-23 10:52
-**Current Phase:** Phase 3 complete - The Smoke Cycle. Next: Phase 4 - The Gate and the Close of the Epic.
-**Status:** 🟡 In Progress
+**Last Updated:** 2026-12-23 11:17
+**Current Phase:** Phase 4 complete - The Gate and the Close of the Epic. All 31 tasks done.
+**Status:** 🟢 Feature tasks complete. The coordinator merge, the docs step, and the person checks stay open.
 
 ---
 
@@ -16,9 +16,13 @@
 - ✅ Phase 3 group 1 (tasks 3.1 to 3.4): the smoke cycle in `HelloWindowScript.cs`, its wiring in `PushSmokeInput`, the `WindowCounts` member of `RunResult`, line 9 and its check in `Run`, and the four frame runs. `--frames 120` gives the pinned line 9 with exit 0; see "Phase 3 group 1 (smoke cycle)" in Session Notes.
 - ✅ Phase 3 group 2 (tasks 3.5 to 3.8): plant 1 gave `Update and Draw 360` and exit 1, plant 2 gave `blocks 0`, the window line on stderr, and exit 1, each restore is byte-clean under `cmp`, each green rerun returned exit 0 with the pinned line 9, the `window-resize` plant item in `human-testing.md` is closed, both runbooks hold the `did not reach the windows` row, and `scripts/test-linux.sh` gave PASS with exit 0; see "Phase 3 group 2 (plants)" in Session Notes.
 - ✅ Phase 3 (tasks 3.1 to 3.8) checked: the verifier returned PASS on the first round; the demo ran as the Gate 3 smoke command and gave the pinned line 9 with exit 0. See "Phase 3 checked (verifier)" in Session Notes.
+- ✅ Phase 4 group 1 (tasks 4.1 to 4.3): `Scene`, `Holder`, and `BuildScene` are `internal` and `Scene` exposes the `WindowManager`; new `SampleWindowAllocationTests` passes 2 tests at 0 bytes (sums 38 warm + 1900 measured, step work 19); the `WindowManager.Arrange` plant failed the 0-byte test at 16800 bytes with the real-work test green, and the restore is `cmp`-clean with `git diff --stat -- src` empty; totals 3856, failed 0. See "Phase 4 group 1 (twenty-ninth gate)" in Session Notes.
+- ✅ Phase 4 group 2 (tasks 4.4 to 4.7): `docs/technical-design.md` (sections 3, 11, 14, 16), `README.md`, `CHANGELOG.md`, and the `## window-sample` section of `docs/features/windows/human-testing.md` now describe the sample as it is; the `--window` grep over the living files is empty. See "Phase 4 group 2 (docs close)" in Session Notes.
+- ✅ Phase 4 (tasks 4.1 to 4.8) checked: the verifier returned PASS on the first round with Demo PASS; task 4.8 totals are in "Phase 4 checked (verifier)" in Session Notes.
 
 **What's Next:**
-- 📋 Phase 4 (tasks 4.1 to 4.8): the twenty-ninth gate, the `Arrange` plant, the docs close, and the final gate.
+- 📋 The coordinator: merge `feat/windows/window-sample` into the epic branch, copy the open human tests to `docs/features/windows/human-testing.md`, and run the docs steps.
+- 🧪 A person: the four phase demos and the cursor-shape and Windows-script checks under Needs Human Verification.
 
 **Blockers:**
 - None.
@@ -73,6 +77,7 @@
 - [ ] Phase 1 demo: A person runs HelloPanel, sees `Demo Window` and `Notes` from `HelloDefinitions.xml` above the panels, clicks the `Window (F3)` button, and sees `Demo Window` go away and come back.
 - [ ] Phase 2 demo: A person moves and resizes `Demo Window`, closes the sample, starts it again, and sees the window at the same place with the same size.
 - [ ] Phase 3 demo: A developer runs HelloPanel with `--frames 120` under `xvfb-run`, and line 9 shows six counts above 0 with exit code 0.
+- [ ] Phase 4 demo: A developer runs the test class `SampleWindowAllocationTests`, and it passes at 0 bytes.
 
 ---
 
@@ -244,3 +249,73 @@ The orca worker ran Phase 3 as two task groups with the `game-dev` agent (briefs
 - Inbox: no open line at start. No agent result carried an `Inbox:` message. No `bug` or `change` line is open.
 - Phase 3 check: PASS, Demo PASS
 - **Next:** Phase 4, task 4.1.
+
+### 2026-12-23 11:01 - Phase 4 group 1 (twenty-ninth gate)
+Tasks 4.1 to 4.3. The builder agent shared the gate scene, wrote the twenty-ninth allocation gate, and proved it
+with a plant in `WindowManager.Arrange`.
+
+- Scene change (4.1): `tests/BrutalUi.Framework.Tests/Templates/SampleMarkupAllocationScene.cs` - `Scene`, `Holder`,
+  and `BuildScene` are now `internal`, and `Scene` holds the manager through a new `Windows` property (the build
+  keeps the manager in a local instead of `_ =`). The scene still opens no window, so the twenty-third gate keeps
+  its counts: it still passes with 3 tests, 0 failed.
+- New gate (4.2): `tests/BrutalUi.Framework.Tests/Templates/SampleWindowAllocationTests.cs`, two tests.
+  `TheWindowStepsAllocateNothingAfterWarmUp` builds the shared scene, opens `hello.size` and `hello.notes`, runs
+  one step in the build, then 2 warm-up rounds, `AllocationGate.ReleaseAllocationContext()`, and 100 measured
+  steps. It asserts 0 bytes and the exact sums: 38 for the warm-up and 1900 for the measure, from the step work 19
+  (the layer child counts 1, 2, 2, 2, 2, 4, 4, 2 after the eight updates). `TheMeasuredBodyDoesRealWork` runs one
+  more step and checks the recorded public state: the title bar drag moves the place by the signed 16 pixels on
+  each axis, the edge drag changes the width by the signed 32 pixels and holds the height, the notes click puts
+  `hello.notes` in front of `hello.size` (gap 1), `HasModal` is true after the dialog open and false after its
+  close, and `Adds` does not change (the blocker takes the `Add` click; the whole scene keeps `Adds` 0). The step
+  body holds no lambda, no string, no new array, and no `Assert`; the names are static `byte[]` fields and the
+  drag and click events are struct locals.
+- Plant (4.3): with `GC.KeepAlive(new object());` as the first line of `WindowManager.Arrange`,
+  `TheWindowStepsAllocateNothingAfterWarmUp` FAILED with `Expected: 0, Actual: 16800` (7 `Arrange` calls per step
+  times 24 bytes times 100 steps) and `TheMeasuredBodyDoesRealWork` PASSED, so the gate guards an allocation in
+  the window path. Restore: the copy in `/tmp/opencode/WindowManager.cs.orig` returned with a plain `cp` and
+  `touch` (not `cp -p`: the phase 3 gotcha), `cmp` gave no difference, and `git diff --stat -- src` gave no
+  output. Rerun after the rebuild: the class passed with 2 tests, 0 failed.
+- Build: `dotnet build brutal-ui.sln` gave `Build succeeded.`, `0 Warning(s)`, `0 Error(s)`.
+- Tests: `dotnet test --solution brutal-ui.sln` gave `Test run summary: Passed!`, total 3856, failed 0,
+  succeeded 3852, skipped 4 - the base 3854/3850/4 plus the two new tests, equal to the brief's expectation.
+- State after the group: `git status --porcelain` holds `tests/BrutalUi.Framework.Tests/Templates/SampleMarkupAllocationScene.cs`
+  (modified), `tests/BrutalUi.Framework.Tests/Templates/SampleWindowAllocationTests.cs` (new), and this
+  `context.md` (modified). No file under `src/` differs from the base (A6). No git write. The other session's
+  `Xvfb :99` was left running. The plant copy stays in `/tmp/opencode/`.
+- Next: phase 4 group 2 (tasks 4.4 to 4.7: the docs close).
+
+### 2026-12-23 11:11 - Phase 4 group 2 (docs close)
+Tasks 4.4 to 4.7. The builder agent updated the four docs so that they describe the sample as it is. No file under
+`samples/`, `scripts/`, or `tests/` changed, and no git write.
+
+- `docs/technical-design.md`: the section 3 tree comment adds "Phase 4: the windows from XML, with their state file";
+  section 11 "The HelloPanel sample" now says fourteen records (seven panels, one layout, two modes, four windows),
+  names the seven factories, shows the four window panels and four `<ui:Window>` records in the XML example, reads line
+  8 with `panels 7`, and describes `HelloWindows.txt` (load after `demo.Start()` and before `SetMode`, save at a normal
+  exit, both only with no frame limit); section 14 adds the twenty-ninth gate bullet (`SampleWindowAllocationTests`, the
+  shared internal scene with `Windows`, sums 38 and 1900, step work 19, the `Arrange` plant at 16800) and rewrites the
+  sample paragraph to nine lines with the measured counts (line 4 pointer 72, line 5 widgets 91/91/91/90/154/93, line 6
+  adds 46 versions 76, line 7 unchanged, line 9 opens 15 drags 15 resizes 15 raises 15 blocks 14 closes 15) and the
+  8-frame window cycle; section 16 Phase 4 says the sample closes the window part of the phase plan.
+- `README.md`: the "A store and a mode" paragraph names the four windows, the `Window (F3)` toggle, and the state file;
+  the XML example gains the four `HelloWindow` `AddFactory` lines; the Repository layout sample line names four windows.
+- `CHANGELOG.md`: one `### Added` entry (the windows from XML, the `Window (F3)` button, the state file, line 9, the
+  twenty-ninth gate) and one `### Changed` entry (`--window` is gone, every run shows the windows). The old entries stand.
+- `docs/features/windows/human-testing.md`: a new `## window-sample` section after `## modal-windows`, with the four
+  phase demos word for word, the Linux cursor-shape check, the Windows cursor-shape check, and the `test-windows.ps1`
+  run; a lead line repeats the rule to delete `HelloWindows.txt` before each pass. Header Last Updated is 2026-12-23 11:05.
+- The `--window` grep over `samples scripts tests docs/testing-linux.md docs/testing-windows.md docs/technical-design.md
+  docs/features/windows/human-testing.md README.md` (the brief's include set) gives no output (exit 1). CHANGELOG.md is
+  out of that set and keeps the `--window` history and the new Changed entry.
+- Group 2 result: PASS. Open: none. Next: the phase 4 verify gate (task 4.8: the build, all tests, `scripts/test-linux.sh`).
+
+### 2026-12-23 11:17 - Phase 4 checked (verifier)
+The orca worker ran Phase 4 as two task groups with the `game-dev` agent (briefs `phase-4-g1.md`: tasks 4.1 to 4.3, and `phase-4-g2.md`: tasks 4.4 to 4.7), then one verifier (brief `phase-4-verify.md`, a `general` agent that changed no file). Both builders returned PASS and the verifier returned PASS on the first round, so no fix round ran.
+
+- Verifier gate: build 0 warnings and 0 errors on the first attempt; `dotnet test --solution brutal-ui.sln` total 3856, failed 0, succeeded 3852, skipped 4 - the base 3854 plus the two tests of this phase; `--filter-class '*SampleWindowAllocationTests'` total 2, succeeded 2, failed 0; `scripts/test-linux.sh` exit 0, one line `test-linux: PASS build, test, pack, package, gpu, smoke (120 frames) in 21 s` (task 4.8 totals: the build and test numbers above); `git diff --stat -- src` empty; `git status --porcelain` exactly the seven phase entries; the `--window` grep over the living files empty; no VK fallback was needed.
+- Guard record: the verifier confirmed group 1's plant note (`TheWindowStepsAllocateNothingAfterWarmUp` failed at `Expected: 0, Actual: 16800` with `TheMeasuredBodyDoesRealWork` passed; `cmp`-clean restore; green rerun) and re-verified the twenty-third gate green (3 passed).
+- Static UI check: no mismatch. The scene exposes `Scene`, `Holder`, `BuildScene` as `internal` and `Scene.Windows`, and opens no window; the measured body holds no lambda, string, array, or `Assert`, with rows 1, 2, 2, 2, 2, 4, 4, 2 and sum 19; `docs/technical-design.md` sections 3, 11, 14, and 16, `README.md`, `CHANGELOG.md` (2 added, 0 deleted), and the `## window-sample` section of `human-testing.md` match the tasks.
+- Inbox: no open line at start; no agent result carried an `Inbox:` message (the group 2 first hand-back arrived truncated and its follow-up reply echoed harness boilerplate after `Inbox:` - no user message reached the run); no `bug` or `change` line is open.
+- Deviation note: the group 2 first prompt lacked the data sentence of section 7; group 2 edited four doc files only, ran no data-touching command, and the verifier confirmed the clean state. The G2 hand-back itself was truncated; the same session returned the full PASS report on request.
+- Phase 4 check: PASS, Demo PASS
+- **Next:** coordinator merge into the epic branch; the docs steps and the person checks stay open.

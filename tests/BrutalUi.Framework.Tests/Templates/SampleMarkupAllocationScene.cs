@@ -50,14 +50,16 @@ public sealed partial class SampleMarkupAllocationTests
     /// <summary>The selector of the score binding. It returns the score itself.</summary>
     private static readonly Func<int, int> s_score = static s => s;
 
-    /// <summary>The scene: the loaded sample shape, the manager, the events, and the round counter.</summary>
-    private sealed class Scene
+    /// <summary>The scene: the loaded sample shape, the managers, the events, and the round counter.</summary>
+    internal sealed class Scene
     {
         public required UiContext Context { get; init; }
 
         public required RecordingRenderer Renderer { get; init; }
 
         public required UiManager Ui { get; init; }
+
+        public required WindowManager Windows { get; init; }
 
         public required Store<int> Store { get; init; }
 
@@ -88,7 +90,7 @@ public sealed partial class SampleMarkupAllocationTests
     }
 
     /// <summary>The target of the command handlers: the store and the counts.</summary>
-    private sealed class Holder
+    internal sealed class Holder
     {
         /// <summary>The score store. The scene sets it before the registration.</summary>
         public Store<int> Score = null!;
@@ -128,7 +130,7 @@ public sealed partial class SampleMarkupAllocationTests
     /// window, so the window layer stays empty and the gate counts stay.
     /// </summary>
     /// <returns>The scene, ready for warm-up and a measure.</returns>
-    private static Scene BuildScene()
+    internal static Scene BuildScene()
     {
         byte[] stateText = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, HelloMarkupNames.StateFileName));
         byte[] definitionsText = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, HelloMarkupNames.DefinitionsFileName));
@@ -195,7 +197,7 @@ public sealed partial class SampleMarkupAllocationTests
 
         // RegisterTo needs the window manager for the four window records. The scene opens no window, so the
         // window layer stays empty and the gate counts of the panels stay.
-        _ = new WindowManager(new WindowManager.CreateInfo { Ui = ui });
+        WindowManager windows = new(new WindowManager.CreateInfo { Ui = ui });
 
         IReadOnlyList<PanelController> controllers = result.RegisterTo(ui);
         Element stateRoot = null!;
@@ -237,6 +239,7 @@ public sealed partial class SampleMarkupAllocationTests
             Context = context,
             Renderer = renderer,
             Ui = ui,
+            Windows = windows,
             Store = store,
             Count = holder,
             StateRoot = stateRoot,

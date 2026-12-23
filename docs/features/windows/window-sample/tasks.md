@@ -1,7 +1,7 @@
 # windows/window-sample - Task Checklist
 
-**Last Updated:** 2026-12-23 10:52
-**Progress:** 23/31 tasks complete (74%)
+**Last Updated:** 2026-12-23 11:17
+**Progress:** 31/31 tasks complete (100%)
 
 The rules, the tables, and the code that the tasks name are in the Architecture Overview of `implementation.md`.
 
@@ -160,47 +160,47 @@ The rules, the tables, and the code that the tasks name are in the Architecture 
 
 ---
 
-## Phase 4: The Gate and the Close of the Epic (0/8 complete)
+## Phase 4: The Gate and the Close of the Epic (8/8 complete)
 
 **Demo:** A developer runs the test class `SampleWindowAllocationTests`, and it passes at 0 bytes.
 **Needs:** Phases 1, 2, and 3
 
-- [ ] **4.1 Share the gate scene**
+- [x] **4.1 Share the gate scene**
   - Description: Make `Scene`, `Holder`, and `BuildScene` of `SampleMarkupAllocationScene.cs` `internal`, and add the `WindowManager` to `Scene`. Both gates then use one loader.
   - File(s): `tests/BrutalUi.Framework.Tests/Templates/SampleMarkupAllocationScene.cs`
   - Estimate: 3 steps
 
-- [ ] **4.2 Write the twenty-ninth gate**
+- [x] **4.2 Write the twenty-ninth gate**
   - Description: Create `tests/BrutalUi.Framework.Tests/Templates/SampleWindowAllocationTests.cs` with `TheWindowStepsAllocateNothingAfterWarmUp` and `TheMeasuredBodyDoesRealWork`. The measured body holds no lambda, no string, no new array, and no `Assert`. The second test checks, for each row of the step, the place, the size, the stack order, `HasModal`, and that `Adds` does not change.
   - File(s): `tests/BrutalUi.Framework.Tests/Templates/SampleWindowAllocationTests.cs`
   - Estimate: 7 steps
 
-- [ ] **4.3 Plant an allocation in Arrange**
+- [x] **4.3 Plant an allocation in Arrange**
   - Description: Plant `GC.KeepAlive(new object());` as the first line of `WindowManager.Arrange`. The 0-byte test fails and the real-work test passes. Restore the file, and prove it with `git diff --stat -- src` (no output).
   - File(s): `src/BrutalUi.Framework/Windows/WindowManager.cs` (plant only, then restored)
   - Estimate: 4 steps
 
-- [ ] **4.4 Update the design doc**
+- [x] **4.4 Update the design doc**
   - Description: Update `docs/technical-design.md`: the sample tree comment, "The HelloPanel sample" of section 11 (14 records, the XML of the windows, line 8, the state file), the gate list and the sample paragraph of section 14 (the twenty-ninth gate, the cycle, nine lines, the measured counts), and Phase 4 of section 16 (the sample closes the window part).
   - File(s): `docs/technical-design.md`
   - Estimate: 7 steps
 
-- [ ] **4.5 Update README.md**
+- [x] **4.5 Update README.md**
   - Description: Update the sample text in `README.md`: the paragraph under "A store and a mode", the factory lines of the XML example, and the sample line of "Repository layout".
   - File(s): `README.md`
   - Estimate: 3 steps
 
-- [ ] **4.6 Update CHANGELOG.md**
+- [x] **4.6 Update CHANGELOG.md**
   - Description: Update `CHANGELOG.md` under Unreleased: one entry in `### Added` (the windows, the state file, line 9, the gate) and one entry in `### Changed` (`--window` is gone, every run shows the windows). Leave the old entries.
   - File(s): `CHANGELOG.md`
   - Estimate: 2 steps
 
-- [ ] **4.7 Add the manual checks**
+- [x] **4.7 Add the manual checks**
   - Description: Add the section `## window-sample` to `docs/features/windows/human-testing.md`: the demo of each phase, the cursor shapes on Linux, the cursor shapes on Windows, and one run of `scripts/test-windows.ps1` on a Windows machine. On Windows each corner shows its own diagonal arrow. Under X11, a missing diagonal shape shows the four-arrow shape.
   - File(s): `docs/features/windows/human-testing.md`
   - Estimate: 3 steps
 
-- [ ] **4.8 Run the final gate**
+- [x] **4.8 Run the final gate**
   - Description: Run the build, all tests, and `scripts/test-linux.sh`. Write the totals into `context.md`.
   - File(s): `docs/features/windows/window-sample/context.md`
   - Estimate: 3 steps
