@@ -1,7 +1,7 @@
 # windows/window-sample - Context & Decisions
 
-**Last Updated:** 2026-12-23 10:11
-**Current Phase:** Phase 2 complete - The State File. Next: Phase 3 - The Smoke Cycle.
+**Last Updated:** 2026-12-23 10:52
+**Current Phase:** Phase 3 complete - The Smoke Cycle. Next: Phase 4 - The Gate and the Close of the Epic.
 **Status:** 🟡 In Progress
 
 ---
@@ -13,9 +13,12 @@
 - ✅ Task 1.1: the base measurement. The base commit is `faa1b421a418ce4eb9634fec480e4c03fa163862`. See "Base measurement (phase 1)" in Session Notes.
 - ✅ Phase 1 (tasks 1.1 to 1.10): the windows moved to `HelloDefinitions.xml` records, `--window` is gone, `HelloModes` owns the `WindowManager`, the `Window (F3)` button and F3 toggle `Demo Window`, and every run shows `Demo Window` and `Notes`. The verifier returned PASS; see "Phase 1 built and checked (phase 1 groups)".
 - ✅ Phase 2 (tasks 2.1 to 2.5): `HelloWindowState.cs` loads and saves `HelloWindows.txt` under `AppContext.BaseDirectory`; `Program` loads after `demo.Start()` and before `SetMode`, and saves after the `finally` block and before the output, both only with no frame limit; both runbooks hold the delete line, a persistence item, and a Windows report line. The verifier returned PASS; see "Phase 2 built and checked (phase 2)".
+- ✅ Phase 3 group 1 (tasks 3.1 to 3.4): the smoke cycle in `HelloWindowScript.cs`, its wiring in `PushSmokeInput`, the `WindowCounts` member of `RunResult`, line 9 and its check in `Run`, and the four frame runs. `--frames 120` gives the pinned line 9 with exit 0; see "Phase 3 group 1 (smoke cycle)" in Session Notes.
+- ✅ Phase 3 group 2 (tasks 3.5 to 3.8): plant 1 gave `Update and Draw 360` and exit 1, plant 2 gave `blocks 0`, the window line on stderr, and exit 1, each restore is byte-clean under `cmp`, each green rerun returned exit 0 with the pinned line 9, the `window-resize` plant item in `human-testing.md` is closed, both runbooks hold the `did not reach the windows` row, and `scripts/test-linux.sh` gave PASS with exit 0; see "Phase 3 group 2 (plants)" in Session Notes.
+- ✅ Phase 3 (tasks 3.1 to 3.8) checked: the verifier returned PASS on the first round; the demo ran as the Gate 3 smoke command and gave the pinned line 9 with exit 0. See "Phase 3 checked (verifier)" in Session Notes.
 
 **What's Next:**
-- 📋 Task 3.1: create `samples/HelloPanel/HelloWindowScript.cs` with the smoke cycle and its counts. Tasks 3.2 to 3.8 follow.
+- 📋 Phase 4 (tasks 4.1 to 4.8): the twenty-ninth gate, the `Arrange` plant, the docs close, and the final gate.
 
 **Blockers:**
 - None.
@@ -69,6 +72,7 @@
 
 - [ ] Phase 1 demo: A person runs HelloPanel, sees `Demo Window` and `Notes` from `HelloDefinitions.xml` above the panels, clicks the `Window (F3)` button, and sees `Demo Window` go away and come back.
 - [ ] Phase 2 demo: A person moves and resizes `Demo Window`, closes the sample, starts it again, and sees the window at the same place with the same size.
+- [ ] Phase 3 demo: A developer runs HelloPanel with `--frames 120` under `xvfb-run`, and line 9 shows six counts above 0 with exit code 0.
 
 ---
 
@@ -149,3 +153,94 @@ The orca worker ran Phase 2 as one task group with the `game-dev` agent (brief `
 - Inbox: no open line at start (the one `note` closed in phase 1). No agent result carried an `Inbox:` message. No `bug` or `change` line is open.
 - Phase 2 check: PASS, Demo MANUAL
 - **Next:** Phase 3, task 3.1.
+
+### 2026-12-23 10:34 - Phase 3 group 1 (smoke cycle)
+Tasks 3.1 to 3.4. The builder agent wrote the repeating 8-frame window cycle, wired it into the frame loop,
+printed line 9 with its check, and ran the four frame counts under `xvfb-run -a` from the repository root.
+
+- Files: new `samples/HelloPanel/HelloWindowScript.cs` (`StepOf`, `PushWindowEvents`, `PushModalEvents`, `Read`,
+  the six counts, and the `WindowCounts` record), and `samples/HelloPanel/Program.cs` (`PushClick` and
+  `ViewportCenter` now `internal`, the plan's push order in `PushSmokeInput`, `script.Read` right after
+  `ui.Update` inside the UI region, one new last `WindowCounts` member of `RunResult`, line 9 and the window
+  check in `Run`, and the corrected "eight lines" and "each frame" remarks). No file under `src/`, `scripts/`,
+  or `tests/` changed. No git write.
+- The `--frames 120` run under `xvfb-run -a` gave exit code 0 and these nine lines, word for word:
+
+  ```
+  HelloPanel: 120 frames rendered.
+  HelloPanel: last frame: draw commands 14, vertices 2488.
+  HelloPanel: bytes after warm-up: Update and Draw 0, frame 22464, in 117 frames.
+  HelloPanel: gate: pointer over UI in 72 frames, keyboard focus in UI in 117 frames, of 117 measured frames.
+  HelloPanel: widgets: clicks 91, flips 91, values 91, scrolls 90, edits 154, submits 93.
+  HelloPanel: state: adds 46, resets 30, versions 76.
+  HelloPanel: modes: switches 60, backs 59, main frames 59, detail frames 58.
+  HelloPanel: markup: elements 6, bindings 1, commands 3, panels 7, layouts 1, modes 2.
+  HelloPanel: windows: opens 15, drags 15, resizes 15, raises 15, blocks 14, closes 15.
+  ```
+
+- Line 9 equals the pinned line of the plan, and line 7 is unchanged. The frame byte sum on line 3 (22464) is
+  report only; the gate reads `Update and Draw 0`.
+- Measured lines 4 to 6 against the plan's arithmetic: line 4 shows 72 pointer frames and 117 focus frames, as
+  the plan derives (58 even frames plus the 14 step-6 frames). Line 5 shows `clicks 91, flips 91, values 91,
+  scrolls 90, edits 154, submits 93`, equal to the plan's derived line. Line 6 shows `adds 46` (60 minus the 14
+  pairs of modal frames), `resets 30`, and `versions 76`.
+- Exit codes: `--frames 120` 0, `--frames 11` 0, `--frames 10` 0, `--frames 5` 0. `--frames 11` measured 8 frames
+  (one full cycle) and printed `opens 1, drags 1, resizes 1, raises 1, blocks 1, closes 1`, so its window check
+  ran and passed. `--frames 10` (7 measured) and `--frames 5` (2 measured) printed line 9 and skipped the window
+  check. No `HelloWindows.txt` existed before or after the four runs (A2). No VK driver fallback was needed.
+- Build: the first `dotnet build brutal-ui.sln` attempt died with a transient `Fatal error. Internal CLR error.
+  (0x80131506)` in the compiler. `dotnet build-server shutdown` cleared it; the rebuild gave `Build succeeded.`,
+  `0 Warning(s)`, and `0 Error(s)`.
+- Tests: `dotnet test --solution brutal-ui.sln` gave `Test run summary: Passed!`, total 3854, failed 0,
+  succeeded 3850, skipped 4, equal to the base. This group adds no test.
+- Decision: `PushSmokeInput` takes the script and the modes, as the plan states. The script holds the modes from
+  its build, so the body reads the window state only through the script's two push methods and `StepOf`.
+- Next: phase 3 group 2 (tasks 3.5 to 3.8: the two plants, the runbook rows, and `scripts/test-linux.sh`).
+
+### 2026-12-23 10:42 - Phase 3 group 2 (plants)
+Tasks 3.5 to 3.8. The builder agent ran both plants, restored both files byte for byte, closed the
+`window-resize` plant item, added the two failure-table rows, and ran `scripts/test-linux.sh`.
+
+- Base check before any plant: `xvfb-run -a dotnet run --project samples/HelloPanel/HelloPanel.csproj --
+  --frames 120` gave exit 0, `Update and Draw 0, frame 22464` on line 3, and the pinned line 9, equal to
+  group 1's recorded run. The plant base was green.
+- Plant 1 (3.5): `GC.KeepAlive(new object());` as the first line of `HelloWindow.ShowSize`. The run gave
+  line 3 `Update and Draw 360, frame 22824, in 117 frames`, stderr `HelloPanel: Update and Draw allocated
+  360 bytes after warm-up. The limit is 0 bytes.`, and exit code 1. 360 is 15 resize frames times 24 bytes.
+  Line 9 stayed the pinned line. Restore: `cp /tmp/opencode/HelloWindow.cs.orig` back, `cmp` exit 0 (no
+  difference), and `git diff --stat -- samples/HelloPanel/HelloWindow.cs` empty. Green rerun: exit 0, line 3
+  `Update and Draw 0, frame 22464`, line 9 pinned, stderr empty.
+- Gotcha: the first plant 1 restore used `cp -p`, which kept the old timestamp, so `dotnet run` reused the
+  plant's binary and the rerun still read `Update and Draw 360` with exit 1. `touch` on the restored file
+  forced the rebuild; the green rerun above is the post-rebuild run. Plant 2 restored with a plain `cp`.
+- Plant 2 (3.6): removed only `Program.PushClick(ui, Program.ViewportCenter(_widgets.ClickButton), time);`
+  from step 6 of `PushModalEvents`. The run gave line 9 `opens 15, drags 15, resizes 15, raises 15,
+  blocks 0, closes 15`, stderr `HelloPanel: the synthetic input did not reach the windows.`, and exit code
+  1. The other five counts stayed above 0 and line 5 was unchanged. Restore: `cmp` exit 0, and a grep shows
+  the push line back once. Green rerun: exit 0, line 3 `Update and Draw 0, frame 22464`, line 9 `blocks 14`,
+  stderr empty.
+- Docs (3.5, 3.7): `docs/features/windows/human-testing.md` — the `window-resize` plant item is ticked with a
+  dated note (measured 360 bytes, exit 1, `cmp` clean, green rerun exit 0; no person needed). Nothing else in
+  that file changed. `docs/testing-linux.md` section 6 and `docs/testing-windows.md` section 8 each gained one
+  row after the `did not reach each widget` row: header `FAIL at smoke (exit 1)` with `did not reach the
+  windows`, read first line 9, fix points at `samples/HelloPanel/HelloWindowScript.cs`.
+- Linux script (3.8): `scripts/test-linux.sh` from the repository root gave exit 0 and one stdout line,
+  `test-linux: PASS build, test, pack, package, gpu, smoke (120 frames) in 22 s`, with empty stderr. The step
+  logs confirm each step ran: build `0 Warning(s), 0 Error(s)`; test total 3854, failed 0, succeeded 3850,
+  skipped 4 (equal to the base); `package-test: PASS Gauge level 0.5`; `check-gpu: OK` (NVIDIA 595.112.07);
+  smoke line 3 `Update and Draw 0, frame 22464`.
+- State after the group: `git status --porcelain` holds only `samples/HelloPanel/Program.cs`, the three docs
+  files, this `context.md` (modified), and `samples/HelloPanel/HelloWindowScript.cs` (untracked). No diff for
+  `samples/HelloPanel/HelloWindow.cs`, none under `src/`, `scripts/`, or `tests/`. No git write. The other
+  session's `Xvfb :99` was left running. Plant copies stay in `/tmp/opencode/`.
+- Next: the phase 3 verify gate (build, full tests, smoke), then phase 4.
+
+### 2026-12-23 10:52 - Phase 3 checked (verifier)
+The orca worker ran Phase 3 as two task groups with the `game-dev` agent (briefs `phase-3-g1.md`: tasks 3.1 to 3.4, and `phase-3-g2.md`: tasks 3.5 to 3.8), then one verifier (brief `phase-3-verify.md`, a `general` agent that changed no file). Both builders returned PASS and the verifier returned PASS on the first round, so no fix round ran.
+
+- Verifier gate: build 0 warnings and 0 errors on the first attempt; `dotnet test --solution brutal-ui.sln` total 3854, failed 0, succeeded 3850, skipped 4, equal to the base (this phase adds no test); `--frames 120` under `xvfb-run -a` exit 0 with the nine lines equal to group 1's record, `Update and Draw 0` on line 3, line 7 unchanged, and line 9 the pinned line; `--frames 11` exit 0 with all six counts 1; `--frames 10` and `--frames 5` exit 0, line 9 printed, the window check skipped; `HelloWindows.txt` absent before and after the smoke runs (A2); `git diff --stat HEAD -- src scripts tests samples/HelloPanel/HelloWindow.cs` empty; `git status --porcelain` exactly the six phase entries; `scripts/test-linux.sh` exit 0, one line `test-linux: PASS build, test, pack, package, gpu, smoke (120 frames) in 16 s`. No VK fallback was needed.
+- Static UI check: no mismatch. `HelloWindowScript.cs` follows the plan's step table, sign rule, points, `Blocker()` shape, and public-state-only reads; `Program.cs` follows the plan's push order, calls `Read` right after `ui.Update` inside the UI region in smoke runs, holds `WindowCounts` as the last `RunResult` member, prints line 9 after line 8 in each run, guards the window check on `frameLimit != NoFrameLimit` and `MeasuredFrames >= 8`, and holds the corrected remarks; both runbook failure tables hold the new row after the `did not reach each widget` row; the `window-resize` plant item in `human-testing.md` is ticked with the dated result note and its diff is one line.
+- Demo: PASS. The demo of the phase is the Gate 3 command itself, so the verifier ran it headless as a developer does; no person is needed for the machine part. The line is still listed under Needs Human Verification, so a person can repeat it on their own display.
+- Inbox: no open line at start. No agent result carried an `Inbox:` message. No `bug` or `change` line is open.
+- Phase 3 check: PASS, Demo PASS
+- **Next:** Phase 4, task 4.1.

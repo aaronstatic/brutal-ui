@@ -103,6 +103,7 @@ Read the header line first. It names the step. Then read the tail of the log, an
 | `FAIL at smoke (exit 1)` with `DllNotFoundException` for `vulkan` | The `Unable to load shared library 'vulkan'` line in the log | `sudo apt install libvulkan-dev` |
 | `FAIL at smoke (exit 1)` with `allocated <B> bytes after warm-up` | The line `HelloPanel: Update and Draw allocated <B> bytes after warm-up. The limit is 0 bytes.` in the log | A handler or a draw path of a widget allocates. Find the new call in `HelloWidgets.cs` or in `src/`, and remove the allocation. |
 | `FAIL at smoke (exit 1)` with `did not reach each widget` | Line 5 of `artifacts/test-linux/smoke.log`: the count that is 0 | The synthetic input missed the widget of that count. Check `PushSmokeInput` in `Program.cs`, and check the size rule of the widget in `HelloScreen.css`. |
+| `FAIL at smoke (exit 1)` with `did not reach the windows` | Line 9 of `artifacts/test-linux/smoke.log`: `HelloPanel: windows: opens ... closes ...`, the count that is 0 | A window step did not happen in a measured frame. Check the push of that step in `samples/HelloPanel/HelloWindowScript.cs`. |
 | `FAIL at smoke (exit 1)` with another error | The exception in `artifacts/test-linux/smoke.log` | Run `scripts/check-gpu.sh`. Then read the exception. |
 
 The GPU mismatch is the most common failure. A driver update changes the files on disk, but the kernel module in memory stays at the old version. A reboot loads the new kernel module.

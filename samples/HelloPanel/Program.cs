@@ -19,7 +19,7 @@ namespace HelloPanel;
 /// </summary>
 /// <remarks>
 /// <para>
-/// After a run, the sample writes eight lines to standard output:
+/// After a run, the sample writes nine lines to standard output:
 /// <c>HelloPanel: &lt;count&gt; frames rendered.</c>,
 /// <c>HelloPanel: last frame: draw commands &lt;C&gt;, vertices &lt;V&gt;.</c>,
 /// <c>HelloPanel: bytes after warm-up: Update and Draw &lt;B&gt;, frame &lt;F&gt;, in &lt;M&gt; frames.</c>,
@@ -31,16 +31,19 @@ namespace HelloPanel;
 /// <c>HelloPanel: modes: switches &lt;S&gt;, backs &lt;B&gt;, main frames &lt;M&gt;, detail frames &lt;D&gt;.</c>,
 /// and
 /// <c>HelloPanel: markup: elements &lt;E&gt;, bindings &lt;B&gt;, commands &lt;C&gt;, panels &lt;P&gt;, layouts
-/// &lt;L&gt;, modes &lt;M&gt;.</c> The
+/// &lt;L&gt;, modes &lt;M&gt;.</c>, and
+/// <c>HelloPanel: windows: opens &lt;O&gt;, drags &lt;D&gt;, resizes &lt;R&gt;, raises &lt;F&gt;, blocks &lt;B&gt;,
+/// closes &lt;C&gt;.</c> The
 /// counts of line 2 come from the ImGui background draw list of the last frame. The counts of line 5 come from
 /// <see cref="HelloWidgets"/> and cover the full run. The counts of line 6 come from <see cref="HelloState"/> and cover
 /// the full run. The counts of line 7 cover the full run for the switches and the backs, and the measured frames for
 /// the two mode frame counts. The counts of line 8 come from the mounted trees and the loaded records of
-/// <see cref="HelloModes.Mount"/>, computed one time before the frames. The exit code is 0 for success,
+/// <see cref="HelloModes.Mount"/>, computed one time before the frames. The counts of line 9 come from
+/// <see cref="HelloWindowScript"/> and cover the measured frames of the window cycle. The exit code is 0 for success,
 /// 1 for a runtime failure, for an allocation of the UI region after warm-up, or for a smoke run in which the
 /// synthetic input did not reach the UI, the gate read the pointer over the UI in each measured frame, a widget got no
-/// change, the state row got no command, no action, or no store change, a mode count is 0, or a markup count is 0,
-/// and 2 for a usage error. Every run opens two styled demo windows above the panels, from the records of
+/// change, the state row got no command, no action, or no store change, a mode count is 0, a markup count is 0, or a
+/// window count is 0 with one full cycle measured, and 2 for a usage error. Every run opens two styled demo windows above the panels, from the records of
 /// <c>HelloDefinitions.xml</c>. A person
 /// drags them by the title bar, and a press brings a window to the front. The <c>X</c> button in a title bar closes
 /// that window, and F3 or the <c>Window (F3)</c> button brings <c>Demo Window</c> back in front at the same place and
@@ -54,11 +57,13 @@ namespace HelloPanel;
 /// </para>
 /// <para>
 /// The sample reads the real input of the window through <see cref="GlfwUiInput"/>. The screen reacts to the pointer
-/// and to Tab. A run with <c>--frames</c> (the smoke run) also pushes synthetic events in each frame: the widget
-/// events first (a left press and a left release on the <c>Click me</c> button, on the toggle, and on the slider, and
-/// a scroll at the center of the scroll view), then a Tab, then an Escape key (each fourth frame), then one F1 key or
-/// one F2 key, then the text field events (a char or a Backspace, an Enter, and a left press and a left release on
-/// the field), then a pointer move.
+/// and to Tab. A run with <c>--frames</c> (the smoke run) also pushes synthetic events in a window cycle of eight
+/// frames that <see cref="HelloWindowScript"/> holds. In each widget frame the run pushes the widget events (a left
+/// press and a left release on the <c>Click me</c> button, on the toggle, and on the slider, and a scroll at the
+/// center of the scroll view), then a Tab, then an Escape key (each fourth frame), then one F1 key or one F2 key, and
+/// the frame script pushes the window events of the step; then the text field events (a char or a Backspace, an
+/// Enter, and a left press and a left release on the field) follow, the modal events come last, and each frame
+/// outside steps 5 and 6 ends with a pointer move. Steps 6 and 7 hold no widget events and no text events.
 /// The widget events include a click on the <c>Add</c> button of the XML state panel
 /// (<see cref="HelloMount.AddButton"/>), after the toggle click and before the slider click. The frame loop also polls the gamepad and pushes the buttons into the action map. The first measured frame also fills
 /// the text field to its capacity and empties it again, so the two text labels get their longest text in a measured
@@ -225,6 +230,10 @@ internal static class Program
     /// The markup counts of line 8: the mounted state tree and the loaded records.
     /// <see cref="HelloModes.Mount"/> computes them one time.
     /// </param>
+    /// <param name="Windows">
+    /// The window counts of line 9: what <see cref="HelloWindowScript"/> read in the window layer of the measured
+    /// frames. A run with no frame limit pushes no cycle and gives <c>default</c>.
+    /// </param>
     private readonly record struct RunResult(
         int FramesRendered,
         int DrawCommandCount,
@@ -248,7 +257,8 @@ internal static class Program
         int Backs,
         int MainFrames,
         int DetailFrames,
-        MarkupCounts Markup);
+        MarkupCounts Markup,
+        WindowCounts Windows);
 
     private static int Main(string[] args)
     {
@@ -332,15 +342,16 @@ internal static class Program
     /// GLFW, runs the sample, and ends GLFW. After the run, writes the frame count (line 1),
     /// the draw command count and the vertex count of the last frame (line 2), the allocated bytes after warm-up
     /// (line 3), the gate counts of the measured frames (line 4), the widget counts of the full run (line 5), the
-    /// state counts of the full run (line 6), the mode counts (line 7), and the markup counts (line 8) to standard
-    /// output. When the UI region allocates after warm-up, writes the allocation line to standard error and
-    /// returns <see cref="ExitFailure"/>. When the synthetic input of a smoke run did not reach the UI, or when the
-    /// gate read the pointer over the UI in each measured frame, writes the input line to standard error and returns
-    /// <see cref="ExitFailure"/>. When a widget count of a smoke run is 0, or when the text field holds the focus after
-    /// the update in no measured frame, writes the widget line to standard error and returns <see cref="ExitFailure"/>.
-    /// When a mode count of a smoke run is 0, writes the mode line to standard error and returns
-    /// <see cref="ExitFailure"/>. When a markup count of a smoke run is 0, writes the markup line to standard error
-    /// and returns <see cref="ExitFailure"/>.
+    /// state counts of the full run (line 6), the mode counts (line 7), the markup counts (line 8), and the window
+    /// counts (line 9) to standard output. When the UI region allocates after warm-up, writes the allocation line to
+    /// standard error and returns <see cref="ExitFailure"/>. When the synthetic input of a smoke run did not reach the
+    /// UI, or when the gate read the pointer over the UI in each measured frame, writes the input line to standard
+    /// error and returns <see cref="ExitFailure"/>. When a widget count of a smoke run is 0, or when the text field
+    /// holds the focus after the update in no measured frame, writes the widget line to standard error and returns
+    /// <see cref="ExitFailure"/>. When a mode count of a smoke run is 0, writes the mode line to standard error and
+    /// returns <see cref="ExitFailure"/>. When a markup count of a smoke run is 0, writes the markup line to standard
+    /// error and returns <see cref="ExitFailure"/>. When a smoke run of one full window cycle or more has a window
+    /// count of 0, writes the window line to standard error and returns <see cref="ExitFailure"/>.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -361,7 +372,7 @@ internal static class Program
     /// <para>
     /// The state file rule: a run with no frame limit loads the window state in <see cref="RunImGui"/>, after the
     /// <c>demo.Start</c> call and before the <c>SetMode</c> call (Decision 3), and saves it in this method after
-    /// <c>Glfw.Terminate</c> and before the eight output lines (A3). The save call sits after the <c>try</c> block,
+    /// <c>Glfw.Terminate</c> and before the nine output lines (A3). The save call sits after the <c>try</c> block,
     /// so a run that ends with an exception saves nothing. <see cref="HelloWindowState"/> prints one line to
     /// standard error for a file fault and changes no exit code. A run with a frame limit loads nothing and saves
     /// nothing, so its start places are always the defaults (A2).
@@ -369,18 +380,20 @@ internal static class Program
     /// <para>
     /// The input check runs after the allocation check. It runs only for a run with a frame limit and 2 measured
     /// frames or more. Then the synthetic input puts the pointer over the panel in each even frame and gives the
-    /// focus to the panel. It puts the pointer off the panel in each odd frame. A count of 0 for the pointer or for the
+    /// focus to the panel. In each odd frame outside step 6 a move puts the pointer off the panel; in step 6 the
+    /// last pointer event is the blocked click, which stays over the panel. A count of 0 for the pointer or for the
     /// focus means that the input did not reach the UI. A pointer count equal to the measured count means that the
     /// gate read the pointer over the UI in the off-panel frames too, so the off-panel frames did not reach the game.
     /// Both cases write a line to standard error and return <see cref="ExitFailure"/>. A run with no frame limit
     /// pushes no synthetic input, so the check does not run.
     /// </para>
     /// <para>
-    /// The widget check runs after the input check, with the same condition. In each frame, the smoke run pushes a
-    /// press and a release on the <c>Click me</c> button, on the toggle, and on the slider, a scroll on the scroll
-    /// view, the char <c>a</c> or a Backspace and a main Enter on the text field, and a press and a release on the
-    /// field. Thus a click count, a flip count, a value count, a scroll count, an edit count, or a submit count of 0
-    /// means that the synthetic input did not reach each widget.
+    /// The widget check runs after the input check, with the same condition. In each widget frame, that is in each
+    /// frame of a step other than 6 and 7, the smoke run pushes a press and a release on the <c>Click me</c> button,
+    /// on the toggle, and on the slider, a scroll on the scroll view, the char <c>a</c> or a Backspace and a main
+    /// Enter on the text field, and a press and a release on the field. Thus a click count, a flip count, a value
+    /// count, a scroll count, an edit count, or a submit count of 0 means that the synthetic input did not reach each
+    /// widget.
     /// </para>
     /// <para>
     /// The widget check also reads the caret count: the number of measured frames in which the text field holds the
@@ -395,9 +408,9 @@ internal static class Program
     /// </para>
     /// <para>
     /// The state check runs after the widget check, with the same condition. The smoke run pushes a click on the
-    /// <c>Add</c> button in each frame and an Escape key in each fourth frame. Thus an add count, a reset count, or a
-    /// store version count of 0 means that the synthetic input did not reach the state row. The method writes the state
-    /// line to standard error and returns <see cref="ExitFailure"/>.
+    /// <c>Add</c> button in each widget frame and an Escape key in each fourth frame. Thus an add count, a reset
+    /// count, or a store version count of 0 means that the synthetic input did not reach the state row. The method
+    /// writes the state line to standard error and returns <see cref="ExitFailure"/>.
     /// </para>
     /// <para>
     /// The mode check runs after the state check, with the same condition. The smoke run pushes the F1 key or the F2
@@ -412,6 +425,14 @@ internal static class Program
     /// <c>HelloDefinitions.xml</c> and the state panel of <c>HelloState.xml</c>, so the markup counts of line 8 are
     /// above 0. A count of 0 means that the markup panel did not load. The method writes the markup line to standard
     /// error and returns <see cref="ExitFailure"/>.
+    /// </para>
+    /// <para>
+    /// The window check runs after the markup check. It runs only when a smoke run measured one full window cycle or
+    /// more, that is 8 measured frames or more. Each step of the cycle then runs one time, so each count is above 0.
+    /// A count of 0 means that the synthetic input did not reach the windows. The method writes the window line to
+    /// standard error and returns <see cref="ExitFailure"/>. A shorter run prints line 9 and skips this check. The
+    /// checks above keep their limit of 2 measured frames. They still hold for <c>--frames 5</c>, because frames 3
+    /// and 4 are full widget frames.
     /// </para>
     /// </remarks>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
@@ -496,6 +517,10 @@ internal static class Program
             $"HelloPanel: markup: elements {result.Markup.Elements}, bindings {result.Markup.Bindings}, " +
             $"commands {result.Markup.Commands}, panels {result.Markup.Panels}, " +
             $"layouts {result.Markup.Layouts}, modes {result.Markup.Modes}.");
+        Console.WriteLine(
+            $"HelloPanel: windows: opens {result.Windows.Opens}, drags {result.Windows.Drags}, " +
+            $"resizes {result.Windows.Resizes}, raises {result.Windows.Raises}, " +
+            $"blocks {result.Windows.Blocks}, closes {result.Windows.Closes}.");
 
         // The gate reads the UI sum only. The frame sum also holds the managed bytes of the backends.
         if (result.UiAllocatedBytes > 0)
@@ -506,7 +531,8 @@ internal static class Program
             return ExitFailure;
         }
 
-        // The smoke run pushes a synthetic move and a synthetic Tab in each frame (Decision 8). With 2 measured frames
+        // The smoke run pushes a synthetic move in each frame outside steps 5 and 6 and a synthetic Tab in each
+        // widget frame (Decision 8). With 2 measured frames
         // or more, one measured frame is even and puts the pointer over the panel, and one is odd and puts the pointer
         // off the panel. A count of 0 means that the input pass did no work. A count equal to the measured count means
         // that the gate read the pointer over the UI in the off-panel frames too, for example with a pickable root.
@@ -526,7 +552,8 @@ internal static class Program
                 return ExitFailure;
             }
 
-            // The widget check. Each frame pushes the events of each widget, so each count rises. The field press is
+            // The widget check. Each widget frame pushes the events of each widget, so each count rises. The field
+            // press is
             // the last focus change of each drain, so the field holds the focus at the caret pass and the caret count
             // rises.
             if (result.Clicks == 0 || result.Flips == 0 || result.Values == 0 || result.Scrolls == 0
@@ -560,6 +587,19 @@ internal static class Program
                 || result.Markup.Panels == 0 || result.Markup.Layouts == 0 || result.Markup.Modes == 0)
             {
                 Console.Error.WriteLine("HelloPanel: the markup panel did not load.");
+                return ExitFailure;
+            }
+        }
+
+        // The window check. The smoke cycle runs one full cycle with 8 measured frames or more, so each step of the
+        // cycle runs one time. A count of 0 means that the synthetic input did not reach the windows. A shorter run
+        // prints line 9 and skips this check.
+        if (frameLimit != NoFrameLimit && result.MeasuredFrames >= 8)
+        {
+            if (result.Windows.Opens == 0 || result.Windows.Drags == 0 || result.Windows.Resizes == 0
+                || result.Windows.Raises == 0 || result.Windows.Blocks == 0 || result.Windows.Closes == 0)
+            {
+                Console.Error.WriteLine("HelloPanel: the synthetic input did not reach the windows.");
                 return ExitFailure;
             }
         }
@@ -807,19 +847,21 @@ internal static class Program
     /// A game with an ImGui window over the game uses <c>gate.PointerOverUi || io.WantCaptureMouse</c> (Decision 5).
     /// </para>
     /// <para>
-    /// The smoke input: a run with a frame limit pushes, at the start of the UI region of each frame, the widget events
-    /// (a left press and a left release at the center of the <c>Click me</c> button, at the center of the toggle, at the
-    /// cached center of the <c>Add</c> button, and at a point of the slider, and a scroll at the center of the scroll view), then one Tab key down and one Tab key up
-    /// with no target, then in each fourth frame one Escape key down and one Escape key up with no target, then one F1
-    /// key down and one F1 key up or one F2 key down and one F2 key up with no target (the mode script, Decision 5),
-    /// then the
-    /// text field events (a char or a Backspace key down and a main Enter key down with the
-    /// field as the target, and a left press and a left release at the center of the field), then one pointer move.
-    /// The move goes to the center of the panel in an even frame and outside the panel in an odd frame. The widget
-    /// events come before the move, because the gate reads the hit of the last pointer event of the drain. The first
-    /// measured frame also pushes the longest text burst before the char or the Backspace of the frame (see
-    /// <see cref="PushLongestTextBurst"/>). A run with no frame limit pushes no synthetic event and uses the real input
-    /// of the window only.
+    /// The smoke input: a run with a frame limit pushes, at the start of the UI region of each frame, the events of
+    /// the window cycle of <see cref="HelloWindowScript"/>. In each widget frame the run pushes the widget events (a
+    /// left press and a left release at the center of the <c>Click me</c> button, at the center of the toggle, at the
+    /// cached center of the <c>Add</c> button, and at a point of the slider, and a scroll at the center of the scroll
+    /// view), then one Tab key down and one Tab key up with no target, then in each fourth frame one Escape key down
+    /// and one Escape key up with no target, then one F1 key down and one F1 key up or one F2 key down and one F2 key
+    /// up with no target (the mode script, Decision 5). The script then pushes the window events of the step before
+    /// the text events, so the field press stays the last focus change of the frame: the text field events (a char or
+    /// a Backspace key down and a main Enter key down with the field as the target, and a left press and a left
+    /// release at the center of the field). The script pushes the modal events last, and each frame outside steps 5
+    /// and 6 ends with one pointer move. The move goes to the center of the panel in an even frame and outside the
+    /// panel in an odd frame. The widget events come before the move, because the gate reads the hit of the last
+    /// pointer event of the drain. The first measured frame also pushes the longest text burst before the char or the
+    /// Backspace of the frame (see <see cref="PushLongestTextBurst"/>). A run with no frame limit pushes no synthetic
+    /// event and uses the real input of the window only.
     /// </para>
     /// <para>
     /// The delegates of the widgets run in the input pass of <see cref="UiContext.Update(float)"/>, so the allocation
@@ -863,6 +905,9 @@ internal static class Program
     /// so no measured frame pays for it. Each dialog starts closed and has a built root, so its open runs no
     /// factory in a frame. The prime paid the rent of each pooled child array before frame 0, so the first F4 and
     /// the first <c>Delete</c> click in a measured frame allocate 0 bytes, and no rendered frame shows a dialog.
+    /// In a smoke run the loop builds one <see cref="HelloWindowScript"/> before the loop. <see
+    /// cref="PushSmokeInput"/> calls its two push methods in each frame, and the loop calls <see
+    /// cref="HelloWindowScript.Read(int)"/> right after <see cref="UiContext.Update(float)"/>, inside the UI region.
     /// </para>
     /// <para>
     /// The UI region runs between <c>ImGui.NewFrame</c> and <c>ImGui.Render</c>, because the renderer draws on the
@@ -889,10 +934,11 @@ internal static class Program
     /// <para>
     /// <see cref="Run"/> writes the frame count as line 1, the two counts of the last frame as line 2, the two sums
     /// and the measured frame count as line 3, the two gate counts and the measured frame count as line 4, the
-    /// widget counts as line 5, the state counts as line 6, the mode counts as line 7, and the markup counts as
-    /// line 8. The loop reads the widget
+    /// widget counts as line 5, the state counts as line 6, the mode counts as line 7, the markup counts as line 8,
+    /// and the window counts as line 9. The loop reads the widget
     /// counts, the state counts, and the switch and back counts after the last frame, so they cover the full run. The
-    /// main count and the detail count cover the measured frames.
+    /// main count and the detail count cover the measured frames. The script reads the window counts in each frame
+    /// right after <see cref="UiContext.Update(float)"/>.
     /// </para>
     /// </remarks>
     /// <param name="window">The window.</param>
@@ -914,13 +960,15 @@ internal static class Program
     /// <param name="modes">
     /// The modes of the sample. The loop reads the current mode after each update, caches the center of the
     /// <c>Add</c> button in the frames that end in <c>hello.main</c> (Decision 6), counts the measured frames in each
-    /// mode, and reads the switch and back counts after the last frame.
+    /// mode, and reads the switch and back counts after the last frame. In a smoke run the loop also builds the
+    /// window script with it, and the script reads <see cref="HelloModes.Windows"/> and
+    /// <see cref="HelloModes.WindowButton"/> from it.
     /// </param>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
     /// <returns>
     /// The result of the run: the frame count, the draw list counts of the last frame, the allocation sums of the
     /// measured frames, the gate counts of the measured frames, the widget counts of the full run, the state counts
-    /// of the full run, the mode counts, and the markup counts of the mount.
+    /// of the full run, the mode counts, the markup counts of the mount, and the window counts of the script.
     /// </returns>
     private static RunResult RunFrames(
         GlfwWindow window,
@@ -986,6 +1034,10 @@ internal static class Program
         // The counter value after the last release of the allocation context, or -1 before the first release.
         long releasedBytes = -1;
 
+        // The smoke cycle script. Only a smoke run builds it, one time before the loop. The loop calls PushWindowEvents
+        // and PushModalEvents inside PushSmokeInput and Read right after the update.
+        HelloWindowScript? script = frameLimit == NoFrameLimit ? null : new HelloWindowScript(modes, widgets);
+
         while (frameLimit == NoFrameLimit || framesRendered < frameLimit)
         {
             // ImGui and the adapter both get each key event. The adapter pushes no key while ImGui wants the keyboard.
@@ -1033,9 +1085,9 @@ internal static class Program
             long uiStartBytes = GC.GetAllocatedBytesForCurrentThread();
 
             // The smoke input (Decision 8). The events are structs, so the pushes allocate nothing.
-            if (frameLimit != NoFrameLimit)
+            if (script is not null)
             {
-                PushSmokeInput(ui, panel, widgets, addPoint, framesRendered);
+                PushSmokeInput(ui, panel, widgets, addPoint, modes, script, framesRendered);
             }
 
             float2 displaySize = io.DisplaySize;
@@ -1043,6 +1095,13 @@ internal static class Program
 
             // The input pass of Update drains the events of the poll and of the smoke input first.
             ui.Update(io.DeltaTime);
+
+            // The window script compares the stored state with the public state after this update. The read uses
+            // fields only, so it allocates nothing, and it stays inside the UI region.
+            if (script is not null)
+            {
+                script.Read(HelloWindowScript.StepOf(framesRendered));
+            }
 
             // The mode diff applies at the start of Update. The read gives the current mode of this frame after the
             // diff. The read is a reference compare inside the UI region, so it allocates nothing.
@@ -1138,6 +1197,11 @@ internal static class Program
             }
         }
 
+        // The window counts. A run with no frame limit has no script and gives default.
+        WindowCounts windows = script is null
+            ? default
+            : new WindowCounts(script.Opens, script.Drags, script.Resizes, script.Raises, script.Blocks, script.Closes);
+
         return new RunResult(
             framesRendered,
             drawCommandCount,
@@ -1161,29 +1225,34 @@ internal static class Program
             modes.Backs,
             mainFrames,
             detailFrames,
-            mount.Markup);
+            mount.Markup,
+            windows);
     }
 
     /// <summary>
-    /// Pushes the synthetic input of one frame of the smoke run: the widget events, one Tab key down and one Tab key up,
-    /// one Escape key down and one Escape key up in each fourth frame, one F1 key down and one F1 key up or one F2 key
-    /// down and one F2 key up, the longest text burst in the first measured frame only, the text field events, and then
-    /// one pointer move.
+    /// Pushes the synthetic input of one frame of the smoke run. In each widget frame: the widget events, one Tab key
+    /// down and one Tab key up, and one Escape key down and one Escape key up in each fourth frame. Then one F1 key
+    /// down and one F1 key up or one F2 key down and one F2 key up, in each frame. Then the window events of the
+    /// cycle step, from <see cref="HelloWindowScript.PushWindowEvents"/>. Then, in each widget frame, the longest
+    /// text burst in the first measured frame only, the text field events, and the field press. Then the modal
+    /// events, from <see cref="HelloWindowScript.PushModalEvents"/>. Then, outside steps 5 and 6, one pointer move.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The state script: a left press and a left release at <paramref name="addPoint"/>, the cached center of the
-    /// <c>Add</c> button of <see cref="HelloState"/> (Decision 6). The pair comes after the toggle pair and before the
-    /// slider pair. The click runs <c>hello.add</c> and raises the score. The slider press then keeps the focus, so the
-    /// Tab still moves the focus from the slider to the text field. In each frame with <c>frameIndex % 4 == 3</c>, an
-    /// Escape key down and key up with no target follow the Tab. The text field holds the focus then, and a focused
-    /// field passes a non-text key to the action map. The map runs <c>hello.reset</c>, so the score text changes and the
+    /// The state script: in each widget frame, a left press and a left release at <paramref name="addPoint"/>, the
+    /// cached center of the <c>Add</c> button of <see cref="HelloState"/> (Decision 6). The pair comes after the
+    /// toggle pair and before the slider pair. The click runs <c>hello.add</c> and raises the score. The slider press
+    /// then keeps the focus, so the Tab still moves the focus from the slider to the text field. In each frame with
+    /// <c>frameIndex % 4 == 3</c>, an Escape key down and key up with no target follow the Tab. That frame is step 0
+    /// or step 4, so no Escape falls in a modal frame. The text field holds the focus then, and a focused field
+    /// passes a non-text key to the action map. The map runs <c>hello.reset</c>, so the score text changes and the
     /// label binding does real work.
     /// </para>
     /// <para>
-    /// The mode script (Decision 5): after the Escape block and before the longest text burst, one key down and one key
+    /// The mode script (Decision 5): after the Escape block and before the window events, one key down and one key
     /// up with no target. The key is <c>F1</c> when <c>(frameIndex - WarmUpFrames) % 2 == 0</c>, and <c>F2</c>
-    /// otherwise. The rule runs in each frame, also in the warm-up frames. The text field holds the focus, because the
+    /// otherwise. The rule runs in each frame, also in the warm-up frames and in the two modal frames, because the
+    /// buttons of the dialog pass F1 and F2 to the action map. The text field holds the focus, because the
     /// field press comes later in the drain, and a focused field passes a non-text key to the action map. <c>F1</c>
     /// runs <c>hello.mode</c> and switches the mode. <c>F2</c> runs <c>hello.back</c> and steps back through the mode
     /// history. The frame rule: a key of frame N applies at the start of the update of frame N+1, so each measured
@@ -1191,21 +1260,24 @@ internal static class Program
     /// measured <c>hello.main</c> frames, and 58 measured <c>hello.detail</c> frames.
     /// </para>
     /// <para>
-    /// The widget script: a left press and a left release at the center of the <c>Click me</c> button. The button
+    /// The widget script: in each widget frame, a left press and a left release at the center of the <c>Click me</c>
+    /// button. The button
     /// clicks one time, and its delegate adds 1 to <see cref="HelloWidgets.Clicks"/>. The press also gives the focus to
     /// the button. A pointer event with a caller target ends no press, so each event has no target. The same pair
     /// flips the toggle at its center, so <see cref="HelloWidgets.Flips"/> rises. A third pair presses the slider at 25 %
     /// of its width in an even frame, or at 75 % in an odd frame. The press sets the value and the release ends it, so
     /// no drag follows and <see cref="HelloWidgets.Values"/> rises. A scroll event with no target follows at the center of
     /// the scroll view. Its delta is (0, -1) in an even frame and (0, 1) in an odd frame, so the offset moves down 40
-    /// pixels and then back up. Each frame after the first even frame changes the offset, and
+    /// pixels and then back up. Each widget frame after the first even frame changes the offset, and
     /// <see cref="HelloWidgets.Scrolls"/> rises. The view is not inside another scroll view, so
     /// <see cref="ViewportCenter(Element)"/> needs no offset for it.
     /// </para>
     /// <para>
-    /// The text field script: the char <c>a</c> in an even frame, or a Backspace key down in an odd frame, with the
+    /// The text field script: in each widget frame, the char <c>a</c> in an even frame, or a Backspace key down in an
+    /// odd frame, with the
     /// field as the caller target (Finding 13). The char adds <c>a</c> at the caret, and the Backspace removes it, so
-    /// each frame changes the text and <see cref="HelloWidgets.Edits"/> rises. A main Enter key down with the field as
+    /// each widget frame changes the text and <see cref="HelloWidgets.Edits"/> rises. A main Enter key down with the
+    /// field as
     /// the caller target follows, so <see cref="HelloWidgets.Submits"/> rises. A left press and a left release with no
     /// target at the center of the field come last. The press stores the pointer x, and the caret pass of
     /// <see cref="UiContext.Update(float)"/> maps it to a caret index with the measure of <see cref="ImGuiRenderer"/>.
@@ -1227,12 +1299,18 @@ internal static class Program
     /// <para>
     /// The order rule: the widget events come before the move. The gate reads the hit of the last pointer event of the
     /// drain, so the move decides <see cref="UiRoutingGate.PointerOverUi"/>. A widget event after the move puts the
-    /// pointer over the UI in the off-panel frames too, and the input check of <see cref="Run"/> fails.
+    /// pointer over the UI in the off-panel frames too, and the input check of <see cref="Run"/> fails. The window
+    /// events of steps 0 to 4 come before the text events, so the field press stays the last focus change of the
+    /// frame. The modal events come after the field press, so the dialog click of step 6 is the last event of the
+    /// drain.
     /// </para>
     /// <para>
-    /// The move goes to the center of the panel in an even frame, and to a point 8 pixels above and to the left of the
-    /// panel in an odd frame. That point is inside the root padding. The root is not pickable, so the move hits no
-    /// element. Each position comes from the layout of the last <see cref="UiContext.Update(float)"/>, as the hit test
+    /// Outside steps 5 and 6, the move goes to the center of the panel in an even frame, and to a point 8 pixels
+    /// above and to the left of the panel in an odd frame. That point is inside the root padding. The root is not
+    /// pickable, so the move hits no element. Step 5 pushes no pointer move: the open of the dialog at the end of
+    /// the drain clears the hover, so step 6 starts with no hover on the blocker. Step 6 pushes no move, because its
+    /// blocked click is the last pointer event. Each position comes from the layout of the last
+    /// <see cref="UiContext.Update(float)"/>, as the hit test
     /// of the input pass. Before the first layout, each rectangle is 0, and no event hits an element.
     /// </para>
     /// <para>
@@ -1245,66 +1323,60 @@ internal static class Program
     /// </para>
     /// </remarks>
     /// <param name="ui">The UI context that gets the events.</param>
-    /// <param name="panel">The root of the widget panel. The move aims at its center in an even frame and at a point
-    /// outside it in an odd frame.</param>
+    /// <param name="panel">The root of the widget panel. Outside steps 5 and 6 the move aims at its center in an
+    /// even frame and at a point outside it in an odd frame.</param>
     /// <param name="widgets">The widget section of the screen. The widget events aim at its widgets.</param>
     /// <param name="addPoint">The cached center of the <c>Add</c> button of <see cref="HelloState"/> from the last
     /// frame with <c>hello.main</c> as the current mode (Decision 6). The click aims at it, because that button has
     /// no parent in a <c>hello.detail</c> frame. The click runs the <c>hello.add</c> command.</param>
+    /// <param name="modes">The modes of the sample. The frame script holds them and reads the window manager and the
+    /// <c>Window (F3)</c> button from them.</param>
+    /// <param name="script">The window cycle script. It pushes the window events of steps 0 to 4 and the modal events
+    /// of steps 5 to 7.</param>
     /// <param name="frameIndex">The index of the frame: the number of frames that the loop rendered before it.</param>
     private static void PushSmokeInput(
-        UiContext ui, Element panel, HelloWidgets widgets, float2 addPoint, int frameIndex)
+        UiContext ui,
+        Element panel,
+        HelloWidgets widgets,
+        float2 addPoint,
+        HelloModes modes,
+        HelloWindowScript script,
+        int frameIndex)
     {
         double time = Glfw.Time;
 
-        // The widget script. The widget events come before the move (the order rule). The Add click comes before the
-        // slider click, so the slider press keeps the focus and the Tab still moves it from the slider to the field.
-        // The click aims at the cached point (Decision 6), because the Add button has no parent in a hello.detail
-        // frame.
-        PushClick(ui, ViewportCenter(widgets.ClickButton), time);
-        PushClick(ui, ViewportCenter(widgets.Toggle), time);
-        PushClick(ui, addPoint, time);
-        PushClick(ui, SliderPoint(widgets.Slider, frameIndex), time);
+        // The cycle step. The two modal frames, steps 6 and 7, hold no widget events and no text events (Decision 5).
+        int step = HelloWindowScript.StepOf(frameIndex);
+        bool widgetFrame = step is not (6 or 7);
 
-        // The scroll at the center of the view. The delta is (0, -1) in an even frame and (0, 1) in an odd frame, so
-        // the offset moves down in one frame and back up in the next frame.
-        ui.PushEvent(new ScrollEvent
+        if (widgetFrame)
         {
-            Header = new UiEventHeader(UiEventType.Scroll, time, null),
-            Position = ViewportCenter(widgets.ScrollView),
-            Delta = new float2(0f, frameIndex % 2 == 0 ? -1f : 1f),
-            Modifiers = UiModifiers.None,
-        });
+            // The widget script. The widget events come before the move (the order rule). The Add click comes before
+            // the slider click, so the slider press keeps the focus and the Tab still moves it from the slider to the
+            // field. The click aims at the cached point (Decision 6), because the Add button has no parent in a
+            // hello.detail frame.
+            PushClick(ui, ViewportCenter(widgets.ClickButton), time);
+            PushClick(ui, ViewportCenter(widgets.Toggle), time);
+            PushClick(ui, addPoint, time);
+            PushClick(ui, SliderPoint(widgets.Slider, frameIndex), time);
 
-        // The Tab moves the focus from the slider to the text field. The field press below gives the field the focus
-        // too. The Tab comes before that press, because the field press is the last focus change of the drain (the
-        // focus rule).
-        ui.PushEvent(new KeyEvent
-        {
-            Header = new UiEventHeader(UiEventType.KeyDown, time, null),
-            Key = (int)GlfwKey.Tab,
-            ScanCode = 0,
-            Modifiers = UiModifiers.None,
-            IsRepeat = false,
-        });
-        ui.PushEvent(new KeyEvent
-        {
-            Header = new UiEventHeader(UiEventType.KeyUp, time, null),
-            Key = (int)GlfwKey.Tab,
-            ScanCode = 0,
-            Modifiers = UiModifiers.None,
-            IsRepeat = false,
-        });
+            // The scroll at the center of the view. The delta is (0, -1) in an even frame and (0, 1) in an odd frame,
+            // so the offset moves down in one frame and back up in the next frame.
+            ui.PushEvent(new ScrollEvent
+            {
+                Header = new UiEventHeader(UiEventType.Scroll, time, null),
+                Position = ViewportCenter(widgets.ScrollView),
+                Delta = new float2(0f, frameIndex % 2 == 0 ? -1f : 1f),
+                Modifiers = UiModifiers.None,
+            });
 
-        // The Escape key runs the Cancel action of the map, and the action runs hello.reset. The key has no target and
-        // comes after the Tab, so the text field holds the focus. The field passes a non-text key to the map. Each
-        // fourth frame pushes it, so the score text changes between resets.
-        if (frameIndex % 4 == 3)
-        {
+            // The Tab moves the focus from the slider to the text field. The field press below gives the field the
+            // focus too. The Tab comes before that press, because the field press is the last focus change of the
+            // drain (the focus rule).
             ui.PushEvent(new KeyEvent
             {
                 Header = new UiEventHeader(UiEventType.KeyDown, time, null),
-                Key = (int)GlfwKey.Escape,
+                Key = (int)GlfwKey.Tab,
                 ScanCode = 0,
                 Modifiers = UiModifiers.None,
                 IsRepeat = false,
@@ -1312,16 +1384,40 @@ internal static class Program
             ui.PushEvent(new KeyEvent
             {
                 Header = new UiEventHeader(UiEventType.KeyUp, time, null),
-                Key = (int)GlfwKey.Escape,
+                Key = (int)GlfwKey.Tab,
                 ScanCode = 0,
                 Modifiers = UiModifiers.None,
                 IsRepeat = false,
             });
+
+            // The Escape key runs the Cancel action of the map, and the action runs hello.reset. The key has no target
+            // and comes after the Tab, so the text field holds the focus. The field passes a non-text key to the map.
+            // Each fourth frame pushes it, so the score text changes between resets. A fourth frame is step 0 or step
+            // 4, so no Escape falls in a modal frame.
+            if (frameIndex % 4 == 3)
+            {
+                ui.PushEvent(new KeyEvent
+                {
+                    Header = new UiEventHeader(UiEventType.KeyDown, time, null),
+                    Key = (int)GlfwKey.Escape,
+                    ScanCode = 0,
+                    Modifiers = UiModifiers.None,
+                    IsRepeat = false,
+                });
+                ui.PushEvent(new KeyEvent
+                {
+                    Header = new UiEventHeader(UiEventType.KeyUp, time, null),
+                    Key = (int)GlfwKey.Escape,
+                    ScanCode = 0,
+                    Modifiers = UiModifiers.None,
+                    IsRepeat = false,
+                });
+            }
         }
 
         // The mode script (Decision 5). F1 runs hello.mode, and F2 runs hello.back. The keys have no target and come
         // after the Escape block, so the text field holds the focus and passes them to the map. The rule runs in each
-        // frame, also in the warm-up frames.
+        // frame, also in the warm-up frames and the two modal frames, so the mode counts of line 7 stay pinned.
         int modeKey = (frameIndex - WarmUpFrames) % 2 == 0 ? (int)GlfwKey.F1 : (int)GlfwKey.F2;
         ui.PushEvent(new KeyEvent
         {
@@ -1340,48 +1436,64 @@ internal static class Program
             IsRepeat = false,
         });
 
-        // The longest text burst runs in the first measured frame only, before the char or the Backspace of the frame.
-        TextField field = widgets.TextField;
-        if (frameIndex == WarmUpFrames)
+        // The window events of steps 0 to 4 come before the text events, so the field press stays the last focus
+        // change of the frame.
+        script.PushWindowEvents(ui, step, frameIndex, time);
+
+        if (widgetFrame)
         {
-            PushLongestTextBurst(ui, field, time);
+            // The longest text burst runs in the first measured frame only, before the char or the Backspace of the
+            // frame.
+            TextField field = widgets.TextField;
+            if (frameIndex == WarmUpFrames)
+            {
+                PushLongestTextBurst(ui, field, time);
+            }
+
+            // The text field script. The char and the keys have the field as the caller target (Finding 13).
+            if (frameIndex % 2 == 0)
+            {
+                ui.PushEvent(new CharEvent
+                {
+                    Header = new UiEventHeader(UiEventType.Char, time, field),
+                    CodePoint = SmokeChar,
+                });
+            }
+            else
+            {
+                PushKeyDown(ui, field, SmokeBackspaceKey, time);
+            }
+
+            PushKeyDown(ui, field, SmokeEnterKey, time);
+
+            // The press comes after the edit keys, so no text change drops the stored pointer x.
+            PushClick(ui, ViewportCenter(field), time);
         }
 
-        // The text field script. The char and the keys have the field as the caller target (Finding 13).
-        if (frameIndex % 2 == 0)
+        // The modal events of steps 5, 6, and 7 come last. The dialog click of step 6 is the last pointer event, and
+        // the open of the dialog clears the hover, so step 6 starts with no hover on the blocker.
+        script.PushModalEvents(ui, step, time);
+
+        if (step is not (5 or 6))
         {
-            ui.PushEvent(new CharEvent
+            // The move. Steps 5 and 6 push no move. The off-panel point is 8 pixels above and to the left of the
+            // top-left corner of the panel.
+            float4 panelRect = panel.Layout.Rect;
+            float2 panelCenter = ViewportCenter(panel);
+            float2 position = frameIndex % 2 == 0
+                ? panelCenter
+                : new float2(
+                    panelCenter.X - (panelRect.Z * 0.5f) - SmokeOffPanelOffset,
+                    panelCenter.Y - (panelRect.W * 0.5f) - SmokeOffPanelOffset);
+
+            ui.PushEvent(new PointerEvent
             {
-                Header = new UiEventHeader(UiEventType.Char, time, field),
-                CodePoint = SmokeChar,
+                Header = new UiEventHeader(UiEventType.PointerMove, time, null),
+                Position = position,
+                Button = PointerButton.Left,
+                Modifiers = UiModifiers.None,
             });
         }
-        else
-        {
-            PushKeyDown(ui, field, SmokeBackspaceKey, time);
-        }
-
-        PushKeyDown(ui, field, SmokeEnterKey, time);
-
-        // The press comes after the edit keys, so no text change drops the stored pointer x.
-        PushClick(ui, ViewportCenter(field), time);
-
-        // The move. The off-panel point is 8 pixels above and to the left of the top-left corner of the panel.
-        float4 panelRect = panel.Layout.Rect;
-        float2 panelCenter = ViewportCenter(panel);
-        float2 position = frameIndex % 2 == 0
-            ? panelCenter
-            : new float2(
-                panelCenter.X - (panelRect.Z * 0.5f) - SmokeOffPanelOffset,
-                panelCenter.Y - (panelRect.W * 0.5f) - SmokeOffPanelOffset);
-
-        ui.PushEvent(new PointerEvent
-        {
-            Header = new UiEventHeader(UiEventType.PointerMove, time, null),
-            Position = position,
-            Button = PointerButton.Left,
-            Modifiers = UiModifiers.None,
-        });
     }
 
     /// <summary>
@@ -1466,7 +1578,7 @@ internal static class Program
     /// <param name="ui">The UI context that gets the events.</param>
     /// <param name="position">The point of the press and the release, in viewport pixels.</param>
     /// <param name="time">The time stamp of the events, in seconds.</param>
-    private static void PushClick(UiContext ui, float2 position, double time)
+    internal static void PushClick(UiContext ui, float2 position, double time)
     {
         ui.PushEvent(new PointerEvent
         {
@@ -1517,7 +1629,7 @@ internal static class Program
     /// </remarks>
     /// <param name="element">The element. It must be in the tree of the context.</param>
     /// <returns>The center of the border box of <paramref name="element"/> in viewport pixels.</returns>
-    private static float2 ViewportCenter(Element element)
+    internal static float2 ViewportCenter(Element element)
     {
         float4 rect = element.Layout.Rect;
         float2 origin = new(rect.X, rect.Y);

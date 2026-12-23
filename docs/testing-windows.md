@@ -192,6 +192,7 @@ Read the header line first. It names the step. Then read the tail of the log, an
 | `FAIL at smoke (exit 1)` with `Unable to load DLL 'vulkan-1'` | The inner exception of the `TypeInitializationException` in `artifacts\test-windows\smoke.log` | The driver must install `vulkan-1.dll` in `System32`. Run the `Test-Path` check of the setup table in section 2. |
 | `FAIL at smoke (exit 1)` with `allocated <B> bytes after warm-up` | The line `HelloPanel: Update and Draw allocated <B> bytes after warm-up. The limit is 0 bytes.` in `artifacts\test-windows\smoke.log` | A handler or a draw path of a widget allocates. Tell the agent, and paste the line. |
 | `FAIL at smoke (exit 1)` with `did not reach each widget` | Line 5 of `artifacts\test-windows\smoke.log`: the count that is 0 | The synthetic input missed the widget of that count. Tell the agent, and paste line 5. |
+| `FAIL at smoke (exit 1)` with `did not reach the windows` | Line 9 of `artifacts\test-windows\smoke.log`: `HelloPanel: windows: opens ... closes ...`, the count that is 0 | A window step did not happen in a measured frame. Tell the agent, and paste line 9. The script pushes each window step in `samples/HelloPanel/HelloWindowScript.cs`. |
 | `FAIL at smoke (exit 1)` with another error | The exception in `artifacts\test-windows\smoke.log` | Update the GPU driver. Then read the exception. |
 | `FAIL at <step>: interrupted` | Nothing. You pressed `Ctrl+C` in the build, test, or smoke step. | Run `Get-Process HelloPanel -ErrorAction SilentlyContinue`. It must print nothing. Run the script again. |
 

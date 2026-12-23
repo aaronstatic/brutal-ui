@@ -1,7 +1,7 @@
 # windows/window-sample - Task Checklist
 
-**Last Updated:** 2026-12-23 10:11
-**Progress:** 15/31 tasks complete (48%)
+**Last Updated:** 2026-12-23 10:52
+**Progress:** 23/31 tasks complete (74%)
 
 The rules, the tables, and the code that the tasks name are in the Architecture Overview of `implementation.md`.
 
@@ -107,47 +107,47 @@ The rules, the tables, and the code that the tasks name are in the Architecture 
 
 ---
 
-## Phase 3: The Smoke Cycle (0/8 complete)
+## Phase 3: The Smoke Cycle (8/8 complete)
 
 **Demo:** A developer runs HelloPanel with `--frames 120` under `xvfb-run`, and line 9 shows six counts above 0 with exit code 0.
 **Needs:** Phase 1
 
-- [ ] **3.1 Write the smoke cycle**
+- [x] **3.1 Write the smoke cycle**
   - Description: Create `samples/HelloPanel/HelloWindowScript.cs` with `StepOf`, `PushWindowEvents`, `PushModalEvents`, `Read`, `WindowCounts`, and the counts. Make `PushClick` and `ViewportCenter` of `Program` `internal`, so that the script uses them. Do not copy them.
   - File(s): `samples/HelloPanel/HelloWindowScript.cs`
   - Estimate: 5 steps
 
-- [ ] **3.2 Wire the cycle into the frame loop**
+- [x] **3.2 Wire the cycle into the frame loop**
   - Description: Change `PushSmokeInput` in `samples/HelloPanel/Program.cs` to the order of "The Smoke Cycle". Call `Read` right after `ui.Update`. Add `WindowCounts` to `RunResult`.
   - File(s): `samples/HelloPanel/Program.cs`
   - Estimate: 6 steps
 
-- [ ] **3.3 Print line 9 and add the check**
+- [x] **3.3 Print line 9 and add the check**
   - Description: Print line 9 and add the window check to `Run`. Correct the remarks that say "eight lines", and the remarks that say that each frame pushes each widget event.
   - File(s): `samples/HelloPanel/Program.cs`
   - Estimate: 5 steps
 
-- [ ] **3.4 Run the four frame counts**
+- [x] **3.4 Run the four frame counts**
   - Description: Run `--frames 120`, `--frames 11`, `--frames 10`, and `--frames 5` under `xvfb-run`. Each run gives exit code 0. Write the nine lines of the first run into `context.md`.
   - File(s): `docs/features/windows/window-sample/context.md`
   - Estimate: 3 steps
 
-- [ ] **3.5 Plant 1: an allocation in ShowSize**
+- [x] **3.5 Plant 1: an allocation in ShowSize**
   - Description: Plant 1: put `GC.KeepAlive(new object());` as the first line of `HelloWindow.ShowSize`. The run gives bytes above 0 and exit code 1. Restore the line, and prove it with `cmp` against a copy. This plant closes the open plant item of `window-resize` in `docs/features/windows/human-testing.md`: add a note with the result to that item.
   - File(s): `samples/HelloPanel/HelloWindow.cs`, `docs/features/windows/human-testing.md`
   - Estimate: 5 steps
 
-- [ ] **3.6 Plant 2: no click in step 6**
+- [x] **3.6 Plant 2: no click in step 6**
   - Description: Plant 2: remove the click push of step 6. The run gives `blocks 0`, the window line on standard error, and exit code 1. Restore, and prove it with `cmp`.
   - File(s): `samples/HelloPanel/HelloWindowScript.cs`
   - Estimate: 4 steps
 
-- [ ] **3.7 Extend the failure tables**
+- [x] **3.7 Extend the failure tables**
   - Description: Add a row for `did not reach the windows` to the failure tables of `docs/testing-linux.md` (section 6) and `docs/testing-windows.md` (section 8). The row points at line 9 and at `HelloWindowScript.cs`.
   - File(s): `docs/testing-linux.md`, `docs/testing-windows.md`
   - Estimate: 3 steps
 
-- [ ] **3.8 Run the Linux script**
+- [x] **3.8 Run the Linux script**
   - Description: Run `scripts/test-linux.sh`.
   - File(s): none
   - Estimate: 2 steps
