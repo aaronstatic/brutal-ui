@@ -184,7 +184,7 @@ manager.Register(new ModeDefinition("gameplay"u8, "main"u8, [new ModePanel("top"
 manager.SetMode("gameplay"u8);
 ```
 
-The panel and layout records that `UiManager` holds are plain definitions; `samples/HelloPanel/HelloDefinitions.xml` names them, and `samples/HelloPanel/HelloModes.cs` holds the C# factories. The sample runs the full frame: widgets, a stylesheet, stores, an XML state panel, two modes, and a typed action map that moves a `Move` vector with W, A, S, D or the left stick. The sample also shows four windows from `HelloDefinitions.xml` above the panels, toggles `Demo Window` with a `Window (F3)` button and the F3 key, and keeps each window place, size, and open state in `HelloWindows.txt`.
+The panel and layout records that `UiManager` holds are plain definitions; `samples/HelloPanel/HelloDefinitions.xml` names them, and `samples/HelloPanel/HelloModes.cs` and `HelloWindow.cs` hold the seven C# factories. The sample runs the full frame: widgets, a stylesheet, stores, an XML state panel, two modes, and a typed action map that moves a `Move` vector with W, A, S, D or the left stick. The sample also shows two windows from `HelloDefinitions.xml` above the panels, because the two dialogs start closed. A `Window (F3)` button and the F3 key toggle `Demo Window`, and the sample keeps each window place, size, and open state in `HelloWindows.txt`.
 
 ### Typed actions
 

@@ -319,3 +319,107 @@ The orca worker ran Phase 4 as two task groups with the `game-dev` agent (briefs
 - Deviation note: the group 2 first prompt lacked the data sentence of section 7; group 2 edited four doc files only, ran no data-touching command, and the verifier confirmed the clean state. The G2 hand-back itself was truncated; the same session returned the full PASS report on request.
 - Phase 4 check: PASS, Demo PASS
 - **Next:** coordinator merge into the epic branch; the docs steps and the person checks stay open.
+
+### 2026-12-23 11:37 - Review fix group 1 (CR-1, CR-3)
+Findings CR-1 and CR-3 of `code-review.md`. The builder agent changed the three sample files only. No file under
+`src/`, `tests/`, or `scripts/` changed, and no test was added.
+
+- CR-1 (`samples/HelloPanel/HelloWindowState.cs`, with `samples/HelloPanel/Program.cs`): `Load` now gives a
+  `bool` and stores the result in a new static field `s_saveSafe`, because `Load` runs in `RunImGui` and `Save`
+  runs in `Run`. `Save` reads the field and returns with no write when the load was unsafe. Safe means: no file,
+  a read of the version this build knows (1), or a text with no readable version (`ReadState` gives `Version` 0,
+  so the text is damaged and a save may replace it). A read fault, or a version this build does not know, stores
+  `false`. The skip rule now reads: the load stores whether the exit save is safe; after a read fault, or after a
+  file that names a version this build does not know, the exit save writes nothing and the file keeps its bytes; a
+  damaged text with no readable version is no state, so a save may still replace it. The call site keeps its
+  statement form and discards the result, because the field carries it. The class remarks of `HelloWindowState`,
+  the state file rule paragraph of `Run`, and the load comment of `RunImGui` state the new rule.
+- CR-3 (`samples/HelloPanel/HelloWindowScript.cs`, `samples/HelloPanel/Program.cs`): `HelloWindowScript.CycleFrames`
+  (8) and `Program.WarmUpFrames` (3) are `internal`. `FirstCycleFrame` is now `Program.WarmUpFrames`, and the
+  window check of `Run` compares with `HelloWindowScript.CycleFrames`. One source stands for each value. No
+  behavior change: the two values equal the old literals, and the smoke line and its counts stay pinned.
+- CR-1 probe (outside the repository, `/tmp/opencode/g1-probe/`): one console project that compiles the real
+  `HelloWindowState.cs` against `BrutalUi.Framework`. Each scenario registers one window at (700, 140) and opens
+  it before the load, like `demo.Start`. All four scenarios PASS: `version=2` - `Load` false, `Save` wrote
+  nothing, the file kept its bytes; `version=1` with no read permission (mode 020, write permission present) -
+  `Load` false with one "did not load" line, `Save` wrote nothing, the file kept its bytes; damaged text with no
+  version line - `Load` true, `Save` replaced it with `version=1` text; good `version=1` file (control) - `Load`
+  true, the load applied (11, 22), and a later change to (30, 40) wrote at the exit. The fix blocks no normal save.
+- Gates: `dotnet build brutal-ui.sln` gave `Build succeeded.`, `0 Warning(s)`, `0 Error(s)` on the first attempt;
+  `dotnet test --solution brutal-ui.sln` gave total 3856, failed 0, succeeded 3852, skipped 4; `xvfb-run -a
+  dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --frames 120` gave exit 0, line 3 with `Update and
+  Draw 0`, and line 9 exactly `HelloPanel: windows: opens 15, drags 15, resizes 15, raises 15, blocks 14,
+  closes 15`. No `HelloWindows.txt` stood in the output folder before or after the smoke run. The pre-existing
+  `Xvfb :99` was left alone; no Vulkan fallback was needed.
+- State after the group: `git status --porcelain` holds the three modified sample files and the review's
+  untracked `code-review.md`. No git write. The probe stays in `/tmp/opencode/g1-probe/`.
+- Group 1 result: PASS. Open: none. Next: the delegator records the remaining findings (CR-2, CR-4) and the
+  `tasks.md` and `code-review.md` checkboxes.
+
+### 2026-12-23 11:42 - Review fix group 2 (CR-2)
+Finding CR-2 of `code-review.md`. The change touched one file: `tests/BrutalUi.Framework.Tests/Templates/SampleWindowAllocationTests.cs`.
+No test was added, and no file outside the Files list changed.
+
+- CR-2: the twenty-ninth gate now proves that the blocked `Add` click of row 7 arrives. `Step` reads the hover of the
+  blocker before the two pushes of row 7 and again after the update and the sum, as `HelloWindowScript` does with
+  `_blockerWasHover` and `Blocker()`. The blocker is the layer child at `Count - 2`: the element right below the
+  dialog, while the layer holds `size, notes, blocker, dialog`. Two new `Gate` fields, `HoverBefore` and `HoverAfter`,
+  carry the two bools the way the class carries `AddsBefore` and `AddsAfter`. `TheMeasuredBodyDoesRealWork` asserts
+  `Assert.False(gate.HoverBefore)` and `Assert.True(gate.HoverAfter)` before the two count asserts. A hover read is a
+  public-state read, so the measured body keeps its rules: no lambda, no string, no new array, no `Assert`.
+- Docs of the class, the remarks, the `Step` summary, and the real-work summary state the new reads.
+- Fail-before-fix proof: the fixed file was copied to `/tmp/opencode/SampleWindowAllocationTests.cs.fixed`; removing
+  only the two `PushEvent` calls of row 7 (lines 224-225) made `TheMeasuredBodyDoesRealWork` FAIL at
+  `Assert.True(gate.HoverAfter)` (line 355: Expected True, Actual False), so the gap is closed. The 0-byte test
+  PASSED with the pushes removed: the layer still held 4 children at row 7, so the sum stayed 19 per step. The
+  restore used `cp` and `touch`; `cmp` against the copy reported no difference (RESTORE-OK), and the class rerun
+  passed 2 of 2.
+- Gates: `dotnet build brutal-ui.sln` gave `Build succeeded.`, `0 Warning(s)`, `0 Error(s)` on the first attempt, and
+  again after the restore. `dotnet run --project tests/BrutalUi.Framework.Tests/BrutalUi.Framework.Tests.csproj --
+  --filter-class '*SampleWindowAllocationTests'` gave total 2, failed 0, succeeded 2 (the 0-byte assert passed, so the
+  step allocates 0 bytes). `dotnet test --solution brutal-ui.sln` gave total 3856, failed 0, succeeded 3852, skipped 4
+  - the same totals as before, because the group adds no test. No display was needed. No transient CLR error appeared.
+- State after the group: `git status --porcelain` holds the group 1 files, this modified test file, and the review's
+  untracked `code-review.md`. No git write. The fixed copy stays in `/tmp/opencode/SampleWindowAllocationTests.cs.fixed`.
+- Group 2 result: PASS. Open: none. Next: the delegator records CR-2 and CR-4 and the `tasks.md` and
+  `code-review.md` checkboxes.
+
+### 2026-12-23 11:59 - Review fix group 3 (CR-4)
+Finding CR-4 of `code-review.md`. Text only: three files of the Files list changed, plus this record. No code file
+changed, so no build and no test ran. Each corrected sentence was checked against `samples/HelloPanel/Program.cs`
+(`PushSmokeInput`), `samples/HelloPanel/HelloWindowScript.cs` (`StepOf`, `PushWindowEvents`, `PushModalEvents`),
+and `tests/BrutalUi.Framework.Tests/Templates/SampleWindowAllocationTests.cs` (`BuildGate`, `Step`).
+
+- `docs/technical-design.md`, section 14, the push-order sentence: the list now holds the mode key after the Escape
+  block, the window events of steps 0 to 4 after the mode key, and the modal events of steps 5 to 7 after the field
+  press, and it ends with "the pointer move" without "last". Two new sentences state: "Steps 6 and 7 push no widget
+  events and no text events. Steps 5 and 6 push no pointer move." `PushSmokeInput` guards both blocks with
+  `widgetFrame = step is not (6 or 7)`, and the move block tests `step is not (5 or 6)`.
+- Same line, the gate sentence: now reads "The move comes last in each frame that pushes it, so it decides the gate
+  of line 4 there." and adds: "The step 6 frames are odd and push no move, so the blocked click on the blocker
+  decides the gate in them. This gives the pointer count 72 in place of 58." The step 6 frames are 9, 17, ... 113 -
+  14 odd frames - and 58 even measured frames plus those 14 give the printed 72.
+- Same line, the cycle sentence: "drives one step of an 8-frame window cycle in each measured frame" replaces
+  "drives one 8-frame window cycle in each measured frame". `StepOf` gives one step per frame, and `CycleFrames` is
+  8. The same fix stands in the window-sample entry of `CHANGELOG.md`.
+- Section 14, the scene sentence: "The scene opens no window, and `BuildGate` opens `hello.size` and
+  `hello.notes`." `BuildGate` calls `windows.Open` for both names after `BuildScene`; the shared scene opens none.
+- Section 14, the step sentence: "The step repeats the 8-frame window cycle of the smoke run (section 11, ...)"
+  became a description of the gate's own eight rows from the test: the two `Toggle` calls of `hello.size`, the
+  16-pixel title bar drag, the 32-pixel edge drag, the click in `hello.notes`, the `Toggle` open of
+  `hello.dialog`, the blocked `Add` click, the `Toggle` close, and the draw; and the note that the rows call
+  `WindowManager.Toggle` directly, so the step runs no F3, no F4, and no button. The wrong section 11 reference is
+  gone.
+- `README.md`, the sample line: "`HelloModes.cs` and `HelloWindow.cs` hold the seven C# factories" (three mode and
+  layout factories in `HelloModes.cs`, four window content factories in `HelloWindow.cs`), and "shows two windows
+  ... because the two dialogs start closed" with the F3 toggle and the state file moved to the next sentence.
+  `HelloWindow.Start` opens `hello.size` and `hello.notes` and closes both dialogs after the prime.
+- Kept numbers: line 9 counts, pointer 72, `panels 7`, sums 38 and 1900, step work 19. No count changed. Group 3
+  added no dependency on `FirstCycleFrame`; the corrected sentences stay true with `FirstCycleFrame` derived from
+  `WarmUpFrames`.
+- The guard grep over `samples`, `scripts`, `tests`, the two testing docs, `docs/technical-design.md`,
+  `docs/features/windows/human-testing.md`, and `README.md` for `--window` gives no output.
+- State after the group: `git status --porcelain` holds the group 1 and group 2 files, the three corrected docs,
+  this record, and the review's untracked `code-review.md`. No git write.
+- Group 3 result: PASS. Open: none. Next: the delegator records CR-4 and the `tasks.md` and `code-review.md`
+  checkboxes.

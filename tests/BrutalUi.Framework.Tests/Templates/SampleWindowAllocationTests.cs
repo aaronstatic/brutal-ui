@@ -25,7 +25,8 @@ namespace BrutalUi.Framework.Tests;
 /// Each row runs one update, and the body adds the child count of the window layer after it. The counts are 1, 2,
 /// 2, 2, 2, 4, 4, and 2, so the sum of one step is 19. The counts carry the blocker: after the dialog opens, the
 /// layer holds <c>size, notes, blocker, dialog</c>. The sign of the two moves follows the round parity, so the
-/// window walks between two places and two sizes and the step ends in the start shape.
+/// window walks between two places and two sizes and the step ends in the start shape. Row 7 reads the hover of
+/// the blocker before its pushes and after its update, so a lost click fails the real-work test.
 /// </para>
 /// <para>
 /// The gate follows <see cref="ModalWindowAllocationTests"/>: 2 warm-up rounds,
@@ -126,6 +127,12 @@ public sealed class SampleWindowAllocationTests
 
         /// <summary><see langword="true"/> when a modal window blocks after the update of row 8.</summary>
         public bool HasModalEnd;
+
+        /// <summary><see langword="true"/> when the blocker holds <see cref="PseudoStates.Hover"/> before the pushes of row 7.</summary>
+        public bool HoverBefore;
+
+        /// <summary><see langword="true"/> when the blocker holds <see cref="PseudoStates.Hover"/> after the update of row 7.</summary>
+        public bool HoverAfter;
     }
 
     /// <summary>
@@ -150,8 +157,9 @@ public sealed class SampleWindowAllocationTests
     /// <summary>
     /// The measured body of the gate: toggle <c>hello.size</c> closed and update, toggle it open and update, drag
     /// the title bar by 16 pixels and update, drag the right edge by 32 pixels and update, click in
-    /// <c>hello.notes</c> and update, toggle <c>hello.dialog</c> open and update, click <c>Add</c> and update,
-    /// toggle <c>hello.dialog</c> closed, update, and draw. After each update the body adds the child count of the
+    /// <c>hello.notes</c> and update, toggle <c>hello.dialog</c> open and update, read the hover of the blocker,
+    /// click <c>Add</c>, update, and read the hover again, toggle <c>hello.dialog</c> closed, update, and draw.
+    /// After each update the body adds the child count of the
     /// layer: 1, 2, 2, 2, 2, 4, 4, and 2. The sign comes from the round parity. The step ends in the start shape.
     /// The body holds no lambda, no string, no new array, and no <c>Assert</c>.
     /// </summary>
@@ -209,11 +217,15 @@ public sealed class SampleWindowAllocationTests
         gate.HasModalDialog = windows.HasModal;
         sum += gate.Layer.Children.Count;
 
-        // Row 7: one click on Add. The blocker takes it, so the command does not run.
+        // Row 7: one click on Add. The blocker is the element right below the dialog. The hover reads prove that the
+        // click arrived: the blocker took it, so the command does not run.
+        Element blocker = gate.Layer.Children[gate.Layer.Children.Count - 2];
+        gate.HoverBefore = (blocker.States & PseudoStates.Hover) != 0;
         context.PushEvent(in scene.Press);
         context.PushEvent(in scene.Release);
         context.Update(FrameTime);
         sum += gate.Layer.Children.Count;
+        gate.HoverAfter = (blocker.States & PseudoStates.Hover) != 0;
 
         // Row 8: toggle hello.dialog closed, then draw. The layer holds size and notes again.
         windows.Toggle(s_nameDialog);
@@ -311,7 +323,8 @@ public sealed class SampleWindowAllocationTests
     /// <summary>
     /// The real-work check: one step moves the place by the signed 16 pixels, changes the width by the signed 32
     /// pixels, and holds the height. The notes click puts <c>hello.notes</c> in front of <c>hello.size</c>. The
-    /// dialog blocks after row 6 and stops blocking after row 8. The blocker takes the <c>Add</c> click, so the
+    /// dialog blocks after row 6 and stops blocking after row 8. The blocker holds no hover before the <c>Add</c>
+    /// click of row 7 and holds hover after the update, so the click arrived. The blocker took the click, so the
     /// count does not change. An empty step body cannot satisfy this test.
     /// </summary>
     [Fact]
@@ -338,7 +351,10 @@ public sealed class SampleWindowAllocationTests
         Assert.True(gate.HasModalDialog);
         Assert.False(gate.HasModalEnd);
 
-        // Row 7: the blocker took the Add click, so the count did not change.
+        // Row 7: the click arrived, because the blocker took the hover. The blocker took the Add click, so the
+        // count did not change.
+        Assert.False(gate.HoverBefore);
+        Assert.True(gate.HoverAfter);
         Assert.Equal(gate.AddsBefore, gate.AddsAfter);
         Assert.Equal(0, gate.Scene.Count.Adds);
     }

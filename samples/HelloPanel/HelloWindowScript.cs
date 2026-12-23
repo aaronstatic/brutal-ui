@@ -45,14 +45,17 @@ namespace HelloPanel;
 /// </remarks>
 internal sealed class HelloWindowScript
 {
-    /// <summary>The number of steps in one cycle.</summary>
-    private const int CycleFrames = 8;
+    /// <summary>
+    /// The number of steps in one cycle. The window check of <see cref="Program.Run"/> compares its measured frame
+    /// count with this value, so one full cycle is checked before the counts must rise.
+    /// </summary>
+    internal const int CycleFrames = 8;
 
     /// <summary>
-    /// The index of the first frame of the first cycle. The value equals <c>Program.WarmUpFrames</c>, because the
-    /// cycle starts in the first measured frame.
+    /// The index of the first frame of the first cycle. The cycle starts in the first measured frame, so the value
+    /// is <see cref="Program.WarmUpFrames"/>.
     /// </summary>
-    private const int FirstCycleFrame = 3;
+    private const int FirstCycleFrame = Program.WarmUpFrames;
 
     /// <summary>The move distance of the title bar drag, in pixels.</summary>
     private const float DragDistance = 16f;

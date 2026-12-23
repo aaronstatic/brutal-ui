@@ -112,9 +112,10 @@ internal static class Program
 
     /// <summary>
     /// The number of rendered frames at the start of the run that the allocation gate does not measure. The paint
-    /// stack of <see cref="UiContext"/> and the glyph bake of ImGui settle in these frames.
+    /// stack of <see cref="UiContext"/> and the glyph bake of ImGui settle in these frames. The smoke cycle starts
+    /// in the first measured frame, so <see cref="HelloWindowScript"/> uses this value as its first cycle frame.
     /// </summary>
-    private const int WarmUpFrames = 3;
+    internal const int WarmUpFrames = 3;
 
     /// <summary>
     /// The distance in pixels to the left of and above the panel of the synthetic move in an odd frame of the smoke
@@ -375,7 +376,10 @@ internal static class Program
     /// <c>Glfw.Terminate</c> and before the nine output lines (A3). The save call sits after the <c>try</c> block,
     /// so a run that ends with an exception saves nothing. <see cref="HelloWindowState"/> prints one line to
     /// standard error for a file fault and changes no exit code. A run with a frame limit loads nothing and saves
-    /// nothing, so its start places are always the defaults (A2).
+    /// nothing, so its start places are always the defaults (A2). The skip rule: <see cref="HelloWindowState.Load"/>
+    /// stores whether the exit save is safe. After a read fault, or after a file that names a version this build
+    /// does not know, the exit save writes nothing and the file keeps its bytes. A damaged text with no readable
+    /// version is no state, so a save may still replace it.
     /// </para>
     /// <para>
     /// The input check runs after the allocation check. It runs only for a run with a frame limit and 2 measured
@@ -591,10 +595,10 @@ internal static class Program
             }
         }
 
-        // The window check. The smoke cycle runs one full cycle with 8 measured frames or more, so each step of the
-        // cycle runs one time. A count of 0 means that the synthetic input did not reach the windows. A shorter run
-        // prints line 9 and skips this check.
-        if (frameLimit != NoFrameLimit && result.MeasuredFrames >= 8)
+        // The window check. The smoke cycle runs one full cycle with HelloWindowScript.CycleFrames measured frames
+        // or more, so each step of the cycle runs one time. A count of 0 means that the synthetic input did not
+        // reach the windows. A shorter run prints line 9 and skips this check.
+        if (frameLimit != NoFrameLimit && result.MeasuredFrames >= HelloWindowScript.CycleFrames)
         {
             if (result.Windows.Opens == 0 || result.Windows.Drags == 0 || result.Windows.Resizes == 0
                 || result.Windows.Raises == 0 || result.Windows.Blocks == 0 || result.Windows.Closes == 0)
@@ -779,6 +783,7 @@ internal static class Program
 
             // The default opens run before the load, so each window keeps its content even when the file then
             // closes it (Decision 3). The load runs before SetMode, so the first frame shows the restored state.
+            // The load also stores whether the exit save is safe; a read fault or an unknown version stops it.
             // A run with a frame limit loads nothing (A2).
             if (frameLimit == NoFrameLimit)
             {
