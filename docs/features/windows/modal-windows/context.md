@@ -1,11 +1,10 @@
 # windows/modal-windows - Context & Decisions
 
-**Last Updated:** 2026-12-23
-**Current Phase:** Phase 3 - Stacked Dialogs, the Mode Rule, and the Gate
-**Status:** ✅ Phase 3 built (group 1: tasks 3.1 to 3.3, group 2: tasks 3.4 and 3.5) and verified. The check of
-`.beast-mode/briefs/windows/modal-windows/phase-3-verify.md` returned PASS, Demo PASS. All 17 tasks complete. The
-cross-phase review fixes are done too: all 5 findings closed in three groups, one verifier, review-fix check PASS,
-Demo none. See the Fix Record in `code-review.md`.
+**Last Updated:** 2026-12-23 07:39
+**Current Phase:** Complete (phases 1 to 3, the cross-phase review, and the review fixes are done, committed through `d8fb306`)
+**Status:** ✅ Ready for Review. The docs step ran: 17/17 tasks, three phases built and gate-verified (each check
+PASS, Demo PASS), all 5 review findings closed in three groups, one review-fix verifier PASS, Demo none. See the Fix
+Record in `code-review.md`. The merge and the person checks stay for the coordinator and a person.
 
 ---
 
@@ -43,14 +42,24 @@ Demo none. See the Fix Record in `code-review.md`.
   `Modal` docs in the three places, comments only. See Decisions 11 to 15. Suite total 3766, failed 0, skipped 4.
 - Review-fix check: PASS, Demo none (`review-fix-verify.md`).
 
+- ✅ Commits: the coordinator committed the phases and the review fixes as `0ab06de`, `7c94c93`, `401aa62`, and
+  `d8fb306` on `aaronstatic/modal-windows`, on top of base `06417ab`. The working tree was clean before the docs step.
+- ✅ Docs step (`/update-feature windows/modal-windows`): this file, `tasks.md`, and the `implementation.md` header
+  hold the close state, with the review and the review fixes folded in. `inbox.md` holds no open line; no bug needed
+  promotion to `docs/bugs/`.
+
 **What's Next:**
-- 📋 The coordinator merges the feature into `epic/windows`. The epic branch also holds window-persistence, which
-  took the twenty-seventh gate, so keep the section 14 order 26, 27, 28 when the two branches meet.
+- 📋 The coordinator: merge `aaronstatic/modal-windows` into `epic/windows`, keep the section 14 gate order 26, 27, 28
+  against window-persistence, which took the twenty-seventh gate (Decision 9), copy the three Needs Human
+  Verification lines to `docs/features/windows/human-testing.md` as a `## modal-windows` section, then run
+  `/update-epic windows` and `/update-master`. The `epic-overview.md` row still reads Planned, and `/update-epic
+  windows` owns it.
 - 📋 A person runs the F4 demo of each phase: `docs/testing-linux.md` item 17 and `docs/testing-windows.md`
   item 24 (Phase 1, 2, and 3 checks).
 
 **Blockers:**
-- None.
+- None for the code. The three Needs Human Verification lines wait for a person, and the merge waits for the
+  coordinator.
 
 **Base:**
 - Base commit: `06417ab63a7a8cdec59a6a692c40ce0fdbb7c97e`. The working tree held only the feature docs.
@@ -344,6 +353,28 @@ failed 0, skipped 4, unchanged.
 ---
 
 ## Session Notes
+
+### 2026-12-23 07:39 (docs step, `/update-feature windows/modal-windows`)
+- The docs step closed the feature record. All 17 tasks are done, and the cross-phase review and its fix run are
+  folded into `tasks.md` (progress line) and into this file (header, Quick Status, What's Next, this note).
+  `implementation.md` now reads `Status: Ready for Review` with a new Last Updated; its plan text and task counts are
+  unchanged, and no source file changed in this step.
+- State at the close: branch `aaronstatic/modal-windows`, HEAD `d8fb306` (the review fixes, on top of `0ab06de`,
+  `7c94c93`, and `401aa62` from base `06417ab`). Suite: total 3766, failed 0, skipped 4. Build 0 warnings, 0 errors.
+  No git write was made in this step.
+- Inbox (section 12 rule 7): no open line, so nothing was promoted to `docs/bugs/` (the folder does not exist). The
+  `bug 2026-12-22 18:35` line, the CR-3 note, and the key-leak note already stand in this file (Decision 7 with the
+  18:53 check note, Decision 12, and the Gotchas), so they are skipped as folded. One done item folds here:
+- Inbox note: The user confirmed the assumptions A1 to A9 with "all hold" in the stop check of the plan interview on
+  2026-12-22, and the user asks for this correction of the docs. In `docs/features/windows/modal-windows/implementation.md`,
+  correct the interview note under Confirmed Assumptions and O1 in Notes, which both say that no person confirmed A1 to
+  A9. Change only these two sentences of that file. (done: the two sentences corrected, nothing else in the plan
+  changed; committed in `d8fb306`)
+- Open for a person: the three Needs Human Verification lines (the Phase 1 to 3 F4 demos) and the open scope items O1
+  to O3 in `implementation.md`.
+- Focus of the next session: the coordinator merges to `epic/windows` with the gate order 26, 27, 28 (Decision 9),
+  copies the demo lines to `docs/features/windows/human-testing.md`, and runs `/update-epic windows` and
+  `/update-master`. No further code work is planned for this feature.
 
 ### 2026-12-23 (review fix, group 3: CR-4)
 - CR-4: the press-call remark of `UiUnhandledInputHandler` gains the two scope facts (the gate gives `true`, and a
