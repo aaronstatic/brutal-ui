@@ -19,6 +19,10 @@ namespace BrutalUi.Framework.Tests;
 /// The windows <c>a</c>, <c>b</c>, and <c>c</c> are 200 by 150 at (50, 50), (150, 100), and (250, 150). Each title bar
 /// is 24 pixels high, and each window has its own content panel. Each window starts closed, and no mode is set.
 /// </para>
+/// <para>
+/// The constructor registers no modal window, so each order test of the plain stack keeps its child count.
+/// <see cref="AddModal"/> registers a modal window on request.
+/// </para>
 /// </remarks>
 internal sealed class WindowScene
 {
@@ -167,6 +171,46 @@ internal sealed class WindowScene
         return names;
     }
 
+    /// <summary>
+    /// Registers a content panel and a modal window of 200 by 150 with a title bar of 24 pixels. The window starts
+    /// closed.
+    /// </summary>
+    /// <remarks>
+    /// The content root holds two buttons of 60 by 20, which the factory gives as <see cref="ContentFactory.First"/>
+    /// and <see cref="ContentFactory.Second"/>. The close button has an inline width of 24. The scene with no sheet
+    /// measures a text at a width of 0, so the inline width is what lets a pointer hit the button.
+    /// </remarks>
+    /// <param name="name">The UTF-8 name of the window.</param>
+    /// <param name="panel">The UTF-8 name of the content panel.</param>
+    /// <param name="position">The position of the window.</param>
+    /// <param name="modes">The modes that the window opens in, or <see langword="null"/> for no list.</param>
+    /// <param name="closable"><see langword="false"/> hides the close button.</param>
+    /// <returns>The content factory.</returns>
+    public ContentFactory AddModal(
+        ReadOnlySpan<byte> name,
+        ReadOnlySpan<byte> panel,
+        float2 position,
+        WindowMode[]? modes = null,
+        bool closable = true)
+    {
+        ContentFactory factory = new() { ModalContent = true };
+        Ui.Register(new PanelDefinition(panel, "none"u8, factory.Create));
+        Windows.Register(new WindowDefinition(new WindowDefinition.CreateInfo
+        {
+            Name = name,
+            Panel = panel,
+            DefaultPosition = position,
+            DefaultSize = new float2(200f, 150f),
+            Modes = modes,
+            Modal = true,
+            Closable = closable,
+        }));
+        WindowChrome chrome = Windows.GetChrome(name);
+        chrome.TitleBar.Inline.Height = 24;
+        chrome.CloseButton.Inline.Width = 24;
+        return factory;
+    }
+
     /// <summary>Creates a layout root of 800 by 600 with the slot <c>main</c>.</summary>
     /// <returns>The root.</returns>
     private static Element NewLayoutRoot()
@@ -223,7 +267,10 @@ internal sealed class WindowScene
     }
 }
 
-/// <summary>The counted factory of a content panel. Each call creates a root of 180 by 100.</summary>
+/// <summary>
+/// The counted factory of a content panel. Each call creates a root of 180 by 100. With
+/// <see cref="ModalContent"/>, the root holds two buttons of 60 by 20.
+/// </summary>
 internal sealed class ContentFactory
 {
     /// <summary>Gets the count of calls.</summary>
@@ -235,6 +282,15 @@ internal sealed class ContentFactory
     /// <summary>Gets or sets the code that runs inside each call, before the root exists. It can throw.</summary>
     public Action? Inside { get; set; }
 
+    /// <summary>Gets or sets whether each root holds the two buttons.</summary>
+    public bool ModalContent { get; set; }
+
+    /// <summary>Gets the first button of the last root, or <see langword="null"/> when that root holds none.</summary>
+    public Button? First { get; private set; }
+
+    /// <summary>Gets the second button of the last root, or <see langword="null"/> when that root holds none.</summary>
+    public Button? Second { get; private set; }
+
     /// <summary>Creates the root.</summary>
     /// <param name="context">The context of the controller. The factory reads nothing from it.</param>
     /// <returns>A new element.</returns>
@@ -245,7 +301,30 @@ internal sealed class ContentFactory
         Element root = new() { Name = "content" };
         root.Inline.Width = 180;
         root.Inline.Height = 100;
+        First = null;
+        Second = null;
+        if (ModalContent)
+        {
+            Button first = NewButton("First");
+            Button second = NewButton("Second");
+            root.Children.Add(first);
+            root.Children.Add(second);
+            First = first;
+            Second = second;
+        }
+
         Last = root;
         return root;
+    }
+
+    /// <summary>Creates one button of 60 by 20 with a text and no command.</summary>
+    /// <param name="text">The text of the button.</param>
+    /// <returns>The button.</returns>
+    private static Button NewButton(string text)
+    {
+        Button button = new(new Button.CreateInfo { Text = text });
+        button.Inline.Width = 60;
+        button.Inline.Height = 20;
+        return button;
     }
 }

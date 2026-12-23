@@ -15,17 +15,17 @@
  * active rule sets the fill only. A focus rule sets the border color only. The
  * members are different, so the hover and the focus show at the same time.
  *
- * The sheet holds 39 rules. The three layout rules — .hello-slot-root, SlotContainer, and .hello-panel-root — sit at
+ * The sheet holds 40 rules. The three layout rules — .hello-slot-root, SlotContainer, and .hello-panel-root — sit at
  * the top. Button, Toggle, Slider, ScrollView, and TextField
  * have their own rules. The four widgets with no own size (Toggle, Slider,
  * ScrollView, and TextField) get their size here. A widget with no size takes
  * no space and catches no input. This part gives the size of the toggle, of
  * the slider, of the scroll view, and of the text field.
  *
- * The six window rules close the sheet. The WindowChrome rule gives the size, the border, and the fill of the
+ * The seven window rules close the sheet. The WindowChrome rule gives the size, the border, and the fill of the
  * demo windows of the --window flag. The four class rules style the parts that the window constructor builds.
- * The sheet reaches each window by the type WindowChrome. WindowManager gives its layer the class window-layer, and
- * this sheet needs no rule for it.
+ * The last rule dims the screen behind a modal window. The sheet reaches each window by the type WindowChrome.
+ * WindowManager gives its layer the class window-layer, and this sheet needs no rule for it.
  */
 
 :root {
@@ -341,4 +341,14 @@ WindowChrome {
 .window-content > Label {
     color: var(--text);
     font-size: 16px;
+}
+
+/*
+ * The blocker of a modal window. WindowManager builds one element with this class and places it directly below the
+ * modal window in the window layer, so it covers each panel and each window below. The manager sets the position, the
+ * size, the margin, and the display inline, so this rule gives the dim fill only. Do not set opacity here: an opacity
+ * of 0 makes the element pass presses, and the modal window then blocks nothing.
+ */
+.window-blocker {
+    background-color: #00000099;
 }

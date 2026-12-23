@@ -8,8 +8,8 @@ using BrutalUi.Framework;
 namespace HelloPanel;
 
 /// <summary>
-/// The demo windows of the <c>--window</c> flag: a window that shows its own size, and a window with a note. A
-/// <see cref="WindowManager"/> holds both.
+/// The demo windows of the <c>--window</c> flag: a window that shows its own size, a window with a note, and a modal
+/// dialog that F4 opens. A <see cref="WindowManager"/> holds all three.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -31,8 +31,21 @@ namespace HelloPanel;
 /// closes the window and the chrome keeps its content, its place, and its size. The constructor also adds the action
 /// <c>hello.window</c> to the map for the command <c>window.toggle.hello.size</c> and binds it to <c>F3</c>. F3
 /// closes <c>hello.size</c> when it is open, and brings it back in front at the same place and size when it is closed.
-/// A run without <c>--window</c> builds no <see cref="HelloWindow"/>, so it adds no action and no bind. The bind
-/// lands in the default scheme, as the <c>F1</c> and <c>F2</c> binds of <see cref="HelloModes"/> do.
+/// The constructor also adds the action <c>hello.dialog</c> for the command <c>window.toggle.hello.dialog</c> and
+/// binds it to <c>F4</c>. A run without <c>--window</c> builds no <see cref="HelloWindow"/>, so it adds no action and
+/// no bind. Each bind lands in the default scheme, as the <c>F1</c> and <c>F2</c> binds of <see cref="HelloModes"/> do.
+/// </para>
+/// <para>
+/// The modal dialog: <c>hello.dialog</c> at (480, 260) holds the panel <c>hello.dialog.panel</c>, one label, and the
+/// title <c>Confirm</c>. Its definition sets <see cref="WindowDefinition.Modal"/>. The register call leaves the window
+/// closed, so it shows only after F4. While it shows, <see cref="WindowManager"/> puts the blocker of the
+/// class <c>window-blocker</c> directly below it in the layer, so a click on a panel, on another window, or on empty
+/// space does nothing. The sheet rule <c>.window-blocker</c> gives the blocker its dim fill. The <c>X</c> button of
+/// the title bar closes the dialog, and the clicks work again. The constructor calls
+/// <see cref="PanelController.EnsureRoot"/> on the panel of the dialog, because F4 opens the window inside a frame.
+/// The panel of the dialog stands in no mode slot: only the window path registers it. The frame loop also calls
+/// <see cref="ToggleDialog"/> in the first two warm-up frames, open and then close, so the first open rents the
+/// pooled child array of the content area before the allocation meter starts.
 /// </para>
 /// <para>
 /// The mode rule: the definition of <c>hello.notes</c> lists the mode <c>hello.main</c>, and <c>hello.size</c> lists no
@@ -50,11 +63,18 @@ internal sealed class HelloWindow
     /// <summary>The text of the label in <c>hello.notes</c>.</summary>
     private const string NotesText = "Press a window to bring it to the front.";
 
+    /// <summary>The text of the label in <c>hello.dialog</c>.</summary>
+    private const string DialogText = "Press the X button to close this window.";
+
     /// <summary>The start position of <c>hello.size</c> in viewport pixels, right of the panels.</summary>
     private static readonly float2 SizePosition = new(700f, 140f);
 
     /// <summary>The start position of <c>hello.notes</c> in viewport pixels. The window covers a part of <c>hello.size</c>.</summary>
     private static readonly float2 NotesPosition = new(860f, 240f);
+
+    /// <summary>The start position of <c>hello.dialog</c> in viewport pixels. The dialog covers a part of
+    /// <c>hello.size</c> and sits above the panels.</summary>
+    private static readonly float2 DialogPosition = new(480f, 260f);
 
     /// <summary>The smallest size that a resize gives to <c>hello.size</c>, from code: 240 x 120 pixels.</summary>
     private static readonly float2 CodeMinimumSize = new(240f, 120f);
@@ -65,25 +85,36 @@ internal sealed class HelloWindow
     /// <summary>The text between the two components of the size text.</summary>
     private static ReadOnlySpan<byte> SizeSeparator => " x "u8;
 
+    /// <summary>The name of the modal dialog window.</summary>
+    private static ReadOnlySpan<byte> DialogName => "hello.dialog"u8;
+
+    /// <summary>The manager that holds the three windows. <see cref="ToggleDialog"/> toggles the dialog on it.</summary>
+    private readonly WindowManager _windows;
+
     /// <summary>
     /// The fixed byte buffer of the size text. The longest text needs 21 bytes, so 32 bytes always hold one size.
     /// </summary>
     private static readonly byte[] SizeScratch = new byte[32];
 
     /// <summary>
-    /// Registers the two content panels, creates the window manager, registers and opens the two windows, and binds F3
-    /// of the <c>hello.size</c> toggle. Call this at build time, before the frame loop, because each open runs a panel
-    /// factory.
+    /// Registers the three content panels, creates the window manager, registers and opens the two demo windows, builds
+    /// the root of the modal dialog, and binds F3 of the <c>hello.size</c> toggle and F4 of the <c>hello.dialog</c>
+    /// toggle. Call this at build time, before the frame loop, because each open runs a panel factory.
     /// </summary>
     /// <param name="ui">The manager of the panels. It must have no window manager.</param>
-    /// <param name="map">The action map of the sample. The method adds the <c>hello.window</c> action to it.</param>
+    /// <param name="map">The action map of the sample. The method adds the <c>hello.window</c> action and the
+    /// <c>hello.dialog</c> action to it.</param>
     internal HelloWindow(UiManager ui, UiActionMap map)
     {
-        // No mode mounts these panels, so the default slot names no slot.
+        // No mode mounts these panels, so the default slot names no slot. The dialog panel stands in no mode slot,
+        // because its window holds it.
         ui.Register(new PanelDefinition("hello.size.panel"u8, "none"u8, static _ => NewLabel(SizeText)));
         ui.Register(new PanelDefinition("hello.notes.panel"u8, "none"u8, static _ => NewLabel(NotesText)));
+        PanelController dialogPanel = ui.Register(
+            new PanelDefinition("hello.dialog.panel"u8, "none"u8, static _ => NewLabel(DialogText)));
 
         WindowManager windows = new(new WindowManager.CreateInfo { Ui = ui });
+        _windows = windows;
         windows.Register(new WindowDefinition(new WindowDefinition.CreateInfo
         {
             Name = "hello.size"u8,
@@ -103,7 +134,21 @@ internal sealed class HelloWindow
             // its place in the stack. hello.size keeps no list, so it shows in each mode.
             Modes = [new WindowMode(HelloModes.MainName)],
         }));
+        windows.Register(new WindowDefinition(new WindowDefinition.CreateInfo
+        {
+            Name = "hello.dialog"u8,
+            Panel = "hello.dialog.panel"u8,
+            Title = "Confirm"u8,
+            DefaultPosition = DialogPosition,
+
+            // The modal flag. The manager keeps the window closed here, so the dialog shows only after F4.
+            Modal = true,
+        }));
         windows.GetChrome("hello.size"u8).Resized = ShowSize;
+
+        // The dialog builds its root here, because F4 opens the window inside a frame. The two demo windows
+        // build their root in the open calls below, which still run at build time.
+        dialogPanel.EnsureRoot();
 
         // The F3 toggle. Register gave the command registry of the panel context the three commands of
         // hello.size, and the panel context shares the registry of the map. F3 closes the window and opens it again
@@ -111,8 +156,28 @@ internal sealed class HelloWindow
         map.AddAction("hello.window"u8, "window.toggle.hello.size"u8);
         map.BindKey("hello.window"u8, (int)GlfwKey.F3);
 
+        // The F4 toggle of the modal dialog. Register gave the command registry the three commands of
+        // hello.dialog. F4 opens the dialog above every window and blocks each press below it, and F4 again
+        // closes it, as the X button of its title bar does.
+        map.AddAction("hello.dialog"u8, "window.toggle.hello.dialog"u8);
+        map.BindKey("hello.dialog"u8, (int)GlfwKey.F4);
+
         windows.Open("hello.size"u8);
         windows.Open("hello.notes"u8);
+    }
+
+    /// <summary>
+    /// Toggles the modal dialog <c>hello.dialog</c> on the window manager. The frame loop calls this in warm-up
+    /// frame 0 and in warm-up frame 1: the first call opens the dialog, and the second call closes it again.
+    /// </summary>
+    /// <remarks>
+    /// The first open rents the pooled child array of the dialog content area, one time. The two warm-up frames
+    /// stay out of the allocation sums of the sample, so the first F4 in a measured frame allocates 0 bytes. The
+    /// call runs in the game loop, outside a binding handler and outside the mode diff, so the manager accepts it.
+    /// </remarks>
+    internal void ToggleDialog()
+    {
+        _windows.Toggle(DialogName);
     }
 
     /// <summary>Creates a content label that is not pickable.</summary>

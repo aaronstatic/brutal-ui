@@ -20,22 +20,49 @@ namespace BrutalUi.Framework;
 /// window to (0, 0), so a drag cannot move it. Set a finite viewport.
 /// </para>
 /// <para>
-/// The stack rule: the open windows form a stack, and the front window is the last one. The children of the layer
-/// are the shown windows, in the order of the stack. <see cref="Open(ReadOnlySpan{byte})"/> puts a window at the
-/// front, also when the window is open already. A press of each pointer button on a window, or on an element in it,
-/// brings the window to the front. The layer reads the press in the capture phase and does not stop it. Thus the
-/// press still reaches its target, a drag can start with the same press, and a handler in the window cannot stop
-/// the raise. A raise is no join: each window keeps its style and its tweens. A raise and a close of a hidden open
-/// window change the stack only, and a window that comes back keeps its place in the stack.
+/// The stack rule: the open windows form a stack, and the front window is the last one. The manager keeps each
+/// window that is not modal first and each modal window after them. The children of the layer are the shown windows
+/// in the order of the stack, plus the blocker directly below the front-most shown modal window.
+/// <see cref="Open(ReadOnlySpan{byte})"/> puts a window at the front of its group: a modal window goes last, and
+/// another window goes below every modal window, also when the window is open already. A press of each pointer
+/// button on a window, or on an element in it, brings the window to the front of its group. The layer reads the
+/// press in the capture phase and does not stop it. Thus the press still reaches its target, a drag can start with
+/// the same press, and a handler in the window cannot stop the raise. A raise is no join: each window keeps its
+/// style and its tweens. A raise and a close of a hidden open window change the stack only, and a window that comes
+/// back keeps its place in the stack.
 /// </para>
 /// <para>
 /// The mode rule: the mode list of a definition names the modes that show the window. An empty list means each
 /// mode. The mode diff of <see cref="UiManager"/> runs a window step: it hides each open window that does not list
-/// the new mode, and it shows each open window that lists it, at its place in the stack. The step runs no factory
+/// the new mode, and it shows each open window that lists it, at its place in the stack. One private method orders
+/// the children of the layer, and the mode step, an open, a raise, and a close all call it. The step runs no factory
 /// and reports nothing, and it opens and closes no window. So <see cref="IsOpen(ReadOnlySpan{byte})"/> tells the
 /// recorded state: a window that the mode hides is open while <see cref="IsShown(ReadOnlySpan{byte})"/> is
-/// <see langword="false"/>. Before the first mode the mode index is -1 (A7): a window with no list can show, and a
-/// window with a list stays hidden until a mode change lists it.
+/// <see langword="false"/>. A modal window that the mode hides blocks nothing, so <see cref="HasModal"/> follows the
+/// shown windows. Before the first mode the mode index is -1 (A7): a window with no list can show, and a window with
+/// a list stays hidden until a mode change lists it.
+/// </para>
+/// <para>
+/// The modal rule: a window whose <see cref="WindowDefinition.Modal"/> is <see langword="true"/> shows above every
+/// other window, and no press passes it. The manager builds one blocker element in the constructor and gives it the
+/// class <c>window-blocker</c>. While a modal window shows, the layer holds the blocker directly below the front-most
+/// shown modal window, and the blocker covers the layer. The blocker is pickable, so a press hits it: it reaches no
+/// window below it, no panel, and no game element below the layer, and it calls no
+/// <see cref="UiContext.OnUnhandledInput"/> handler. The blocker joins the layer only while a modal window shows, so
+/// a game with no modal window sees the same children as before. A press on the blocker starts no raise, because the
+/// blocker is a child of the layer and is no <see cref="WindowChrome"/>. <see cref="HasModal"/> tells whether a
+/// modal window shows. A sheet rule may give the blocker a fill, such as a dimmed background, and no rule is needed:
+/// with no rule the blocker paints nothing and still blocks. The blocker sits in the layer, so a root that the game
+/// adds above the layer keeps its pointer input.
+/// </para>
+/// <para>
+/// Three limits of the blocker stand. The first drain: the hit test reads the last layout, so before its first layout
+/// the blocker has no rect, and a pointer event of the same drain, or of the first drain after an open that runs
+/// between two updates, can still reach an element below. A later open has the rect of the last layout. The style:
+/// a rule with <c>opacity: 0</c> on <c>window-blocker</c> makes the blocker pass presses, as for each element; use
+/// the alpha of its background color instead. The box: the manager sets the position, the size, the margin, and the
+/// display of the blocker inline, so no rule shrinks it or removes it, and the blocker covers the layer only, so the
+/// viewport must be finite, as the layer rule states.
 /// </para>
 /// <para>
 /// The keep rule: one window has one <see cref="WindowChrome"/> for its life. <see cref="Register(WindowDefinition)"/>
@@ -114,6 +141,9 @@ public sealed class WindowManager
     /// <summary>The class of the window layer.</summary>
     private static readonly ClassId s_layerClass = ClassName.Intern("window-layer");
 
+    /// <summary>The class of the blocker that covers the layer under a modal window.</summary>
+    private static readonly ClassId s_blockerClass = ClassName.Intern("window-blocker");
+
     /// <summary>The handler of the open command of a window. The target is the entry of the window.</summary>
     private static readonly CommandHandler s_open = static target =>
     {
@@ -161,9 +191,19 @@ public sealed class WindowManager
     }
 
     /// <summary>
-    /// The one root of the manager. Its children are the shown windows of <see cref="_open"/>, in the same order.
+    /// The one root of the manager. Its children are the shown windows of <see cref="_open"/>, in the same order, plus
+    /// <see cref="_blocker"/> directly below the front-most shown modal window.
     /// </summary>
     private readonly Element _layer;
+
+    /// <summary>
+    /// The one blocker element of the manager. It covers the layer while a modal window shows. The constructor builds
+    /// it, and <see cref="Arrange"/> moves it in and out of the layer.
+    /// </summary>
+    private readonly Element _blocker;
+
+    /// <summary>The front-most shown modal window, or <see langword="null"/> when no modal window shows.</summary>
+    private WindowEntry? _top;
 
     /// <summary>
     /// The close handler of each chrome of this manager. The constructor creates the delegate one time.
@@ -186,7 +226,8 @@ public sealed class WindowManager
     private int _openCount;
 
     /// <summary>
-    /// Creates a window manager and adds the window layer to the context of the <see cref="UiManager"/>.
+    /// Creates a window manager, builds the blocker, and adds the window layer to the context of the
+    /// <see cref="UiManager"/>.
     /// </summary>
     /// <remarks>Each check comes before a change, so a rejected call adds no root.</remarks>
     /// <param name="info">The create-info with the <see cref="UiManager"/>.</param>
@@ -212,6 +253,16 @@ public sealed class WindowManager
         _layer.Classes.Add(s_layerClass);
         _layer.OnPointerDownCapture = OnLayerPointerDown;
 
+        // The blocker is pickable, so a press hits it. The inline locks below keep it whole against a sheet rule. The
+        // element is no window, so it gets no name, and it is no root of the context.
+        _blocker = new Element();
+        _blocker.Classes.Add(s_blockerClass);
+        _blocker.Inline.Position = PositionType.Absolute;
+        _blocker.Inline.Left = _blocker.Inline.Top = _blocker.Inline.Right = _blocker.Inline.Bottom = Length.Px(0f);
+        _blocker.Inline.Width = _blocker.Inline.Height = Length.Auto;   // a sheet rule cannot shrink it
+        _blocker.Inline.Margin = LengthEdges.All(0f);
+        _blocker.Inline.Display = Display.Flex;                         // a sheet rule cannot remove it
+
         Ui.Attach(this);
         Ui.Context.AddRoot(_layer);
     }
@@ -235,6 +286,16 @@ public sealed class WindowManager
     /// </para>
     /// </remarks>
     public WindowOpenChangedHandler? OpenChanged { get; set; }
+
+    /// <summary>Tells whether a modal window shows now.</summary>
+    /// <remarks>
+    /// The value is <see langword="true"/> while the layer holds a window whose
+    /// <see cref="WindowDefinition.Modal"/> is <see langword="true"/>. A modal window that its mode hides is open and
+    /// gives <see langword="false"/>. A handler of <see cref="OpenChanged"/> reads the new value, because the manager
+    /// arranges the layer before the call.
+    /// </remarks>
+    /// <value><see langword="true"/> when a modal window shows.</value>
+    public bool HasModal => _top is not null;
 
     /// <summary>Gets the window layer. <see cref="UiManager"/> keeps its layout root below it.</summary>
     internal Element Layer => _layer;
@@ -379,6 +440,11 @@ public sealed class WindowManager
     /// style and a layout. The call keeps <see cref="UiContext.FocusedElement"/>.
     /// </para>
     /// <para>
+    /// The modal rule: the open of a modal window puts it above every other window, and the layer places the blocker
+    /// directly below it. The open of a window that is not modal during a modal window puts that window below the
+    /// blocker. See the modal rule in the remarks of the class.
+    /// </para>
+    /// <para>
     /// The manager reports the open through <see cref="OpenChanged"/> after the state and the tree change. A re-open
     /// of an open window only brings it to the front, and reports nothing.
     /// </para>
@@ -405,10 +471,11 @@ public sealed class WindowManager
     /// <summary>Closes a window. The window keeps its content, its position, and its size.</summary>
     /// <remarks>
     /// <para>
-    /// The call removes the element from the layer and the entry from the stack, then reports the close through
-    /// <see cref="OpenChanged"/>. The element holds the content, the position, and the size, so the next open shows
-    /// the window as it was. A close of a closed window changes nothing and reports nothing. A close of a window
-    /// that the mode hides takes the entry from the stack only.
+    /// The call removes the element from the layer and the entry from the stack, orders the children of the layer,
+    /// then reports the close through <see cref="OpenChanged"/>. The element holds the content, the position, and the
+    /// size, so the next open shows the window as it was. A close of a closed window changes nothing and reports
+    /// nothing. A close of a window that the mode hides takes the entry from the stack only. The close of the last
+    /// modal window takes the blocker from the layer, so the presses reach the windows and the panels below again.
     /// </para>
     /// <para>
     /// A focused element of the window, a hover, and a running press lose their state in the stale rules of the next
@@ -499,7 +566,7 @@ public sealed class WindowManager
     /// <see cref="UiManager"/> calls it as the last step of the mode diff.
     /// </summary>
     /// <remarks>
-    /// The step walks the stack in order and rebuilds the children of the layer in the same order. A window that
+    /// The step calls <see cref="Arrange"/>, the one method that orders the children of the layer. A window that
     /// stays keeps its child index and starts no join. A window that comes back takes its place in the stack. The
     /// step runs no factory, reports nothing, and opens and closes no window.
     /// </remarks>
@@ -509,6 +576,31 @@ public sealed class WindowManager
     /// </param>
     internal void ApplyMode(int mode)
     {
+        Arrange(mode);
+    }
+
+    /// <summary>
+    /// Orders the children of the layer: the shown windows of <see cref="_open"/>, in the order of the stack, plus the
+    /// blocker directly below the front-most shown modal window. This is the only code that moves a child of the layer.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The walk reads the stack in order and writes the children in the same order. A window that stays is at its
+    /// index already, so it takes no join and no style bit. A window that the mode hides leaves the layer. A blocker
+    /// that moves between two windows takes no join, so its tweens run on. The method stores the front-most shown
+    /// modal window in <see cref="_top"/>, which <see cref="HasModal"/> reads.
+    /// </para>
+    /// <para>The call allocates nothing.</para>
+    /// </remarks>
+    /// <param name="mode">The mode index, or -1 before the first mode.</param>
+    private void Arrange(int mode)
+    {
+        WindowEntry? top = null;
+        for (int i = _openCount - 1; i >= 0 && top is null; i--)
+        {
+            top = _open[i].Definition.Modal && IsAllowed(_open[i], mode) ? _open[i] : null;
+        }
+
         int at = 0;
         for (int i = 0; i < _openCount; i++)
         {
@@ -519,14 +611,60 @@ public sealed class WindowManager
                 continue;
             }
 
-            // A window that stays is at the index `at` already, by the order invariant, so it takes no join.
-            if (!ReferenceEquals(entry.Chrome.Parent, _layer))
+            if (ReferenceEquals(entry, top))
             {
-                _layer.Children.Insert(at, entry.Chrome);
+                Place(at++, _blocker);
             }
 
-            at++;
+            Place(at++, entry.Chrome);
         }
+
+        if (top is null)
+        {
+            _layer.Children.Remove(_blocker);
+        }
+
+        _top = top;
+    }
+
+    /// <summary>
+    /// Places one child of the layer at an index. The children before the index are in place already, so a child of
+    /// the layer is never below it.
+    /// </summary>
+    /// <remarks>
+    /// The call inserts when the layer does not hold the child, and moves it otherwise. A move from an index to the
+    /// same index changes nothing and marks nothing.
+    /// </remarks>
+    /// <param name="at">The index the child takes.</param>
+    /// <param name="child">The element to place.</param>
+    private void Place(int at, Element child)
+    {
+        int index = _layer.Children.IndexOf(child);
+        if (index < 0)
+        {
+            _layer.Children.Insert(at, child);
+            return;
+        }
+
+        _layer.Children.Move(index, at);
+    }
+
+    /// <summary>
+    /// Gives the index of the first modal entry of the stack, or <see cref="_openCount"/> when no open window is modal.
+    /// A window that is not modal joins the stack at this index, so it stays below the blocker.
+    /// </summary>
+    /// <returns>The index after the last window that is not modal.</returns>
+    private int ModalStart()
+    {
+        for (int i = 0; i < _openCount; i++)
+        {
+            if (_open[i].Definition.Modal)
+            {
+                return i;
+            }
+        }
+
+        return _openCount;
     }
 
     /// <summary>Tells whether the window of an entry may show in a mode.</summary>
@@ -621,8 +759,14 @@ public sealed class WindowManager
     }
 
     /// <summary>
-    /// Opens the window of an entry at the front, or brings the open window to the front, and reports the open.
+    /// Opens the window of an entry at the front of its group, or brings the open window to the front of its group,
+    /// and reports the open.
     /// </summary>
+    /// <remarks>
+    /// A modal entry joins the stack last, and another entry joins it below every modal entry, so the window stays
+    /// under the blocker. The call then runs <see cref="Arrange"/>, which places the element and the blocker, and
+    /// reports after it.
+    /// </remarks>
     /// <param name="entry">The entry.</param>
     private void Open(WindowEntry entry)
     {
@@ -642,24 +786,39 @@ public sealed class WindowManager
         entry.Chrome.Content = entry.Panel.EnsureRoot();
 
         // The add comes before the stack write, so a chrome that another context holds as a root leaves the stack as
-        // it was. No code runs between the add and the write, so the order invariant holds. An open in a mode that the
-        // window does not list joins the stack and stays hidden, and the window step of a later mode change shows it.
+        // it was. Arrange places the element after the write, and no code runs between the two, so the order invariant
+        // holds. An open in a mode that the window does not list joins the stack and stays hidden, and the window step
+        // of a later mode change shows it.
         if (IsAllowed(entry, Ui.CurrentModeIndex))
         {
             _layer.Children.Add(entry.Chrome);
         }
 
-        _open[_openCount] = entry;
+        // A modal entry goes last, at the front of the modal group. Another entry goes at the start of that group, so
+        // it stays below the blocker. The slot after the last entry is free, because this entry was closed.
+        int at = entry.Definition.Modal ? _openCount : ModalStart();
+        for (int i = _openCount; i > at; i--)
+        {
+            _open[i] = _open[i - 1];
+        }
+
+        _open[at] = entry;
         _openCount++;
         entry.IsOpen = true;
 
+        Arrange(Ui.CurrentModeIndex);
         OpenChanged?.Invoke(this, entry.Definition.Name, true);
     }
 
     /// <summary>
-    /// Moves an open window to the end of the stack and to the end of the layer. A window that the layer does not hold
-    /// moves in the stack only.
+    /// Moves an open window to the front of its group: a modal window to the last index of the stack, another window
+    /// to the index of the last window that is not modal. A window that the layer does not hold moves in the stack
+    /// only.
     /// </summary>
+    /// <remarks>
+    /// The call changes the stack, then runs <see cref="Arrange"/> to order the children of the layer, so the blocker
+    /// stays directly below the front-most shown modal window.
+    /// </remarks>
     /// <param name="entry">The entry. An entry that is not in the stack changes nothing.</param>
     private void BringToFront(WindowEntry entry)
     {
@@ -674,21 +833,26 @@ public sealed class WindowManager
             return;
         }
 
-        for (int i = index; i < _openCount - 1; i++)
+        // With no modal entry, ModalStart() is _openCount, so the target is the last index, as before.
+        int target = entry.Definition.Modal ? _openCount - 1 : ModalStart() - 1;
+        for (int i = index; i < target; i++)
         {
             _open[i] = _open[i + 1];
         }
 
-        _open[_openCount - 1] = entry;
+        _open[target] = entry;
 
-        int child = _layer.Children.IndexOf(entry.Chrome);
-        if (child >= 0)
-        {
-            _layer.Children.Move(child, _layer.Children.Count - 1);
-        }
+        Arrange(Ui.CurrentModeIndex);
     }
 
-    /// <summary>Closes the window of an entry and reports the close. A closed entry changes nothing.</summary>
+    /// <summary>
+    /// Closes the window of an entry and reports the close. A closed entry changes nothing.
+    /// </summary>
+    /// <remarks>
+    /// The call removes the element, runs <see cref="Arrange"/>, and then reports, so a handler of
+    /// <see cref="OpenChanged"/> reads the new stack, the new children of the layer, and the new
+    /// <see cref="HasModal"/>.
+    /// </remarks>
     /// <param name="entry">The entry.</param>
     private void Close(WindowEntry entry)
     {
@@ -703,6 +867,7 @@ public sealed class WindowManager
 
         // The remove detaches the element only. The chrome keeps its content, position, and size for the next open.
         _layer.Children.Remove(entry.Chrome);
+        Arrange(Ui.CurrentModeIndex);
         OpenChanged?.Invoke(this, entry.Definition.Name, false);
     }
 
@@ -764,6 +929,11 @@ public sealed class WindowManager
     /// Brings the window of a press to the front. The handler sits on the layer in the capture phase, so no handler
     /// below it can stop the raise. It does not stop the event.
     /// </summary>
+    /// <remarks>
+    /// The walk climbs to the child of the layer and raises it only when that child is a
+    /// <see cref="WindowChrome"/>. A press on the blocker ends the walk at the blocker, which is no chrome, so it
+    /// raises nothing.
+    /// </remarks>
     /// <param name="e">The press.</param>
     private void OnLayerPointerDown(ref PointerEvent e)
     {
