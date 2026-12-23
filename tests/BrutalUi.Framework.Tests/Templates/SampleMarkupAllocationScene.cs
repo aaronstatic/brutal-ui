@@ -25,6 +25,9 @@ public sealed partial class SampleMarkupAllocationTests
     /// <summary>The class of a row: the class of the <c>.hello-row</c> rules.</summary>
     private static readonly ClassId RowClass = ClassName.Intern("hello-row");
 
+    /// <summary>The class of the dialog content: the class of the <c>.hello-status &gt; Label</c> rule.</summary>
+    private static readonly ClassId StatusClass = ClassName.Intern("hello-status");
+
     /// <summary>The handler of <c>hello.add</c>. It adds 1 to the store and counts the call.</summary>
     private static readonly CommandHandler s_add = static target =>
     {
@@ -47,14 +50,16 @@ public sealed partial class SampleMarkupAllocationTests
     /// <summary>The selector of the score binding. It returns the score itself.</summary>
     private static readonly Func<int, int> s_score = static s => s;
 
-    /// <summary>The scene: the loaded sample shape, the manager, the events, and the round counter.</summary>
-    private sealed class Scene
+    /// <summary>The scene: the loaded sample shape, the managers, the events, and the round counter.</summary>
+    internal sealed class Scene
     {
         public required UiContext Context { get; init; }
 
         public required RecordingRenderer Renderer { get; init; }
 
         public required UiManager Ui { get; init; }
+
+        public required WindowManager Windows { get; init; }
 
         public required Store<int> Store { get; init; }
 
@@ -85,7 +90,7 @@ public sealed partial class SampleMarkupAllocationTests
     }
 
     /// <summary>The target of the command handlers: the store and the counts.</summary>
-    private sealed class Holder
+    internal sealed class Holder
     {
         /// <summary>The score store. The scene sets it before the registration.</summary>
         public Store<int> Score = null!;
@@ -120,11 +125,12 @@ public sealed partial class SampleMarkupAllocationTests
     }
 
     /// <summary>
-    /// Builds the sample shape: it loads the linked files, registers the records, applies <c>hello.main</c>, runs
-    /// one update, and caches the center of the <c>Add</c> button and the two pointer events.
+    /// Builds the sample shape: it loads the linked files, registers the fourteen records, applies <c>hello.main</c>,
+    /// runs one update, and caches the center of the <c>Add</c> button and the two pointer events. The scene opens no
+    /// window, so the window layer stays empty and the gate counts stay.
     /// </summary>
     /// <returns>The scene, ready for warm-up and a measure.</returns>
-    private static Scene BuildScene()
+    internal static Scene BuildScene()
     {
         byte[] stateText = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, HelloMarkupNames.StateFileName));
         byte[] definitionsText = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, HelloMarkupNames.DefinitionsFileName));
@@ -148,10 +154,14 @@ public sealed partial class SampleMarkupAllocationTests
         StyleSheet sheet = new StyleSheetParser().Parse(cssText, "HelloScreen.css").GetSheetOrThrow();
         context.AddSheet(sheet);
 
-        // The twins stand in for the three sample factories. The roots build at build time.
+        // The twins stand in for the seven sample factories. The roots build at build time.
         Twin widgetTwin = new(BuildPanel("Widgets"));
         Twin infoTwin = new(BuildPanel("Info"));
         Twin layoutTwin = new(BuildLayout());
+        Twin sizeTwin = new(BuildContentLabel("Size"));
+        Twin notesTwin = new(BuildContentLabel("Notes"));
+        Twin dialogTwin = new(BuildDialogContent());
+        Twin sureTwin = new(BuildSureContent());
 
         TemplateLoader templates = new();
         TemplateBindings bindings = new(registry);
@@ -168,6 +178,10 @@ public sealed partial class SampleMarkupAllocationTests
         definitions.AddFactory(HelloMarkupNames.WidgetPanelFactoryName, widgetTwin.Create);
         definitions.AddFactory(HelloMarkupNames.InfoPanelFactoryName, infoTwin.Create);
         definitions.AddFactory(HelloMarkupNames.LayoutFactoryName, layoutTwin.Create);
+        definitions.AddFactory(HelloMarkupNames.SizePanelFactoryName, sizeTwin.Create);
+        definitions.AddFactory(HelloMarkupNames.NotesPanelFactoryName, notesTwin.Create);
+        definitions.AddFactory(HelloMarkupNames.DialogPanelFactoryName, dialogTwin.Create);
+        definitions.AddFactory(HelloMarkupNames.SurePanelFactoryName, sureTwin.Create);
         definitions.AddActionMap(HelloMarkupNames.ActionsMapName, map);
 
         DefinitionLoadResult result = definitions.Load(definitionsText, HelloMarkupNames.DefinitionsFileName);
@@ -180,6 +194,10 @@ public sealed partial class SampleMarkupAllocationTests
             Services = new ServiceRegistry(),
         };
         UiManager ui = new(new UiManager.CreateInfo { Context = context, Panels = panels });
+
+        // RegisterTo needs the window manager for the four window records. The scene opens no window, so the
+        // window layer stays empty and the gate counts of the panels stay.
+        WindowManager windows = new(new WindowManager.CreateInfo { Ui = ui });
 
         IReadOnlyList<PanelController> controllers = result.RegisterTo(ui);
         Element stateRoot = null!;
@@ -221,6 +239,7 @@ public sealed partial class SampleMarkupAllocationTests
             Context = context,
             Renderer = renderer,
             Ui = ui,
+            Windows = windows,
             Store = store,
             Count = holder,
             StateRoot = stateRoot,
@@ -246,6 +265,48 @@ public sealed partial class SampleMarkupAllocationTests
         panel.Classes.Add(PanelRootClass);
         panel.Children.Add(label);
         return panel;
+    }
+
+    /// <summary>Builds a window content twin with one label: the shape of a size or notes content factory.</summary>
+    /// <param name="text">The label text.</param>
+    /// <returns>The content root.</returns>
+    private static Element BuildContentLabel(string text)
+    {
+        return new Label(new Label.CreateInfo { Text = text }) { IsPickable = false };
+    }
+
+    /// <summary>
+    /// Builds the dialog content twin: a root with the status class, one label, and a row with two buttons. The
+    /// buttons keep the focus owner, the same way the <c>Keep</c> and <c>Delete</c> buttons do in the sample.
+    /// </summary>
+    /// <returns>The content root.</returns>
+    private static Element BuildDialogContent()
+    {
+        Element row = new();
+        row.Classes.Add(RowClass);
+        row.Children.Add(new Button(new Button.CreateInfo { Text = "Keep" }));
+        row.Children.Add(new Button(new Button.CreateInfo { Text = "Delete" }));
+
+        Element root = new();
+        root.Classes.Add(StatusClass);
+        root.Children.Add(new Label(new Label.CreateInfo { Text = "Confirm the demo note?" }) { IsPickable = false });
+        root.Children.Add(row);
+        return root;
+    }
+
+    /// <summary>Builds the sure content twin: a root with the status class, one label, and a row with one button.</summary>
+    /// <returns>The content root.</returns>
+    private static Element BuildSureContent()
+    {
+        Element row = new();
+        row.Classes.Add(RowClass);
+        row.Children.Add(new Button(new Button.CreateInfo { Text = "Yes" }));
+
+        Element root = new();
+        root.Classes.Add(StatusClass);
+        root.Children.Add(new Label(new Label.CreateInfo { Text = "This deletes the demo note." }) { IsPickable = false });
+        root.Children.Add(row);
+        return root;
     }
 
     /// <summary>Builds the layout twin: the shape of <c>HelloScreen.BuildLayout</c>.</summary>

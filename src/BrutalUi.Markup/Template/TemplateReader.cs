@@ -23,7 +23,7 @@ namespace BrutalUi.Markup;
 internal sealed partial class TemplateReader
 {
     private readonly TemplateLoader _loader;
-    private readonly Stack<(Element? Parent, string TypeName, bool IsLeaf)> _frames = new();
+    private readonly Stack<(Element? Parent, RegisteredType? Type, bool HasChild)> _frames = new();
     private Element? _root;
 
     /// <summary>Creates the state of one load call.</summary>

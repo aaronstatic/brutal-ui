@@ -5,7 +5,7 @@ using Xunit;
 namespace BrutalUi.Core.Tests;
 
 /// <summary>
-/// The whole-tree tests of the builder: the eight-type tree from the fluent methods equals the tree from
+/// The whole-tree tests of the builder: the nine-type tree from the fluent methods equals the tree from
 /// initializers, and the slider chain applies the value rule to the range that stands before the value.
 /// </summary>
 public sealed class BuilderTreeTests
@@ -14,11 +14,11 @@ public sealed class BuilderTreeTests
     private static readonly TextureHandle Texture = new(3, new int2(64, 32));
 
     /// <summary>
-    /// A tree with one element of each of the eight types, built with the fluent methods, equals the same tree
+    /// A tree with one element of each of the nine types, built with the fluent methods, equals the same tree
     /// built with create-info fields, object initializers, and direct property writes.
     /// </summary>
     [Fact]
-    public void AnEightTypeTreeFromTheFluentMethodsEqualsTheInitializerTree()
+    public void ANineTypeTreeFromTheFluentMethodsEqualsTheInitializerTree()
     {
         Element fluent = new Element()
             .Name("root")
@@ -37,7 +37,14 @@ public sealed class BuilderTreeTests
                 .Uv(new float4(0.25f, 0.25f, 0.75f, 0.75f))
                 .Tint(new Rgba8(255, 0, 0))
                 .ScaleMode(ImageScaleMode.ScaleAndCrop))
-            .Child(new ScrollView(default).Name("log").ScrollOffset(new float2(0f, 40f)));
+            .Child(new ScrollView(default).Name("log").ScrollOffset(new float2(0f, 40f)))
+            .Child(new WindowChrome(default)
+                .Name("bag")
+                .Title("Carton"u8)
+                .Position(new float2(40f, 60f))
+                .Size(new float2(300f, 200f))
+                .MinimumSize(new float2(120f, 60f))
+                .Content(new Label(default).Name("cargo")));
 
         Element reference = new() { Name = "root", IsPickable = false, IsFocusable = true };
         reference.Classes.Add(ClassName.Intern("hud"));
@@ -56,6 +63,13 @@ public sealed class BuilderTreeTests
         })
         { Name = "icon" };
         ScrollView view = new ScrollView(new ScrollView.CreateInfo()) { Name = "log", ScrollOffset = new float2(0f, 40f) };
+        WindowChrome window = new WindowChrome(new WindowChrome.CreateInfo()) { Name = "bag" };
+        window.SetTitle("Carton"u8);
+        window.Position = new float2(40f, 60f);
+        window.Size = new float2(300f, 200f);
+        window.MinimumSize = new float2(120f, 60f);
+        Label cargo = new Label(new Label.CreateInfo()) { Name = "cargo" };
+        window.Content = cargo;
         reference.Children.Add(score);
         reference.Children.Add(pause);
         reference.Children.Add(toggle);
@@ -63,6 +77,7 @@ public sealed class BuilderTreeTests
         reference.Children.Add(field);
         reference.Children.Add(image);
         reference.Children.Add(view);
+        reference.Children.Add(window);
 
         Assert.Null(TreeCompare.FirstDifference(reference, fluent));
     }
@@ -84,7 +99,7 @@ public sealed class BuilderTreeTests
     }
 
     /// <summary>
-    /// The eight-type tree with one handler on each of the six widget slots and on three event slots equals the
+    /// The nine-type tree with one handler on each of the eight widget slots and on three event slots equals the
     /// initializer tree that sets the same static handlers with <c>=</c> and <c>+=</c>.
     /// </summary>
     [Fact]
@@ -114,7 +129,15 @@ public sealed class BuilderTreeTests
                 .Uv(new float4(0.25f, 0.25f, 0.75f, 0.75f))
                 .Tint(new Rgba8(255, 0, 0))
                 .ScaleMode(ImageScaleMode.ScaleAndCrop))
-            .Child(new ScrollView(default).Name("log").ScrollOffset(new float2(0f, 40f)).OnScrollChanged(ScrollChangedHandler));
+            .Child(new ScrollView(default).Name("log").ScrollOffset(new float2(0f, 40f)).OnScrollChanged(ScrollChangedHandler))
+            .Child(new WindowChrome(default)
+                .Name("bag")
+                .Title("Carton"u8)
+                .Position(new float2(40f, 60f))
+                .Content(new Label(default).Name("cargo"))
+                .OnMoved(MovedHandler)
+                .OnResized(ResizedHandler)
+                .OnCloseRequested(CloseRequestedHandler));
 
         Element reference = new() { Name = "root", IsPickable = false, IsFocusable = true };
         reference.Classes.Add(ClassName.Intern("hud"));
@@ -142,6 +165,14 @@ public sealed class BuilderTreeTests
         { Name = "icon" };
         ScrollView view = new ScrollView(new ScrollView.CreateInfo()) { Name = "log", ScrollOffset = new float2(0f, 40f) };
         view.ScrollChanged += ScrollChangedHandler;
+        WindowChrome window = new WindowChrome(new WindowChrome.CreateInfo()) { Name = "bag" };
+        window.SetTitle("Carton"u8);
+        window.Position = new float2(40f, 60f);
+        Label cargo = new Label(new Label.CreateInfo()) { Name = "cargo" };
+        window.Content = cargo;
+        window.Moved = MovedHandler;
+        window.Resized = ResizedHandler;
+        window.CloseRequested += CloseRequestedHandler;
         reference.Children.Add(score);
         reference.Children.Add(pause);
         reference.Children.Add(toggle);
@@ -149,6 +180,7 @@ public sealed class BuilderTreeTests
         reference.Children.Add(field);
         reference.Children.Add(image);
         reference.Children.Add(view);
+        reference.Children.Add(window);
 
         Assert.Null(TreeCompare.FirstDifference(reference, fluent));
     }
@@ -186,6 +218,18 @@ public sealed class BuilderTreeTests
     }
 
     private static void ScrollChangedHandler(ScrollView view)
+    {
+    }
+
+    private static void MovedHandler(WindowChrome window)
+    {
+    }
+
+    private static void ResizedHandler(WindowChrome window)
+    {
+    }
+
+    private static void CloseRequestedHandler(WindowChrome window)
     {
     }
 }

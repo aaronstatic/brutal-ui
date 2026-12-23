@@ -39,8 +39,9 @@ internal static class TreeCompare
     /// <see cref="LString"/> objects.
     /// </para>
     /// <para>
-    /// The helper does not compare <c>Inline</c>, <c>Layout</c>, <c>Style</c>, <c>Dirty</c>, or <c>BindingCount</c>.
-    /// The builder sets none of them.
+    /// The helper does not compare <c>Layout</c>, <c>Style</c>, <c>Dirty</c>, or <c>BindingCount</c>. The builder
+    /// sets none of them. The helper reads the window <c>Size</c> through <c>Inline</c> only, because the
+    /// <c>Size</c> getter falls back to the layout rect when code set nothing.
     /// </para>
     /// </remarks>
     /// <param name="expected">The root of the expected tree.</param>
@@ -240,7 +241,52 @@ internal static class TreeCompare
             return difference;
         }
 
+        if (expected is WindowChrome expectedWindow)
+        {
+            WindowChrome actualWindow = (WindowChrome)actual;
+            string? difference = DiffUnless(
+                expectedWindow.Position.Equals(actualWindow.Position),
+                Diff(path, "Position", Show(expectedWindow.Position), Show(actualWindow.Position)));
+            difference ??= SizeDiff(path, expectedWindow, actualWindow);
+            difference ??= DiffUnless(
+                expectedWindow.MinimumSize.Equals(actualWindow.MinimumSize),
+                Diff(path, "MinimumSize", Show(expectedWindow.MinimumSize), Show(actualWindow.MinimumSize)));
+            difference ??= DiffUnless(
+                expectedWindow.Resizable == actualWindow.Resizable,
+                Diff(path, "Resizable", Show(expectedWindow.Resizable), Show(actualWindow.Resizable)));
+            difference ??= DiffUnless(
+                expectedWindow.Closable == actualWindow.Closable,
+                Diff(path, "Closable", Show(expectedWindow.Closable), Show(actualWindow.Closable)));
+            difference ??= SlotDiff(path, "Moved", expectedWindow.Moved, actualWindow.Moved);
+            difference ??= SlotDiff(path, "Resized", expectedWindow.Resized, actualWindow.Resized);
+            difference ??= SlotDiff(path, "CloseRequested", expectedWindow.CloseRequested, actualWindow.CloseRequested);
+            return difference;
+        }
+
         return null;
+    }
+
+    /// <summary>
+    /// Compares the <c>Size</c> of a window under the member name <c>Size</c>: the inline <c>Width</c> and
+    /// <c>Height</c>, not the getter. The getter reads the layout rect when code set nothing, and the trees are
+    /// never laid out here, so reading it would compare a layout value instead of the set value.
+    /// </summary>
+    /// <param name="path">The path of the window.</param>
+    /// <param name="expected">The expected window.</param>
+    /// <param name="actual">The actual window.</param>
+    /// <returns>The message for the first difference, or <see langword="null"/>.</returns>
+    private static string? SizeDiff(string path, WindowChrome expected, WindowChrome actual)
+    {
+        if (expected.Inline.Width == actual.Inline.Width && expected.Inline.Height == actual.Inline.Height)
+        {
+            return null;
+        }
+
+        return Diff(
+            path,
+            "Size",
+            Show($"{expected.Inline.Width} {expected.Inline.Height}"),
+            Show($"{actual.Inline.Width} {actual.Inline.Height}"));
     }
 
     private static string? SlotDiff(string path, string member, Delegate? expected, Delegate? actual)

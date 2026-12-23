@@ -6,7 +6,7 @@ using BrutalUi.Markup;
 namespace HelloPanel;
 
 /// <summary>
-/// Loads the two markup files of the sample: the state panel template <c>HelloState.xml</c> and the six records of
+/// Loads the two markup files of the sample: the state panel template <c>HelloState.xml</c> and the fourteen records of
 /// <c>HelloDefinitions.xml</c>. The class prints each load error line. <see cref="HelloMarkupNames"/> holds the
 /// names both the sample and the allocation gate share.
 /// </summary>
@@ -22,9 +22,9 @@ namespace HelloPanel;
 /// </para>
 /// <para>
 /// <strong>The load order (A4).</strong> The bindings attach to the template loader, the generated register call
-/// adds the marked types, the definitions loader takes the template text, the three factory names, and the action
+/// adds the marked types, the definitions loader takes the template text, the seven factory names, and the action
 /// map name, and the sample calls <c>DefinitionLoader.Load</c> one time. The flow runs in that order, and a
-/// successful call gives the six records.
+/// successful call gives the fourteen records.
 /// </para>
 /// <para>
 /// <strong>The check load (Decision 7).</strong> The method loads <c>HelloState.xml</c> through the template loader
@@ -48,8 +48,8 @@ internal static class HelloMarkup
     /// <see cref="ArgumentException"/> to <paramref name="errors"/>, one line each, with no prefix.
     /// </summary>
     /// <param name="state">The state of the sample. Its command registry, its score store, and its map serve the load.</param>
-    /// <param name="modes">The modes of the sample. Its three panel factories join the definitions loader, and it
-    /// takes the records in the register step.</param>
+    /// <param name="modes">The modes of the sample. Its three panel factories and the four window content factories
+    /// of <see cref="HelloWindow"/> join the definitions loader, and it takes the records in the register step.</param>
     /// <param name="errors">The writer of the error lines. <c>Program.Run</c> passes <see cref="Console.Error"/>.</param>
     /// <returns>
     /// The loaded records, or <see langword="null"/> when the check load or the definitions load gave one error or
@@ -82,6 +82,10 @@ internal static class HelloMarkup
         definitions.AddFactory(HelloMarkupNames.WidgetPanelFactoryName, modes.CreateWidgetPanel);
         definitions.AddFactory(HelloMarkupNames.InfoPanelFactoryName, modes.CreateInfoPanel);
         definitions.AddFactory(HelloMarkupNames.LayoutFactoryName, modes.CreateLayout);
+        definitions.AddFactory(HelloMarkupNames.SizePanelFactoryName, HelloWindow.CreateSizePanel);
+        definitions.AddFactory(HelloMarkupNames.NotesPanelFactoryName, HelloWindow.CreateNotesPanel);
+        definitions.AddFactory(HelloMarkupNames.DialogPanelFactoryName, HelloWindow.CreateDialogPanel);
+        definitions.AddFactory(HelloMarkupNames.SurePanelFactoryName, HelloWindow.CreateSurePanel);
         definitions.AddActionMap(HelloMarkupNames.ActionsMapName, state.Map);
 
         DefinitionLoadResult result = definitions.Load(definitionsText, HelloMarkupNames.DefinitionsFileName);

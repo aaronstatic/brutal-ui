@@ -22,8 +22,9 @@ namespace BrutalUi.Markup.Tests.Generated;
 /// </para>
 /// <para>
 /// <strong>The child rule.</strong> Each test also loads one <c>&lt;ui:Element /&gt;</c> child inside the type.
-/// <c>Label</c> and <c>Image</c> are leaves, so the child gives <see cref="TemplateErrorKind.UnexpectedChild"/>. The
-/// other six types take the child.
+/// <c>Label</c> and <c>Image</c> are leaves, so the child gives <see cref="TemplateErrorKind.UnexpectedChild"/>. Six
+/// other types take the child in the element list. <c>WindowChrome</c> takes one child in <c>Content</c>, so its
+/// test reads the content back instead of <c>Children</c>.
 /// </para>
 /// </remarks>
 public sealed class BuiltInRowListTests
@@ -90,6 +91,28 @@ public sealed class BuiltInRowListTests
     {
         AssertRowList("Image", string.Empty, "name, class, pickable, focusable, texture, uv, tint, scale-mode");
         AssertRejectsAChild("Image", string.Empty);
+    }
+
+    /// <summary>The <see cref="WindowChrome"/> rows: two title create rows and five set rows, and one content child.</summary>
+    [Fact]
+    public void TheRowsOfWindowChromeStayTheSame()
+    {
+        AssertRowList("WindowChrome", string.Empty, "name, class, pickable, focusable, title, title-key, closable, position, size, minimum-size, resizable");
+        AssertTakesOneContentChild();
+    }
+
+    /// <summary>Loads a <see cref="WindowChrome"/> with one <see cref="Element"/> child, and expects the child in
+    /// <see cref="WindowChrome.Content"/>. The window keeps its built parts in <see cref="Element.Children"/>,
+    /// so <see cref="AssertTakesAChild"/> cannot read this type.</summary>
+    private static void AssertTakesOneContentChild()
+    {
+        TemplateLoader loader = new();
+        string template = """<ui:WindowChrome xmlns:ui="brutal-ui"><ui:Element /></ui:WindowChrome>""";
+
+        Element root = loader.Load(Bytes(template), "rows.xml").GetRootOrThrow();
+        WindowChrome window = Assert.IsType<WindowChrome>(root);
+        Assert.NotNull(window.Content);
+        Assert.Equal(10, window.Children.Count);
     }
 
     /// <summary>Loads one unknown <c>probe</c> attribute, and compares the whole row list of the type.</summary>

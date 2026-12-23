@@ -28,13 +28,14 @@ namespace HelloPanel;
 /// A panel takes the size of its content.
 /// </para>
 /// <para>
-/// The screen reacts to the pointer and to Tab. The widget panel is not the only focusable element: five widgets take
-/// the focus too. These are the <c>Click me</c> button, the toggle, the slider, the text field, and the
-/// <c>Mode (F1)</c> button of the mode row. The <c>Add</c> button, the <c>Rebind (Up)</c> button, and the
+/// The screen reacts to the pointer and to Tab. The widget panel is not the only focusable element: six widgets take
+/// the focus too. These are the <c>Click me</c> button, the toggle, the slider, the text field, the
+/// <c>Mode (F1)</c> button, and the <c>Window (F3)</c> button of the mode row. The <c>Add</c> button, the
+/// <c>Rebind (Up)</c> button, and the
 /// <c>Restore</c> button of the state row take the focus too. The disabled
 /// button and the scroll view take no focus. In <c>hello.main</c>, Tab walks the focusable elements in tree order:
-/// the panel, <c>Click me</c>, the toggle, the slider, the text field, <c>Mode (F1)</c>, <c>Add</c>,
-/// <c>Rebind (Up)</c>, and <c>Restore</c>. A press on
+/// the panel, <c>Click me</c>, the toggle, the slider, the text field, <c>Mode (F1)</c>, <c>Window (F3)</c>, and then
+/// the state row: <c>Add</c>, <c>Rebind (Up)</c>, and <c>Restore</c>. A press on
 /// one of these widgets gives the focus to the widget. A press on the disabled button clears the focus: the button is
 /// focusable but disabled, and the press does not go on to the panel. A press on the scroll view gives the focus to
 /// the panel, the nearest focusable ancestor, because the scroll view is not focusable. The seven labels and the image
@@ -54,8 +55,10 @@ namespace HelloPanel;
 /// The widget section is the child of the widget panel after the image. <see cref="HelloWidgets"/> builds it, holds
 /// the status labels and the change counts, and gives the delegates of the widgets. The mode row is the last child,
 /// after the widget section. It is a plain element with the <c>hello-row</c> class, and it holds the
-/// <c>Mode (F1)</c> button of <see cref="HelloModes"/>. A click on the button runs <c>hello.mode</c>, and the manager
-/// applies the other mode at the start of the next update. <c>HelloState.xml</c> builds the state panel: a
+/// <c>Mode (F1)</c> button and the <c>Window (F3)</c> button of <see cref="HelloModes"/>. A click on the first
+/// button runs <c>hello.mode</c>, and the manager
+/// applies the other mode at the start of the next update. A click on the second runs
+/// <c>window.toggle.hello.size</c>, the command of the <c>F3</c> key. <c>HelloState.xml</c> builds the state panel: a
 /// <see cref="HelloRow"/> with the <c>hello-row</c> class holds the <c>Add</c> button, the <c>Rebind (Up)</c> button,
 /// the <c>Restore</c> button, and a score label. The state panel is not a child of the widget panel.
 /// </para>
@@ -257,8 +260,9 @@ internal static class HelloScreen
     /// <paramref name="checker"/>, one pixel for each texel.
     /// </para>
     /// <para>
-    /// The panel is focusable. So are <c>Click me</c>, the toggle, the slider, the text field, and
-    /// <paramref name="modeButton"/>. The disabled button and the scroll view take no focus. The seven labels and the
+    /// The panel is focusable. So are <c>Click me</c>, the toggle, the slider, the text field,
+    /// <paramref name="modeButton"/>, and <paramref name="windowButton"/>. The disabled button and the scroll view
+    /// take no focus. The seven labels and the
     /// image are not pickable, so a point on them hits the panel. The gate label starts with the longest text of
     /// <see cref="GateText"/>. The input label comes right after the gate label and starts with the longest text of
     /// <see cref="InputText"/>. The stick label comes right after the input label and starts with the longest text
@@ -272,13 +276,15 @@ internal static class HelloScreen
     /// <c>.hello-panel &gt; Label</c> and <c>.hello-panel &gt; Image</c> are child rules. The widget section of
     /// <paramref name="widgets"/> follows the image. Its status labels are children of a row, so the rule
     /// <c>.hello-row &gt; Label</c> styles them. The mode row is the last child. It carries the <c>hello-row</c>
-    /// class and holds <paramref name="modeButton"/>.
+    /// class and holds <paramref name="modeButton"/> and <paramref name="windowButton"/>.
     /// </para>
     /// </remarks>
     /// <param name="checker">
     /// The texture of the image. The none handle is valid: the image then takes no space and draws nothing.
     /// </param>
     /// <param name="modeButton">The <c>Mode (F1)</c> button. A click runs <c>hello.mode</c>.</param>
+    /// <param name="windowButton">The <c>Window (F3)</c> button. A click runs <c>window.toggle.hello.size</c>, the
+    /// command of the <c>F3</c> key.</param>
     /// <param name="gateLabel">The gate label. Set its text with <see cref="GateText"/>.</param>
     /// <param name="inputLabel">The input label. Set its text with <see cref="InputText"/>.</param>
     /// <param name="stickLabel">The stick label. Set its text with <see cref="StickText"/>.</param>
@@ -291,7 +297,8 @@ internal static class HelloScreen
     /// </param>
     /// <returns>The root element of the widget panel.</returns>
     public static Element BuildWidgetPanel(
-        TextureHandle checker, Button modeButton, out Label gateLabel, out Label inputLabel, out Label stickLabel,
+        TextureHandle checker, Button modeButton, Button windowButton, out Label gateLabel, out Label inputLabel,
+        out Label stickLabel,
         out Label moveLabel, out Label schemeLabel, out Label rebindLabel, out HelloWidgets widgets)
     {
         // The rule .hello-panel > Label gives the color and the size. The label keeps font 0, the default font.
@@ -336,15 +343,17 @@ internal static class HelloScreen
         // The widget section: a column of rows. Each row holds a widget and its status label.
         widgets = new HelloWidgets();
 
-        // The mode row comes last. Its button runs hello.mode, so Tab reaches it after the text field.
+        // The mode row comes last. Its buttons run hello.mode and window.toggle.hello.size, so Tab reaches them
+        // after the text field.
         Element modeRow = new();
         modeRow.Classes.Add(RowClass);
         modeRow.Children.Add(modeButton);
+        modeRow.Children.Add(windowButton);
 
         // The child rules read the parent, so the labels and the image are direct children of the panel.
         // The seven labels come before the image, so the panel and the seven labels share one draw command.
-        // The panel is focusable. So are Click me, the toggle, the slider, the text field, and Mode (F1). The
-        // disabled button and the scroll view take no focus.
+        // The panel is focusable. So are Click me, the toggle, the slider, the text field, Mode (F1), and
+        // Window (F3). The disabled button and the scroll view take no focus.
         Element panel = new() { IsFocusable = true };
         panel.Classes.Add(PanelClass);
         panel.Classes.Add(PanelRootClass);

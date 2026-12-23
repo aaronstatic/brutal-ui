@@ -44,8 +44,9 @@ namespace BrutalUi.Glfw;
 /// then <c>GlfwBackend</c>, then the window.
 /// </para>
 /// <para>
-/// Dispose the adapter before the window. <see cref="Dispose"/> removes the handlers. A move or a scroll reads the key
-/// state of the window, and a destroyed window has no key state.
+/// Dispose the adapter before the window. <see cref="Dispose"/> removes the handlers and disposes the cursor objects
+/// of <see cref="ApplyCursor()"/>. A move or a scroll reads the key state of the window, and a destroyed window has
+/// no key state.
 /// </para>
 /// <para>
 /// Use one context for each adapter. The adapter keeps the last cursor position of its window. Two adapters on one
@@ -71,6 +72,27 @@ namespace BrutalUi.Glfw;
 /// one slot for <c>UiActionMap.PushGamepad</c> of <c>BrutalUi.Framework</c>. Call one poll one time in each frame,
 /// after <c>Glfw.PollEvents</c>. The system can hold the Guide button, so the button can stay up. GLFW joystick
 /// state is global, so the poll needs no window.
+/// </para>
+/// <para>
+/// The cursor: <see cref="ApplyCursor()"/> sets the OS cursor of the window to <see cref="UiContext.CursorShape"/>.
+/// The frame rule: call it one time in each frame, after <see cref="UiContext.Update(float)"/>. It sets the cursor
+/// only on a change of the shape. The first request of a shape creates its cursor, also under a hidden window; a
+/// missing shape throws nothing and falls back to the four-arrow shape, and that falls back to the default arrow
+/// (A8).
+/// </para>
+/// <para>
+/// The ImGui rule: the ImGui <c>GlfwBackend</c> sets the cursor in each <c>NewFrame</c>. A game that runs ImGui on
+/// the same window must set <c>io.ConfigFlags |= ImGuiConfigFlags.NoMouseCursorChange;</c>. Otherwise ImGui writes
+/// its own cursor back over the resize shape in each frame. The flag stops the ImGui cursor shapes on ImGui windows.
+/// A game without the flag gets no exception and no warning (O5), because this package holds no ImGui reference.
+/// </para>
+/// <para>
+/// The limit of other code: the adapter sets the cursor only when the shape changes. A cursor that other code sets
+/// on the same window stays until the next change of the shape.
+/// </para>
+/// <para>
+/// The cursor dispose rule: <see cref="Dispose"/> disposes each cursor that the adapter created. Dispose the adapter
+/// on the main thread, not in a GLFW callback, before the window and before <c>Glfw.Terminate</c>.
 /// </para>
 /// </remarks>
 public sealed class GlfwUiInput : IDisposable
@@ -152,6 +174,21 @@ public sealed class GlfwUiInput : IDisposable
 
     /// <summary><see langword="true"/> after <see cref="Dispose"/>.</summary>
     private bool _disposed;
+
+    /// <summary>Backing field of <see cref="AppliedCursorShape"/>: the shape the adapter set last.</summary>
+    private UiCursorShape _cursorShape;
+
+    /// <summary>
+    /// One cursor slot for each shape index 1 to 4. Index 0 stays unused, because the default shape needs no cursor.
+    /// A slot holds the created cursor, or <see langword="default"/> when the creation failed.
+    /// </summary>
+    private readonly GlfwCursor[] _cursors = new GlfwCursor[5];
+
+    /// <summary>
+    /// One bit per shape index that a cursor was created for. The bit stands also for a failed creation, so no later
+    /// frame calls <c>Glfw.CreateCursor</c> for that shape again.
+    /// </summary>
+    private int _cursorCreatedMask;
 
     /// <summary>
     /// Creates the adapter and adds its handlers to the events of the window.
@@ -311,9 +348,20 @@ public sealed class GlfwUiInput : IDisposable
     }
 
     /// <summary>
-    /// Removes the handlers from the events of the window. After this call, the adapter pushes no event. A second
-    /// call does nothing.
+    /// Removes the handlers from the events of the window and disposes each cursor that the adapter created. After
+    /// this call, the adapter pushes no event and applies no cursor. A second call does nothing.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The cursor rule: GLFW gives a window that holds a destroyed cursor its default arrow. The method disposes each
+    /// non-null slot and writes <see langword="default"/> into it, so the slots hold no destroyed handle after the
+    /// call.
+    /// </para>
+    /// <para>
+    /// The thread rule: call the method on the main thread, not in a GLFW callback, before the window and before
+    /// <c>Glfw.Terminate</c>. <c>GlfwCursor.Dispose</c> is not reentrant from a callback.
+    /// </para>
+    /// </remarks>
     public void Dispose()
     {
         if (_disposed)
@@ -323,6 +371,16 @@ public sealed class GlfwUiInput : IDisposable
 
         _disposed = true;
         GlfwWindow? window = _window;
+        for (int i = 1; i < _cursors.Length; i++)
+        {
+            if (!_cursors[i].IsNull())
+            {
+                _cursors[i].Dispose();
+            }
+
+            _cursors[i] = default;
+        }
+
         if (window is null)
         {
             return;
@@ -337,6 +395,134 @@ public sealed class GlfwUiInput : IDisposable
         window.OnKey -= _onKey;
         window.OnChar -= _onChar;
         window.OnFocus -= _onFocus;
+    }
+
+    /// <summary>
+    /// Sets the OS cursor of the window to the shape of <see cref="UiContext.CursorShape"/>. Call the method one
+    /// time in each frame, after <see cref="UiContext.Update(float)"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The method reads the shape, returns when it equals the last applied shape, and otherwise sets the cursor
+    /// through <see cref="GlfwWindow.SetCursor"/>. It sets only on a change, so an unchanged frame calls no GLFW
+    /// function beyond the read. The read of the shape and the compare allocate nothing.
+    /// </para>
+    /// <para>
+    /// The first request of a shape creates its cursor and keeps it in a slot. A missing shape throws nothing: the
+    /// method clears the GLFW error once and asks for the fallback (A8). The slot of a shape that stays unavailable
+    /// holds a null cursor, and setting it gives the window its default arrow.
+    /// </para>
+    /// <para>
+    /// An adapter with no window tracks the shape and makes no GLFW call. After <see cref="Dispose"/>, each call
+    /// does nothing.
+    /// </para>
+    /// </remarks>
+    public void ApplyCursor()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        UiCursorShape shape = Context.CursorShape;
+        if (shape == _cursorShape)
+        {
+            return;
+        }
+
+        _cursorShape = shape;
+        _window?.SetCursor(CursorFor(shape));
+    }
+
+    /// <summary>Gets the shape that the adapter applied last. The tests read it.</summary>
+    internal UiCursorShape AppliedCursorShape => _cursorShape;
+
+    /// <summary>
+    /// Gives the cursor of a shape, creating it at the first request. The default shape needs no cursor: the result
+    /// is <see langword="default"/>, which sets the window back to its default arrow.
+    /// </summary>
+    /// <param name="shape">The wanted shape.</param>
+    /// <returns>The cursor to set, or a null cursor for the default arrow.</returns>
+    /// <remarks>
+    /// <para>
+    /// The creation loop asks for the own standard shape first. For a null cursor it calls
+    /// <c>Glfw.GetError</c> one time, which clears the error so the next read of the game does not see it, and asks
+    /// for the fallback. After the last candidate the slot holds a null cursor. The mask bit marks the shape as
+    /// asked, also for a failed creation, so no later frame calls <c>Glfw.CreateCursor</c> for that shape again.
+    /// </para>
+    /// </remarks>
+    private GlfwCursor CursorFor(UiCursorShape shape)
+    {
+        if (shape == UiCursorShape.Default)
+        {
+            return default;
+        }
+
+        int index = (int)shape;
+        int bit = 1 << index;
+        if ((_cursorCreatedMask & bit) != 0)
+        {
+            return _cursors[index];
+        }
+
+        _cursorCreatedMask |= bit;
+        GlfwStandardCursor candidate = StandardCursor(shape);
+        while (true)
+        {
+            GlfwCursor cursor = GlfwApi.CreateCursor(candidate);
+            if (!cursor.IsNull())
+            {
+                _cursors[index] = cursor;
+                return cursor;
+            }
+
+            GlfwApi.GetError(out _);
+            if (!TryGetFallback(candidate, out candidate))
+            {
+                break;
+            }
+        }
+
+        _cursors[index] = default;
+        return default;
+    }
+
+    /// <summary>
+    /// Maps a cursor shape to its GLFW standard shape. The default shape maps to <see cref="GlfwStandardCursor.Arrow"/>,
+    /// which the adapter never asks for.
+    /// </summary>
+    /// <param name="shape">The wanted shape.</param>
+    /// <returns>The standard shape of the cursor.</returns>
+    internal static GlfwStandardCursor StandardCursor(UiCursorShape shape)
+    {
+        return shape switch
+        {
+            UiCursorShape.ResizeEw => GlfwStandardCursor.ResizeEw,
+            UiCursorShape.ResizeNs => GlfwStandardCursor.ResizeNs,
+            UiCursorShape.ResizeNwse => GlfwStandardCursor.ResizeNwse,
+            UiCursorShape.ResizeNesw => GlfwStandardCursor.ResizeNesw,
+            _ => GlfwStandardCursor.Arrow,
+        };
+    }
+
+    /// <summary>
+    /// Gives the fallback for a missing standard shape: <see cref="GlfwStandardCursor.ResizeAll"/>, the four-arrow
+    /// shape (A8). <see cref="GlfwStandardCursor.ResizeAll"/> has no fallback, so the chain ends there and the window
+    /// keeps its default arrow.
+    /// </summary>
+    /// <param name="missing">The shape that GLFW could not create.</param>
+    /// <param name="next">The fallback shape to ask for next.</param>
+    /// <returns><see langword="true"/> when a fallback exists.</returns>
+    internal static bool TryGetFallback(GlfwStandardCursor missing, out GlfwStandardCursor next)
+    {
+        if (missing == GlfwStandardCursor.ResizeAll)
+        {
+            next = default;
+            return false;
+        }
+
+        next = GlfwStandardCursor.ResizeAll;
+        return true;
     }
 
     /// <summary>

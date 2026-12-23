@@ -25,7 +25,7 @@ namespace BrutalUi.Framework;
 /// </para>
 /// <para>
 /// The root rule: the manager adds and removes its layout roots only. The game does not add a layout root itself.
-/// A root that the game adds stays.
+/// A root that the game adds stays. A <see cref="WindowManager"/> adds one more root, the window layer.
 /// </para>
 /// <para>
 /// The layout-root rule of the action map: the layout factory sets <see cref="Element.IsPickable"/> to
@@ -37,14 +37,17 @@ namespace BrutalUi.Framework;
 /// none.
 /// </para>
 /// <para>
-/// The diff rules (A4, A5, Q3): a mode change runs the mark, the leave, the layout, the enter, and the map step, in
-/// that order. The leave pass reads the real slot of each panel, not the placements of the old mode. A panel that
-/// only the old mode holds unmounts and keeps its root, its state, and its bindings. A panel that only the new mode
-/// holds mounts, and its controller builds the root at the first mount. A panel in the same slot element stays with
-/// no join: it keeps its style, its tweens, and its bindings. A panel that moves to another slot leaves, enters, and
-/// joins the new slot. Each slot takes the order of the new mode. The stale rules of Core clear the hover and the
-/// focus of a leaving panel in the input pass of the same <see cref="UiContext.Update(float)"/>. A target that
-/// equals the current mode changes nothing.
+/// The diff rules (A4, A5, Q3): a mode change runs the mark, the leave, the layout, the enter, the map step, and
+/// the window step, in that order. The leave pass reads the real slot of each panel, not the placements of the old
+/// mode. A panel that only the old mode holds unmounts and keeps its root, its state, and its bindings. A panel
+/// that only the new mode holds mounts, and its controller builds the root at the first mount. A panel in the same
+/// slot element stays with no join: it keeps its style, its tweens, and its bindings. A panel that moves to
+/// another slot leaves, enters, and joins the new slot. Each slot takes the order of the new mode. The stale rules
+/// of Core clear the hover and the focus of a leaving panel in the input pass of the same
+/// <see cref="UiContext.Update(float)"/>. A target that equals the current mode changes nothing. The last window
+/// step hides each open window that lists modes and does not list the new mode, and it shows each open window that
+/// lists the new mode. The step runs no factory and reports nothing, and a window that stays keeps its place in the
+/// layer.
 /// </para>
 /// <para>
 /// The layout rule (A4): the layout root is the one root of the manager in the context. When the new mode names
@@ -52,7 +55,10 @@ namespace BrutalUi.Framework;
 /// unmounts each panel from the slots of the old layout, because the new slots are other elements. A layout root
 /// lives for the life of the manager, and a swap back adds the same root again.
 /// <see cref="UiContext.AddRoot(Element)"/> marks the full layout subtree for the style pass (the join rule of
-/// Core), so a swap restyles the layout.
+/// Core), so a swap restyles the layout. With a <see cref="WindowManager"/>, the new layout root goes below the window
+/// layer: it takes the index of the layer, and the layer and each root above it shift up by one. The windows take no
+/// join, so a swap restyles no window. When the game removed the layer from the context, the new layout root stays at
+/// the end.
 /// </para>
 /// <para>
 /// The map rule (A6): the diff calls <see cref="UiActionMap.Activate(UiContext)"/> on the map of the new mode, also
@@ -66,15 +72,17 @@ namespace BrutalUi.Framework;
 /// diff again. The leave pass reads the real slot of each panel, so the next diff, also to another target, leaves no
 /// stale panel. The applying guard covers the whole diff: a <see cref="SetMode(ReadOnlySpan{byte})"/> call, a
 /// <see cref="ModeHistory.Back"/> call, and a <c>Register</c> call from inside the diff throw
-/// <see cref="InvalidOperationException"/>.
+/// <see cref="InvalidOperationException"/>. The window step is the last step of the diff, so a diff that throws
+/// changes no window.
 /// </para>
 /// <para>
 /// The history rule (A3): each apply that replaces a mode pushes the old mode into <see cref="History"/>. The
 /// first apply adds nothing. A target that equals the current mode adds nothing.
 /// <see cref="ModeHistory.Back"/> sets the newest entry as the target and drops it, and the apply of a back step
 /// adds no entry, so there is no forward step. A <see cref="SetMode(ReadOnlySpan{byte})"/> call after a back step
-/// in one frame wins, and the dropped entry stays dropped. A full ring drops the oldest entry. The push,
-/// <see cref="ModeHistory.Back"/>, and <see cref="ModeHistory.Clear"/> allocate nothing.
+/// in one frame wins, and the dropped entry stays dropped. A full ring drops the oldest entry. The push comes
+/// before the window step of the same apply. The push, <see cref="ModeHistory.Back"/>, and
+/// <see cref="ModeHistory.Clear"/> allocate nothing.
 /// </para>
 /// <para>
 /// The allocation rule: a <c>Register</c> call allocates, so use it at build time.
@@ -139,7 +147,16 @@ public sealed class UiManager
     /// <summary>The message of a register call or a <see cref="SetMode(ReadOnlySpan{byte})"/> call during the diff.</summary>
     private const string ApplyingMessage = "A register call and a SetMode call must not run during the mode diff.";
 
-    /// <summary>One registered panel: its controller, the slot that holds its root now, and the slot of the next mode.</summary>
+    /// <summary>The message of a second window manager.</summary>
+    private const string SecondWindowManagerMessage =
+        "The UiManager already has a window manager. Create one WindowManager for each UiManager.";
+
+    /// <summary>The message of a panel of a mode that a window holds.</summary>
+    private const string WindowHoldsPanelMessage =
+        "A mode names a panel that a window holds. Put the panel in one window or in one mode slot.";
+
+    /// <summary>One registered panel: its controller, the slot that holds its root now, the slot of the next
+    /// mode, and the window flag.</summary>
     private struct PanelEntry
     {
         /// <summary>The controller of the panel.</summary>
@@ -150,6 +167,10 @@ public sealed class UiManager
 
         /// <summary>The slot of the next mode, or <see langword="null"/> when the next mode holds no panel.</summary>
         public SlotContainer? Next;
+
+        /// <summary><see langword="true"/> when a window holds the panel. <see cref="ClaimPanel"/> sets it once,
+        /// and no call clears it.</summary>
+        public bool InWindow;
     }
 
     /// <summary>One registered layout: its definition and the root that its factory built at register time.</summary>
@@ -223,6 +244,9 @@ public sealed class UiManager
 
     /// <summary><see langword="true"/> while <see cref="Apply"/> runs the diff. A register call, a <see cref="SetMode(ReadOnlySpan{byte})"/> call, and a back step then throw.</summary>
     private bool _applying;
+
+    /// <summary>The window manager of this manager, or <see langword="null"/> when none exists.</summary>
+    private WindowManager? _windows;
 
     /// <summary>
     /// Creates a manager that writes the before-update slot of a context.
@@ -409,16 +433,18 @@ public sealed class UiManager
     /// </para>
     /// <para>
     /// The check rule: each check comes before a change. A <see langword="null"/> definition, a name that the manager
-    /// holds, and a name of a layout, a slot, or a panel that the manager cannot resolve change nothing, so the game
-    /// can fix the definition and call <c>Register</c> again. A call during the mode diff throws.
+    /// holds, a name of a layout, a slot, or a panel that the manager cannot resolve, and a panel that a window holds
+    /// change nothing, so the game can fix the definition and call <c>Register</c> again. A call during the mode diff
+    /// throws.
     /// </para>
     /// <para>The call allocates. Use it at build time.</para>
     /// </remarks>
     /// <param name="mode">The definition of the mode. It must not be <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="mode"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// The manager holds a mode with the name of <paramref name="mode"/>, or it cannot resolve the layout name, a slot
-    /// name, or a panel name of <paramref name="mode"/>. The <see cref="ArgumentException.ParamName"/> is <c>mode</c>.
+    /// The manager holds a mode with the name of <paramref name="mode"/>, it cannot resolve the layout name, a slot
+    /// name, or a panel name of <paramref name="mode"/>, or a window holds a panel of <paramref name="mode"/>. The
+    /// <see cref="ArgumentException.ParamName"/> is <c>mode</c>.
     /// </exception>
     /// <exception cref="InvalidOperationException">The manager runs the mode diff. See the error rule in the remarks.</exception>
     public void Register(ModeDefinition mode)
@@ -461,6 +487,13 @@ public sealed class UiManager
                 if (panel < 0)
                 {
                     throw new ArgumentException(UnknownPanelMessage, nameof(mode));
+                }
+
+                // The panel rule: one panel sits in one window or in one mode slot. The mode stays unstored here,
+                // so a rejected call changes nothing.
+                if (_panels[panel].InWindow)
+                {
+                    throw new ArgumentException(WindowHoldsPanelMessage, nameof(mode));
                 }
 
                 placements[at] = new Placement { Panel = panel, Slot = slot, Index = i };
@@ -536,6 +569,76 @@ public sealed class UiManager
     internal bool IsApplying => _applying;
 
     /// <summary>
+    /// Stores the one window manager of this manager. The constructor of <see cref="WindowManager"/> calls it.
+    /// </summary>
+    /// <param name="windows">The window manager.</param>
+    /// <exception cref="InvalidOperationException">The manager already has a window manager.</exception>
+    internal void Attach(WindowManager windows)
+    {
+        if (_windows is not null)
+        {
+            throw new InvalidOperationException(SecondWindowManagerMessage);
+        }
+
+        _windows = windows;
+    }
+
+    /// <summary>Gets the controller of a panel.</summary>
+    /// <param name="panel">The index of the panel entry, from <see cref="FindPanel"/>.</param>
+    /// <returns>The controller.</returns>
+    internal PanelController GetPanel(int panel) => _panels[panel].Controller;
+
+    /// <summary>
+    /// Gets the index of the current mode. The value is -1 before the first mode. <see cref="WindowManager"/> reads
+    /// it for the window step and for the open of a window.
+    /// </summary>
+    internal int CurrentModeIndex => _current;
+
+    /// <summary>
+    /// Gets the window manager attached to this manager, or <see langword="null"/> when none is attached.
+    /// <see cref="DefinitionLoadResult.RegisterTo(UiManager)"/> reads it for the window check.
+    /// </summary>
+    internal WindowManager? Windows => _windows;
+
+    /// <summary>
+    /// Tells whether a registered mode holds the panel. <see cref="WindowManager.Register(WindowDefinition)"/> reads
+    /// it for the conflict check. The scan covers the registered modes only, so the value needs no mode to be current.
+    /// </summary>
+    /// <param name="panel">The index of the panel entry, from <see cref="FindPanel"/>.</param>
+    /// <returns><see langword="true"/> when a registered mode holds the panel.</returns>
+    internal bool IsPanelInMode(int panel)
+    {
+        for (int m = 0; m < _modeCount; m++)
+        {
+            Placement[] placements = _modes[m].Placements;
+            for (int i = 0; i < placements.Length; i++)
+            {
+                if (placements[i].Panel == panel)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Tells whether a window holds the panel. <see cref="WindowManager.Register(WindowDefinition)"/> reads it for
+    /// the conflict check.
+    /// </summary>
+    /// <param name="panel">The index of the panel entry, from <see cref="FindPanel"/>.</param>
+    /// <returns><see langword="true"/> when a window holds the panel.</returns>
+    internal bool IsPanelInWindow(int panel) => _panels[panel].InWindow;
+
+    /// <summary>
+    /// Marks the panel as held by a window, so no later mode and no second window can take it.
+    /// <see cref="WindowManager.Register(WindowDefinition)"/> calls it as its last change.
+    /// </summary>
+    /// <param name="panel">The index of the panel entry, from <see cref="FindPanel"/>.</param>
+    internal void ClaimPanel(int panel) => _panels[panel].InWindow = true;
+
+    /// <summary>
     /// Counts the panels of a mode over all its slots.
     /// </summary>
     /// <param name="mode">The definition of the mode.</param>
@@ -606,7 +709,7 @@ public sealed class UiManager
     /// <summary>Finds the index of a panel by name.</summary>
     /// <param name="name">The UTF-8 name of the panel.</param>
     /// <returns>The index of the panel entry, or -1.</returns>
-    private int FindPanel(ReadOnlySpan<byte> name)
+    internal int FindPanel(ReadOnlySpan<byte> name)
     {
         for (int i = 0; i < _panelCount; i++)
         {
@@ -620,9 +723,12 @@ public sealed class UiManager
     }
 
     /// <summary>Finds the index of a mode by name.</summary>
+    /// <remarks>
+    /// <see cref="WindowManager.Register(WindowDefinition)"/> resolves the mode names of a window with this call.
+    /// </remarks>
     /// <param name="name">The UTF-8 name of the mode.</param>
     /// <returns>The index of the mode entry, or -1.</returns>
-    private int FindMode(ReadOnlySpan<byte> name)
+    internal int FindMode(ReadOnlySpan<byte> name)
     {
         for (int i = 0; i < _modeCount; i++)
         {
@@ -649,7 +755,7 @@ public sealed class UiManager
 
     /// <summary>
     /// Applies the target: the same-mode return, the mark, the leave, the layout swap, the enter, the map switch,
-    /// and the history push.
+    /// the history push, and the window step.
     /// </summary>
     /// <remarks>
     /// The applying rule: the guard <see langword="true"/> covers the whole diff, so a
@@ -704,6 +810,7 @@ public sealed class UiManager
                 }
 
                 Context.AddRoot(_layouts[target.Layout].Root);
+                PlaceBelowWindows();
                 _shown = target.Layout;
             }
 
@@ -737,10 +844,33 @@ public sealed class UiManager
             _current = _target;
             _target = -1;
             _targetFromBack = false;
+
+            // 7. Window. The step hides and shows the open windows for the new mode. The equal target returns
+            // above, so the step runs only for a real change.
+            _windows?.ApplyMode(_current);
         }
         finally
         {
             _applying = false;
+        }
+    }
+
+    /// <summary>
+    /// Moves the last root, the layout root that the diff added, to the index of the window layer. The layer and each
+    /// root above it shift up by one. With no window manager, and with no layer in the context, the call changes
+    /// nothing.
+    /// </summary>
+    private void PlaceBelowWindows()
+    {
+        ReadOnlySpan<Element> roots = Context.Roots;
+        for (int i = 0; _windows is not null && i < roots.Length - 1; i++)
+        {
+            if (ReferenceEquals(roots[i], _windows.Layer))
+            {
+                // The code does not read the span after the move.
+                Context.MoveRoot(roots.Length - 1, i);
+                return;
+            }
         }
     }
 

@@ -12,22 +12,21 @@ namespace BrutalUi.Framework.Tests;
 /// </summary>
 public sealed partial class DefinitionErrorTests
 {
-    /// <summary>A <c>Panel</c> outside the namespace under a failed <c>Window</c> gives one <c>UnknownElement</c>
-    /// error, at the <c>Window</c>. The old order reported a second error at the child.</summary>
+    /// <summary>A <c>Panel</c> outside the namespace under a failed <c>Dialog</c> gives one <c>UnknownElement</c>
+    /// error, at the <c>Dialog</c>. The old order reported a second error at the child.</summary>
     [Fact]
     public void AChildOutsideTheNamespaceUnderAFailedElementGivesOneError()
     {
         const string Text = """
-            <ui:Definitions xmlns:ui="brutal-ui"><ui:Window><Panel /></ui:Window></ui:Definitions>
+            <ui:Definitions xmlns:ui="brutal-ui"><ui:Dialog><Panel /></ui:Dialog></ui:Definitions>
             """;
         IReadOnlyList<DefinitionError> errors = LoadErrors(CreateLoader(), Text);
 
         DefinitionError error = Assert.Single(errors);
         Assert.Equal(DefinitionErrorKind.UnknownElement, error.Kind);
-        AssertAt(error, Text, "ui:Window");
+        AssertAt(error, Text, "ui:Dialog");
         Assert.Equal(
-            "'Window' is not a definition. WindowDefinition comes in a later version. "
-                + "The definitions are Panel, Layout, and Mode.",
+            "'Dialog' is not a definition. The definitions are Panel, Layout, Mode, and Window.",
             error.Message);
     }
 

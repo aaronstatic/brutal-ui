@@ -176,6 +176,44 @@ public sealed class CustomTypeTests
         Assert.Contains("'Label'", error.Message);
     }
 
+    /// <summary>A game type with a content setter registers, puts its one child into the setter, and rejects a
+    /// second child with the second-child message.</summary>
+    [Fact]
+    public void ACustomTypeWithAContentSetterTakesOneChild()
+    {
+        TemplateLoader loader = new();
+        loader.Register(HolderInfo());
+
+        Element single = loader.Load(
+            """<ui:Holder xmlns:ui="brutal-ui"><ui:Label text="a" /></ui:Holder>"""u8, "holder.xml").GetRootOrThrow();
+        Holder holder = Assert.IsType<Holder>(single);
+        Assert.IsType<Label>(holder.Body);
+        Assert.Equal(0, holder.Children.Count);
+
+        string template = """
+            <ui:Holder xmlns:ui="brutal-ui">
+              <ui:Label text="a" />
+              <ui:Button text="b" />
+            </ui:Holder>
+            """;
+        TemplateLoadResult result = loader.Load(Bytes(template), "holder.xml");
+        Assert.Null(result.Root);
+        TemplateError error = Assert.Single(result.Errors);
+        Assert.Equal(TemplateErrorKind.UnexpectedChild, error.Kind);
+        AssertElement(error, template, "ui:Button");
+        Assert.Contains("is a second child of Holder", error.Message);
+    }
+
+    /// <summary>A leaf type with a content setter throws out of <see cref="TemplateLoader.Register"/>.</summary>
+    [Fact]
+    public void ALeafTypeWithAContentSetterFaults()
+    {
+        TemplateLoader loader = new();
+        ElementTypeInfo info = HolderInfo();
+        info.IsLeaf = true;
+        AssertFault(loader, info, "is a leaf and has SetContent");
+    }
+
     /// <summary>A custom element type for the tests: a gauge with a segment count and a level.</summary>
     private sealed class Gauge : Element
     {
@@ -191,6 +229,25 @@ public sealed class CustomTypeTests
 
         /// <summary>Gets or sets the level.</summary>
         public float Level { get; set; }
+    }
+
+    /// <summary>A custom element type with a content property: the loader writes its one child into <see cref="Body"/>.</summary>
+    private sealed class Holder : Element
+    {
+        /// <summary>Gets or sets the content root.</summary>
+        public Element? Body { get; set; }
+    }
+
+    /// <summary>Gives the table entry of the <c>Holder</c> type: no own row and a content setter.</summary>
+    /// <returns>The entry.</returns>
+    private static ElementTypeInfo HolderInfo()
+    {
+        return new ElementTypeInfo
+        {
+            Name = "Holder",
+            Create = static (ElementCreateArgs _) => new Holder(),
+            SetContent = static (Element element, Element content) => ((Holder)element).Body = content,
+        };
     }
 
     /// <summary>Registers the gauge type on one loader.</summary>

@@ -30,10 +30,12 @@ namespace BrutalUi.Core;
 /// <para>
 /// The press call: the drain calls the handler for a <see cref="UiEventType.PointerDown"/> entry with no target from
 /// the caller, only when the press hit no element. The routing gate also reads such a press as a game pointer: it
-/// gives <see langword="false"/> for <see cref="UiRoutingGate.PointerOverUi"/>. A press on an element never
-/// goes to the handler, also when no handler of the element stops it. A hit takes a press, as a stopped walk takes a
-/// key. The click focus rule runs first, so the press clears the focus before the handler call. Each button runs the
-/// rule. The call gets the button, the modifiers, and <see langword="false"/> for the repeat flag.
+/// gives <see langword="false"/> for <see cref="UiRoutingGate.PointerOverUi"/>. While
+/// <see cref="UiContext.InputScope"/> is active, the gate gives <see langword="true"/> instead. A press on an element
+/// never goes to the handler, also when no handler of the element stops it. A hit takes a press, as a stopped walk
+/// takes a key. The click focus rule runs first, so the press clears the focus before the handler call. While
+/// <see cref="UiContext.InputScope"/> is active, a press over no element keeps the focus. Each button runs the rule.
+/// The call gets the button, the modifiers, and <see langword="false"/> for the repeat flag.
 /// </para>
 /// <para>
 /// The slot rules: the handler gets no key up, no char, no pointer move, no release, no scroll, and no entry with a

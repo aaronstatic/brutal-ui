@@ -2,6 +2,7 @@
 // MIT License. See THIRD-PARTY-NOTICES.md at the repository root.
 
 using System;
+using Brutal.Numerics;
 
 namespace BrutalUi.Core;
 
@@ -17,6 +18,7 @@ internal static partial class LayoutEngine
     /// The method visits the children only, because the parent is the containing block of each absolute child (A12).
     /// It skips a hidden child. The containing block is the padding box of the element: the measured size less the
     /// border. Yoga then subtracts the offset of the parent from the containing block. That offset is 0 here.
+    /// A <see cref="WindowChrome"/> child then clamps its own position with <see cref="WindowChrome.Place"/>.
     /// </remarks>
     /// <param name="node">The element. Its measured size is final.</param>
     /// <param name="children">The children of the element.</param>
@@ -72,6 +74,20 @@ internal static partial class LayoutEngine
             if (LayoutMath.IsReverse(crossAxis))
             {
                 SetChildTrailingPosition(in layout, ref childLayout, crossAxis);
+            }
+
+            // Not in Yoga: a window clamps its shown place, so its title bar stays reachable. The window has its final
+            // size here, and X and Y are physical. Both margins resolve against the width of the containing block.
+            if (child is WindowChrome window)
+            {
+                window.Place(
+                    new float2(containingBlockWidth, containingBlockHeight),
+                    new float2(
+                        LayoutMath.LeadingBorder(in style, FlexDirection.Row),
+                        LayoutMath.LeadingBorder(in style, FlexDirection.Column)),
+                    new float2(
+                        LayoutMath.LeadingMargin(in childStyle, FlexDirection.Row, containingBlockWidth),
+                        LayoutMath.LeadingMargin(in childStyle, FlexDirection.Column, containingBlockWidth)));
             }
         }
     }

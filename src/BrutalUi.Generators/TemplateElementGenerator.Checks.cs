@@ -1,7 +1,7 @@
 // The rule checks of the generator, moved out of TemplateElementGenerator.cs and Members.cs so each file
 // stays under 400 lines (Risk 9). This file holds the attribute reads, the factory and constructor checks for
-// BRUTALUI0001 and BRUTALUI0004, the row-name checks for BRUTALUI0005, and the XML name check shared with
-// BRUTALUI0006.
+// BRUTALUI0001 and BRUTALUI0004, the row-name checks for BRUTALUI0005, and the XML name and content property
+// checks for BRUTALUI0006.
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -15,13 +15,18 @@ namespace BrutalUi.Generators;
 /// <summary>The rule checks of <see cref="TemplateElementGenerator"/>.</summary>
 public sealed partial class TemplateElementGenerator
 {
-    /// <summary>Reads the <c>IsLeaf</c> and <c>Target</c> named arguments of the attribute.</summary>
+    /// <summary>Reads the <c>IsLeaf</c>, <c>Target</c>, and <c>ContentProperty</c> named arguments of the
+    /// attribute.</summary>
     /// <param name="attribute">The attribute data.</param>
-    /// <returns>The leaf flag, and the target type of the declaration form or <see langword="null"/>.</returns>
-    private static (bool IsLeaf, INamedTypeSymbol? Target) ReadNamedArguments(AttributeData attribute)
+    /// <returns>
+    /// The leaf flag, the target type of the declaration form or <see langword="null"/>, and the content property
+    /// name or <see langword="null"/>.
+    /// </returns>
+    private static (bool IsLeaf, INamedTypeSymbol? Target, string? ContentProperty) ReadNamedArguments(AttributeData attribute)
     {
         bool isLeaf = false;
         INamedTypeSymbol? target = null;
+        string? contentProperty = null;
         foreach (KeyValuePair<string, TypedConstant> named in attribute.NamedArguments)
         {
             if (named.Key == "IsLeaf" && named.Value.Value is bool leaf)
@@ -32,9 +37,13 @@ public sealed partial class TemplateElementGenerator
             {
                 target = type;
             }
+            else if (named.Key == "ContentProperty" && named.Value.Value is string property)
+            {
+                contentProperty = property;
+            }
         }
 
-        return (isLeaf, target);
+        return (isLeaf, target, contentProperty);
     }
 
     /// <summary>Locates the name argument of the attribute, for BRUTALUI0002.</summary>
@@ -121,6 +130,81 @@ public sealed partial class TemplateElementGenerator
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Checks the <c>ContentProperty</c> of the attribute, and adds BRUTALUI0006 on the class name for each
+    /// fault: a leaf type with a content property, or a name that is no public settable property of type
+    /// <c>Element</c>. The check walks the base types, and it refuses a static property, an indexer, and an
+    /// <c>init</c> accessor.
+    /// </summary>
+    /// <param name="faults">The fault list to add to.</param>
+    /// <param name="classSymbol">The marked class.</param>
+    /// <param name="elementType">The element type that holds the property.</param>
+    /// <param name="isLeaf">The leaf flag of the attribute.</param>
+    /// <param name="contentProperty">The property name from the attribute, or <see langword="null"/> when absent.</param>
+    /// <param name="location">The location of the class name.</param>
+    /// <returns><see langword="true"/> when the type may take a content child.</returns>
+    private static bool CheckContentProperty(
+        ImmutableArray<DiagnosticInfo>.Builder faults,
+        INamedTypeSymbol classSymbol,
+        INamedTypeSymbol elementType,
+        bool isLeaf,
+        string? contentProperty,
+        LocationInfo? location)
+    {
+        if (contentProperty is null)
+        {
+            return true;
+        }
+
+        string name = classSymbol.ToDisplayString(MessageFormat);
+        if (isLeaf)
+        {
+            faults.Add(DiagnosticInfo.Create(
+                DiagnosticDescriptors.BadElementTypeId, location, name, "it is a leaf and has a ContentProperty"));
+            return false;
+        }
+
+        IPropertySymbol? property = FindContentProperty(elementType, contentProperty);
+        if (property is null
+            || property.IsStatic
+            || property.IsIndexer
+            || property.DeclaredAccessibility != Accessibility.Public
+            || property.SetMethod is null
+            || property.SetMethod.DeclaredAccessibility != Accessibility.Public
+            || IsInit(property)
+            || !IsCoreType(property.Type, ElementName))
+        {
+            faults.Add(DiagnosticInfo.Create(
+                DiagnosticDescriptors.BadElementTypeId,
+                location,
+                name,
+                $"the ContentProperty '{contentProperty}' is not a public settable property of type Element"));
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Finds the property with this name on the type or on a base type.</summary>
+    /// <param name="elementType">The element type to walk, up through its base types.</param>
+    /// <param name="name">The CLR property name from the attribute.</param>
+    /// <returns>The property, or <see langword="null"/> when no type in the chain holds one with this name.</returns>
+    private static IPropertySymbol? FindContentProperty(INamedTypeSymbol elementType, string name)
+    {
+        for (INamedTypeSymbol? type = elementType; type is not null; type = type.BaseType)
+        {
+            foreach (ISymbol member in type.GetMembers(name))
+            {
+                if (member is IPropertySymbol property && string.Equals(property.Name, name, StringComparison.Ordinal))
+                {
+                    return property;
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Checks one factory method against The Rules, and adds BRUTALUI0004 on the method name for each fault.</summary>

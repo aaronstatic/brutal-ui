@@ -1,8 +1,8 @@
 # Windows - Epic Overview
 
 **Epic:** windows
-**Status:** Planned
-**Last Updated:** 2026-12-22 06:14
+**Status:** Ready for Review
+**Last Updated:** 2026-12-23 12:12
 
 > **This file is the epic marker.** Its presence in `docs/features/windows/` tells every Beast Mode command that this folder is an **epic**, not a plain feature. Keep it present and keep the required sections below filled in. The master `docs/overview.md` tracks this epic as a **single row**. The per-feature detail lives **here**.
 
@@ -18,13 +18,13 @@ This epic gives a game movable windows above its panels. A player opens, drags, 
 
 | # | Feature | Status | Tasks | Description |
 |---|---------|--------|-------|-------------|
-| 1 | window-chrome | Planned | — | `WindowChrome` in Core: a title bar, a close button, a content area, and the title bar drag. |
-| 2 | window-resize | Planned | — | The drag of the edges and the corners, the minimum size, and the cursor shapes through `BrutalUi.Glfw`. |
-| 3 | window-definition | Planned | — | The `WindowDefinition` record and its XML form in `DefinitionLoader`. |
-| 4 | window-manager | Planned | — | `WindowManager`: open, close, toggle, the stack, the window layer above the panels, and the mode rule. |
-| 5 | modal-windows | Planned | — | The input blocker and the focus trap of a modal window. |
-| 6 | window-persistence | Planned | — | The text form of the positions, the sizes, and the open state. The game owns the file. |
-| 7 | window-sample | Planned | — | Windows in HelloPanel, the smoke line, and the allocation gate. |
+| 1 | window-chrome | Complete | 25/25 (100%) | `WindowChrome` in Core: a title bar, a close button, a content area, and the title bar drag. |
+| 2 | window-resize | Complete | 25/25 (100%) | The drag of the edges and the corners, the minimum size, and the cursor shapes through `BrutalUi.Glfw`. |
+| 3 | window-definition | Complete | 17/17 (100%) | The `WindowDefinition` record and its XML form in `DefinitionLoader`. |
+| 4 | window-manager | Complete | 21/21 (100%) | `WindowManager`: open, close, toggle, the stack, the window layer above the panels, and the mode rule. |
+| 5 | modal-windows | Complete | 17/17 (100%) | The input blocker and the focus trap of a modal window. |
+| 6 | window-persistence | Complete | 13/13 (100%) | The text form of the positions, the sizes, and the open state. The game owns the file. |
+| 7 | window-sample | Complete | 31/31 (100%) | Windows in HelloPanel, the smoke line, and the allocation gate. |
 
 > Reference any feature with the slash form `windows/<feature-name>`. `/update-epic` refreshes the task counts from each `tasks.md`.
 
@@ -55,7 +55,7 @@ The user confirmed this order in the plan interview (A2).
 
 - **Within the epic:** A `WindowDefinition` describes a window. `WindowManager` creates one `WindowChrome` for each record, puts the root of the content panel into it, and keeps the open windows in stack order. modal-windows adds a rule to the stack. window-persistence reads and writes the state that the manager holds.
 - **With other epics / features:** The manager runs beside `UiManager` on one `UiContext`. The content of a window comes from a `PanelController`. `CommandRegistry` opens and closes a window. `DefinitionLoader` reads the window XML. `GlfwUiInput` sets the cursor shape. The debugger window of Phase 4 and the item drag of Phase 6 build on this epic.
-- **Two constraints from the code:** `UiManager` owns the one `UiContext.OnBeforeUpdate` slot. A layout swap calls `UiContext.AddRoot`, which appends the new root, so it would cover a window layer that is an earlier root. window-manager must solve both.
+- **Two constraints from the code, both solved in window-manager:** `UiManager` owns the one `UiContext.OnBeforeUpdate` slot, so the window step runs as an internal call inside the `UiManager` mode diff instead of a second slot owner. A layout swap calls `UiContext.AddRoot`, which appends the new root, so `UiContext.MoveRoot` (new in Core) moves each new layout root below the window layer and the layer stays last.
 - **Key architectural decisions for the epic as a whole:** The chrome is a Core element and `IDragCapture` stays internal (Q5). Core requests a cursor shape and the GLFW adapter sets it (A8). Framework does no file IO (Q4). Each path of the frame loop allocates 0 bytes after warm-up. `epic-requirements.md` holds the full rules.
 
 ---
@@ -68,7 +68,7 @@ The user confirmed this order in the plan interview (A2).
 
 ## Master Overview Rollup
 
-- **Rollup status:** Planned (0/7 features)
+- **Rollup status:** Ready for Review (7/7 features complete, 149/149 tasks (100%))
 - **One-line summary for master:** Movable, resizable, and modal windows above the mode panels, from C# or XML records, with a saved position and size. Opens Phase 4.
 
 ---

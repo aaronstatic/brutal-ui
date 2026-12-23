@@ -23,8 +23,8 @@ namespace BrutalUi.Markup.Tests.Style;
 /// </remarks>
 public sealed class HelloPanelSheetTests
 {
-    /// <summary>The number of rules of the sheet after phase 1 of panels-and-modes/panel-sample.</summary>
-    private const int RuleCount = 33;
+    /// <summary>The number of rules of the sheet after phase 1 of windows/modal-windows.</summary>
+    private const int RuleCount = 40;
 
     /// <summary>The width of one byte of text in pixels, from the measurer of the tests.</summary>
     private const float ByteWidth = 8f;
@@ -110,9 +110,16 @@ public sealed class HelloPanelSheetTests
         "TextField:hover",
         "TextField:focus",
         ".hello-status > Label",
+        "WindowChrome",
+        ".window-title-bar",
+        ".window-title",
+        ".window-close",
+        ".window-content",
+        ".window-content > Label",
+        ".window-blocker",
     ];
 
-    /// <summary>The sheet parses with no error, holds 33 rules, and holds each selector text one time.</summary>
+    /// <summary>The sheet parses with no error, holds 40 rules, and holds each selector text one time.</summary>
     [Fact]
     public void TheSheetHoldsEachRule()
     {

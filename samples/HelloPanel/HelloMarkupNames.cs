@@ -3,7 +3,7 @@ using System;
 namespace HelloPanel;
 
 /// <summary>
-/// The shared names of the sample load flow: the two file names, the template name, the three factory names, the
+/// The shared names of the sample load flow: the two file names, the template name, the seven factory names, the
 /// action map name, the score binding key, and the four command keys. <see cref="HelloMarkup.Load"/> and the
 /// allocation gate scene <c>SampleMarkupAllocationScene.BuildScene</c> both read this type, so each name has one
 /// source across the sample and the test.
@@ -27,7 +27,7 @@ internal static class HelloMarkupNames
     /// <summary>The file name of the state panel template, read from <see cref="AppContext.BaseDirectory"/>.</summary>
     internal const string StateFileName = "HelloState.xml";
 
-    /// <summary>The file name of the six records, read from <see cref="AppContext.BaseDirectory"/>.</summary>
+    /// <summary>The file name of the fourteen records, read from <see cref="AppContext.BaseDirectory"/>.</summary>
     internal const string DefinitionsFileName = "HelloDefinitions.xml";
 
     /// <summary>The template name of the state panel text. It equals the file name.</summary>
@@ -41,6 +41,18 @@ internal static class HelloMarkupNames
 
     /// <summary>The factory name of the layout.</summary>
     internal const string LayoutFactoryName = "HelloModes.CreateLayout";
+
+    /// <summary>The factory name of the content panel of <c>hello.size</c>.</summary>
+    internal const string SizePanelFactoryName = "HelloWindow.CreateSizePanel";
+
+    /// <summary>The factory name of the content panel of <c>hello.notes</c>.</summary>
+    internal const string NotesPanelFactoryName = "HelloWindow.CreateNotesPanel";
+
+    /// <summary>The factory name of the content panel of <c>hello.dialog</c>.</summary>
+    internal const string DialogPanelFactoryName = "HelloWindow.CreateDialogPanel";
+
+    /// <summary>The factory name of the content panel of <c>hello.sure</c>.</summary>
+    internal const string SurePanelFactoryName = "HelloWindow.CreateSurePanel";
 
     /// <summary>The action map name of the state map.</summary>
     internal const string ActionsMapName = "hello.actions";

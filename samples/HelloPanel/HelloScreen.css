@@ -15,12 +15,17 @@
  * active rule sets the fill only. A focus rule sets the border color only. The
  * members are different, so the hover and the focus show at the same time.
  *
- * The sheet holds 33 rules. The three layout rules — .hello-slot-root, SlotContainer, and .hello-panel-root — sit at
+ * The sheet holds 40 rules. The three layout rules — .hello-slot-root, SlotContainer, and .hello-panel-root — sit at
  * the top. Button, Toggle, Slider, ScrollView, and TextField
  * have their own rules. The four widgets with no own size (Toggle, Slider,
  * ScrollView, and TextField) get their size here. A widget with no size takes
  * no space and catches no input. This part gives the size of the toggle, of
  * the slider, of the scroll view, and of the text field.
+ *
+ * The seven window rules close the sheet. The WindowChrome rule gives the size, the border, and the fill of the
+ * demo windows. The four class rules style the parts that the window constructor builds.
+ * The last rule dims the screen behind a modal window. The sheet reaches each window by the type WindowChrome.
+ * WindowManager gives its layer the class window-layer, and this sheet needs no rule for it.
  */
 
 :root {
@@ -280,4 +285,70 @@ TextField:focus {
     color: var(--text);
     font-size: 16px;
     margin: 0 0 0 12px;
+}
+
+/*
+ * The demo windows. The element sets its inline position and column direction. This rule gives
+ * the size, the border, and the fill. Right and Bottom are Auto inline, so a drag moves the window and sizes nothing.
+ */
+WindowChrome {
+    width: 320px;
+    height: 200px;
+    border-width: 2px;
+    border-radius: 8px;
+    background-color: var(--panel-fill);
+    border-color: var(--panel-border);
+}
+
+/* The title bar is a row with a visible fill. A press on it and a move drag the window. */
+.window-title-bar {
+    height: 24px;
+    align-items: center;
+    padding: 0 0 0 8px;
+    background-color: var(--panel-border);
+}
+
+/* The title takes the free width of the bar, so the close button sits at the end. A small window shrinks the
+   title and clips it, so the bar keeps its parts inside. */
+.window-title {
+    flex-grow: 1;
+    flex-shrink: 1;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 16px;
+}
+
+/* A small box for the close button. The Button type rule gives the fill, the border, and the text color. */
+.window-close {
+    width: 24px;
+    height: 18px;
+    padding: 0;
+    margin: 0 4px 0 0;
+    font-size: 12px;
+}
+
+/* The content area fills the rest of the window. A small window shrinks the area and clips it, so the window
+   keeps its parts inside. */
+.window-content {
+    flex-grow: 1;
+    flex-shrink: 1;
+    overflow: hidden;
+    padding: 12px;
+    background-color: var(--widget-fill);
+}
+
+/* The content label. The rule .hello-panel > Label does not apply, because the parent is the content area. */
+.window-content > Label {
+    color: var(--text);
+    font-size: 16px;
+}
+
+/*
+ * The blocker of a modal window. WindowManager builds one element with this class and places it directly below the
+ * modal window in the window layer, so it covers each panel and each window below. The manager sets the position, the
+ * size, the margin, and the display inline, so this rule gives the dim fill only. Do not set opacity here: an opacity
+ * of 0 makes the element pass presses, and the modal window then blocks nothing.
+ */
+.window-blocker {
+    background-color: #00000099;
 }

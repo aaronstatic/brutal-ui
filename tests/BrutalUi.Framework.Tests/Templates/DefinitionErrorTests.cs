@@ -153,27 +153,26 @@ public sealed partial class DefinitionErrorTests
         Assert.Empty(result.Modes);
     }
 
-    /// <summary><c>Window</c>, a misplaced <c>Slot</c>, a <c>PanelRef</c> under <c>Panel</c>, an element in another
+    /// <summary>A <c>Dialog</c>, a misplaced <c>Slot</c>, a <c>PanelRef</c> under <c>Panel</c>, an element in another
     /// namespace, and a root that is not <c>Definitions</c> each give <c>UnknownElement</c>.</summary>
     [Fact]
-    public void AWindowOrAnotherUnknownElementIsAnUnknownElementError()
+    public void AnUnknownElementIsAnUnknownElementError()
     {
         const string Text = """
             <ui:Definitions xmlns:ui="brutal-ui" xmlns:p="urn:other">
-            <ui:Window name="de.main" /><ui:Slot name="top" /><p:Thing />
+            <ui:Dialog name="de.main" /><ui:Slot name="top" /><p:Thing />
             </ui:Definitions>
             """;
         IReadOnlyList<DefinitionError> errors = LoadErrors(CreateLoader(), Text);
 
         Assert.Equal(3, errors.Count);
         Assert.Equal(DefinitionErrorKind.UnknownElement, errors[0].Kind);
-        AssertAt(errors[0], Text, "ui:Window");
+        AssertAt(errors[0], Text, "ui:Dialog");
         Assert.Equal(
-            "'Window' is not a definition. WindowDefinition comes in a later version. "
-                + "The definitions are Panel, Layout, and Mode.",
+            "'Dialog' is not a definition. The definitions are Panel, Layout, Mode, and Window.",
             errors[0].Message);
         Assert.Equal(DefinitionErrorKind.UnknownElement, errors[1].Kind);
-        Assert.Equal("'Slot' is not a definition. The definitions are Panel, Layout, and Mode.", errors[1].Message);
+        Assert.Equal("'Slot' is not a definition. The definitions are Panel, Layout, Mode, and Window.", errors[1].Message);
         Assert.Equal(DefinitionErrorKind.UnknownElement, errors[2].Kind);
         Assert.Equal("'p:Thing' is not in the namespace 'brutal-ui'. Add xmlns:ui=\"brutal-ui\" and write <ui:Thing>.", errors[2].Message);
 

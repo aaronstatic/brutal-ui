@@ -144,6 +144,10 @@ definitions.AddTemplate("HelloState.xml", stateText);               // copies th
 definitions.AddFactory("HelloModes.CreateWidgetPanel", modes.CreateWidgetPanel);
 definitions.AddFactory("HelloModes.CreateInfoPanel", modes.CreateInfoPanel);
 definitions.AddFactory("HelloModes.CreateLayout", modes.CreateLayout);
+definitions.AddFactory("HelloWindow.CreateSizePanel", HelloWindow.CreateSizePanel);
+definitions.AddFactory("HelloWindow.CreateNotesPanel", HelloWindow.CreateNotesPanel);
+definitions.AddFactory("HelloWindow.CreateDialogPanel", HelloWindow.CreateDialogPanel);
+definitions.AddFactory("HelloWindow.CreateSurePanel", HelloWindow.CreateSurePanel);
 definitions.AddActionMap("hello.actions", state.Map);
 
 DefinitionLoadResult result = definitions.Load(definitionsText, "HelloDefinitions.xml");
@@ -152,7 +156,7 @@ foreach (DefinitionError error in result.Errors)
     Console.Error.WriteLine(error.ToString());                      // one line per fault, exit 1
 }
 
-IReadOnlyList<PanelController> controllers = result.RegisterTo(manager);   // panels, then layouts, then modes
+IReadOnlyList<PanelController> controllers = result.RegisterTo(manager);   // panels, then layouts, then modes, then windows
 ```
 
 A game with its own `[TemplateElement]` types references `BrutalUi.Markup` and adds the generator analyzer line to its project, because the packed `BrutalUi.Framework` package excludes the Markup analyzers.
@@ -180,7 +184,7 @@ manager.Register(new ModeDefinition("gameplay"u8, "main"u8, [new ModePanel("top"
 manager.SetMode("gameplay"u8);
 ```
 
-The panel and layout records that `UiManager` holds are plain definitions; `samples/HelloPanel/HelloDefinitions.xml` names them, and `samples/HelloPanel/HelloModes.cs` holds the C# factories. The sample runs the full frame: widgets, a stylesheet, stores, an XML state panel, two modes, and a typed action map that moves a `Move` vector with W, A, S, D or the left stick.
+The panel and layout records that `UiManager` holds are plain definitions; `samples/HelloPanel/HelloDefinitions.xml` names them, and `samples/HelloPanel/HelloModes.cs` and `HelloWindow.cs` hold the seven C# factories. The sample runs the full frame: widgets, a stylesheet, stores, an XML state panel, two modes, and a typed action map that moves a `Move` vector with W, A, S, D or the left stick. The sample also shows two windows from `HelloDefinitions.xml` above the panels, because the two dialogs start closed. A `Window (F3)` button and the F3 key toggle `Demo Window`, and the sample keeps each window place, size, and open state in `HelloWindows.txt`.
 
 ### Typed actions
 
@@ -198,7 +202,7 @@ float2 move = map.ReadVector("Move"u8);
 
 ```
 src/        the six packages
-samples/    HelloPanel (widgets, a store, two modes, typed actions, an XML state panel) and WorldSpace (a panel on a quad)
+samples/    HelloPanel (widgets, a store, two modes, typed actions, an XML state panel, four windows) and WorldSpace (a panel on a quad)
 tests/      xUnit tests for each package, and the BenchmarkDotNet project with the allocation gate
 scripts/    the Linux and Windows test scripts
 docs/       the mission statement, the technical design, the feasibility study, and the feature plans

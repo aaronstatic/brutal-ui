@@ -82,7 +82,8 @@ internal sealed partial class DefinitionReader
     }
 
     /// <summary>Reports one <see cref="DefinitionErrorKind.DuplicateName"/> at the name attribute of each entry after
-    /// the first entry of its name. The kind word of the message is <c>panel</c>, <c>layout</c>, or <c>mode</c>.</summary>
+    /// the first entry of its name. The kind word of the message is <c>panel</c>, <c>layout</c>, <c>mode</c>, or
+    /// <c>window</c>.</summary>
     private void ReportDuplicates<TEntry>(
         List<TEntry> entries,
         Dictionary<string, int> names,

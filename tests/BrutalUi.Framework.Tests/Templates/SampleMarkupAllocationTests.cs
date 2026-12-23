@@ -16,8 +16,11 @@ namespace BrutalUi.Framework.Tests;
 /// <para>
 /// <see cref="BuildScene"/> follows the sample: it reads the linked <c>HelloState.xml</c>,
 /// <c>HelloDefinitions.xml</c>, and <c>HelloScreen.css</c> from <see cref="AppContext.BaseDirectory"/> and runs the
-/// load flow of <c>HelloMarkup.Load</c>. The three C# factories are test twins: a widget panel and an info panel
-/// with the panel classes and one label, and a layout with the shape of <c>HelloScreen.BuildLayout</c>. The
+/// load flow of <c>HelloMarkup.Load</c>. The seven C# factories are test twins: a widget panel and an info panel
+/// with the panel classes and one label, a layout with the shape of <c>HelloScreen.BuildLayout</c>, and four
+/// window content panels that match the fourteen records of <c>HelloDefinitions.xml</c>: two labels, a dialog
+/// with two buttons, and a dialog with one button. The scene creates a <c>WindowManager</c> before the register
+/// step and opens no window, so the counts stay. The
 /// layout root is not pickable and holds the slots <c>top</c> and <c>bottom</c>. The generated register method
 /// <c>RegisterBrutalUiFrameworkTestsElements</c> adds the linked <see cref="HelloRow"/> type.
 /// </para>
