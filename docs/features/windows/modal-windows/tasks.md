@@ -1,7 +1,7 @@
 # windows/modal-windows - Task Checklist
 
-**Last Updated:** 2026-12-22 18:44
-**Progress:** 6/17 tasks complete (35%)
+**Last Updated:** 2026-12-23
+**Progress:** 12/17 tasks complete (71%)
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`.
 
@@ -44,39 +44,39 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
-## Phase 2: The Focus Trap and the Gate (0/6 complete)
+## Phase 2: The Focus Trap and the Gate (6/6 complete)
 
 **Demo:** a person runs HelloPanel with `--window`, clicks `Click me`, and presses F4. `Keep` has the yellow border. Tab moves it to `Delete`, to the X button, and back to `Keep`, and no panel gets it. The person presses `Keep`. The dialog closes, and `Click me` has the yellow border again.
 **Needs:** Phase 1
 
 **Agent tier: ADVANCED**
 
-- [ ] **2.1 Add `InputScope` to `UiContext`**
+- [x] **2.1 Add `InputScope` to `UiContext`**
   - Description: Add `InputScope` and its private helpers to `src/BrutalUi.Core/Tree/UiContext.cs` by "The Input Scope", next to `FocusedElement`. Its remarks hold the active rule, the five places, the setter, and the owner rule: a `WindowManager` writes the member, so a game with modal windows does not. Correct the remarks of `FocusedElement`, `RoutingGate`, `SetFocus`, `FocusNext`, `FocusPrevious`, `FocusOnPress`, and `DropStaleFocus`, and the comments of `UiRoutingGate.cs` and of the `roots` parameter in `FocusWalk.cs`.
   - File(s): `src/BrutalUi.Core/Tree/UiContext.cs`, `src/BrutalUi.Core/Input/UiRoutingGate.cs`, `src/BrutalUi.Core/Input/FocusWalk.cs`
   - Estimate: 14 steps
 
-- [ ] **2.2 Write the input scope tests**
+- [x] **2.2 Write the input scope tests**
   - Description: Write `tests/BrutalUi.Core.Tests/Input/InputScopeTests.cs` on small trees. Tab and Shift+Tab wrap in the scope, start at its first and last element with no owner, take the scope itself when it is focusable, and clear with no candidate. `SetFocus` outside gives `false` and keeps the owner. A press outside, over nothing, and on an element of a root above keeps the owner, and that element still gets the press. A press inside on a plain element clears the owner, also with a focusable ancestor above the scope. The setter drops the owner, the hover, and `Active` outside, and keeps each one inside. The setter in the click of a button: one click, no `Active` bit, and a normal next click. The setter in a press and during a slider drag: no later value change, no click, and a chord for a second button. The stale rule for a hidden owner (the first shown element), a disabled owner (none), and a removed owner (none). The gate gives two `true` values with no pointer event and no owner, and `GameInput` is empty after the next `Update`, while the gamepad slot stays. A scope outside the tree, a scope that leaves, and `null` restrict nothing. A scope with a hidden ancestor gives no focus. A Tab walk in a scope allocates 0 bytes after warm-up.
   - File(s): `tests/BrutalUi.Core.Tests/Input/InputScopeTests.cs`
   - Estimate: 14 steps
 
-- [ ] **2.3 Set the scope and return the focus in `WindowManager`**
+- [x] **2.3 Set the scope and return the focus in `WindowManager`**
   - Description: Add `_baseFocus` and `SetTop` to `WindowManager.cs` by "The Focus", with the phase 3 parts left out: each new top gets `FocusFirst`. Add the focus rule, `HasModal` with the gate and the commands (Q3), and the remaining known limits to the class remarks. Correct the remark of `Open` that the call keeps the focus: this is true for a window that is not modal. The remarks tell the dialog author two things. The first focusable element of the content gets the focus, so put the safe button first, or call `SetFocus` after `Open` or in `OpenChanged` for another start. A widget is focusable, and a plain `Element` is not until the game sets `IsFocusable`.
   - File(s): `src/BrutalUi.Framework/Windows/WindowManager.cs`
   - Estimate: 7 steps
 
-- [ ] **2.4 Write the modal focus tests**
+- [x] **2.4 Write the modal focus tests**
   - Description: Write `ModalFocusTests.cs`. An open gives the focus to `First`, also for `closable = false`. With no focusable element in the content, the close button gets it, and with `closable = false` no element holds it after the second update. When a sheet hides `First`, a shown element of the window holds the focus after the second update. Enter right after the open clicks `First` and does not close the window. Tab and Shift+Tab stay in the window. `SetFocus` on `PlayButton` gives `false`. A press on the blocker keeps the focus. The close gives the focus back to `PlayButton`, and to no element when the button is disabled, removed, or was never focused. An open by a click, by an unhandled key, and by a call between two updates. An open that ends a slider drag in a panel. `SetFocus` in `OpenChanged` wins. A window that is not modal opens during a modal window and takes no focus. The gate and `GameInput` are closed while the window shows and open after the close and one update. A key that a `UiActionMap` maps still runs its command.
   - File(s): `tests/BrutalUi.Framework.Tests/Windows/ModalFocusTests.cs`
   - Estimate: 12 steps
 
-- [ ] **2.5 Add the two buttons to the sample dialog**
+- [x] **2.5 Add the two buttons to the sample dialog**
   - Description: In `HelloWindow.cs`, give the dialog content a row with the class `hello-row` and the buttons `Keep` and `Delete`. Each one uses `BindCommand` with `window.close.hello.dialog` and the registry of the `PanelContext`. Put the content root in the class `hello-status`, so the existing label rule applies and no new rule is needed.
   - File(s): `samples/HelloPanel/HelloWindow.cs`
   - Estimate: 4 steps
 
-- [ ] **2.6 Extend the runbooks and the design doc**
+- [x] **2.6 Extend the runbooks and the design doc**
   - Description: Extend the F4 step of the two runbooks with the Tab walk and the return of the focus. In `docs/technical-design.md`: `InputScope` in the `UiContext` block and in "The keyboard step of the drain" (section 5), the gate rule in item 8 of section 9, and the focus rule in "Window manager" (section 10).
   - File(s): `docs/testing-linux.md`, `docs/testing-windows.md`, `docs/technical-design.md`
   - Estimate: 5 steps

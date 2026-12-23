@@ -1,8 +1,8 @@
 # windows/modal-windows - Context & Decisions
 
-**Last Updated:** 2026-12-22 18:53
-**Current Phase:** Phase 1 - One Modal Window over a Blocker
-**Status:** ✅ Phase 1 done (group 1: tasks 1.1 to 1.4, group 2: tasks 1.5 and 1.6, fix 1: the 152-byte warm-up prime)
+**Last Updated:** 2026-12-23
+**Current Phase:** Phase 2 - The Focus Trap and the Gate
+**Status:** ✅ Phase 2 built (group 1: tasks 2.1 and 2.2, group 2: tasks 2.3 to 2.6). The verify tab runs the check.
 
 ---
 
@@ -18,8 +18,12 @@
   `--window` run. The F4 demo now prints `bytes after warm-up: Update and Draw 0` and exits 0. See Decision 7.
 - Phase 1 check: PASS, Demo PASS
 
+- ✅ Phase 2: `UiContext.InputScope`, the focus of the modal window in `WindowManager`, and the `Keep` and `Delete`
+  buttons. Suite total 3751, failed 0, skipped 4.
+- Phase 2 check: the builder gate and demo passed. The verify tab gives the result (`phase-2-verify.md`).
+
 **What's Next:**
-- 📋 Phase 2 (task 2.1): `InputScope` in `UiContext`. The F4 dialog gains the `Keep` and `Delete` buttons in task 2.5.
+- 📋 Phase 3 (task 3.1): the focus of each stacked dialog.
 - 📋 A person runs the F4 demo of the phase: `docs/testing-linux.md` item 17 and `docs/testing-windows.md` item 24.
 
 **Blockers:**
@@ -47,6 +51,11 @@
   `/tmp/opencode/mm-fix1/`): `f4cycle` with 2 opens and 2 closes prints `Update and Draw 0`, exit 0; `full` prints
   `Update and Draw 0`, exit 0, with every behavior check; the `--frames 120` control prints `Update and Draw 0`,
   exit 0.
+
+- Measured after phase 2 group 1, on 2026-12-23 01:17: build 0 warnings, 0 errors. Total 3724, failed 0, succeeded
+  3720, skipped 4. `InputScopeTests` adds 27 cases.
+- Measured after phase 2 group 2, on 2026-12-23 01:25: build 0 warnings, 0 errors. Total 3751, failed 0, succeeded 3747,
+  skipped 4. `ModalFocusTests` adds 27 cases.
 
 ---
 
@@ -133,9 +142,31 @@ children in the no-modal case, against Decision 3.
 **Impact:** A `--window` run shows the dialog for one frame at startup. The prime needs `WarmUpFrames >= 2`. A run
 without `--window` builds no manager and primes nothing. Phase 3 task 3.3 still owns the framework-side 0-byte gate.
 
+### Decision 8: `InputScope` stays a filter on the stored states
+**Date:** 2026-12-23
+**Decision:** `UiContext.ActiveScope` reads the tree at each use and stores no flag. `FocusNext` and `FocusPrevious`
+share the private `MoveFocus`. The setter clears states only for a scope that is in the roots.
+**Rationale:** A scope that leaves the tree then restricts nothing, with no hook in the tree code.
+**Impact:** Blast radius: the focus paths, the gate, and `GameInput`. With no scope, each path keeps its old result.
+`WindowManager` must add the chrome to the layer before it sets the scope. A scope that comes back with no new set
+clears an outside owner at the next drain only.
+
 ---
 
 ## Gotchas & Learnings
+
+- **A key that closes a dialog can reach the game in the same update.** The drain reads the gate at its end. When Enter
+  on `Keep` closes the dialog and the focus returns to no element, `GameInput.Keys` holds Enter as pressed in that
+  update. When the focus returns to an element, the gate stays closed. A click does not leak, because the hit stays
+  until the next drain. The remarks of `InputScope` state this limit. The person can decide if it needs a rule.
+- `SetTop` runs after the children of the layer are in place, because the setter of `InputScope` clears nothing for a
+  scope that is not in the roots. It reads `FocusedElement` before the set.
+- In phase 2, each new top window gets `FocusFirst`, also a lower dialog that returns after a stacked close or after a
+  mode change. Its own focus comes back in task 3.1.
+- An agent can run the sample on Xvfb with a screen of 1280 x 1024. With a screen of 1400 x 1024, the screenshots of
+  the driver were black. The cause is not known. The sample itself rendered.
+- No widget needs a release to end a drag. `WindowTitleBar` and `ScrollView` write a new anchor at each press, and
+  `WindowResizeGrip` clears its anchor when `Active` goes off. The setter is thus safe for each drag.
 
 - "Known Limits" and "Facts for the Builder" in `implementation.md` hold the known traps.
 - `UiContext.HitTest` is `internal`, so a Framework test cannot read the hit. It proves the block through effects: no `OnUnhandledInput` call, no `Clicked`, no `Hover` below, and `Hover` on the blocker.
@@ -162,10 +193,34 @@ without `--window` builds no manager and primes nothing. Phase 3 task 3.3 still 
 ## Needs Human Verification
 
 - [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --window` and presses F4. A modal window opens over a dimmed screen. A click on the panels or on the other windows does nothing. The X button closes the modal window, and the clicks work again. An agent proved each step on a private Xvfb with XTEST input and script-read screenshots (round 2, `/tmp/opencode/mm-verify-p1/`); a `--window` run also shows the dialog for one frame at startup, which is the warm-up prime of Decision 7. `docs/testing-linux.md` item 17 and `docs/testing-windows.md` item 24 hold the person steps. No person has done the check.
+- [ ] Phase 2 demo: a person runs HelloPanel with `--window`, clicks `Click me`, and presses F4. `Keep` has the yellow border. Tab moves it to `Delete`, to the X button, and back to `Keep`, and no panel gets it. The person presses `Keep`. The dialog closes, and `Click me` has the yellow border again.
 
 ---
 
 ## Session Notes
+
+### 2026-12-23 01:25 (phase 2, group 2)
+- Task 2.3: `_baseFocus`, `SetTop`, and `FocusFirst` in `WindowManager.cs`. `Arrange` ends with `SetTop`. The class
+  remarks gained the focus rule, the first focus, the gate rule, and three limits. Blast radius: `Open`, `Close`, a raise,
+  and the mode step reach `SetTop` through `Arrange`. With no modal window, `SetTop` returns at once.
+- Task 2.4: `ModalFocusTests` with 27 cases. Seven planted faults in `SetTop` and `FocusFirst` each failed at least one
+  test. `cmp` found no difference after the restore.
+- Task 2.5: the dialog of HelloPanel has the label `Delete the demo note?` and the buttons `Keep` and `Delete`. The sheet
+  and `Program.cs` did not change, because the warm-up prime of Decision 7 covers the new path.
+- Task 2.6: the two runbooks and sections 5, 9, and 10 of `docs/technical-design.md`.
+- Demo on a private Xvfb with XTEST input: `Click me`, F4, three Tab keys, Shift+Tab, a press on the blocker, Enter on
+  `Keep`, a click on `Delete`, and a click on `Keep`. The yellow border moved as the plan states, and it came back to
+  `Click me` after each close. The sample printed `Update and Draw 0` and exited 0.
+- No native dependency. No existing test file changed.
+
+### 2026-12-23 01:17 (phase 2, group 1)
+- Task 2.1: `InputScope`, `ActiveScope`, `IsInScope`, `IsInSubtree`, `FindInScope`, and `MoveFocus` in `UiContext.cs`,
+  with the remarks. The remarks of `PointerHit`, `ActiveElement`, `PushEvent(PointerEvent)`, `DrainEvents`, and
+  `RoutePointer` also changed, because the scope made them wrong. `UiRoutingGate.cs` and `FocusWalk.cs` have comment
+  changes only.
+- Task 2.2: `InputScopeTests` with 27 cases. Seven planted faults in `UiContext.cs` each failed at least one test. The
+  file was restored after each one.
+- No native dependency. No existing test file changed.
 
 ### 2026-12-22 18:53 (phase 1, verify)
 - Round 1 (`phase-1-verify.md`): FAIL, Demo FAIL. Gate green (build 0/0; suite 3697, failed 0, skipped 4; solo

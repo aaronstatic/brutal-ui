@@ -177,6 +177,12 @@ public sealed class UiContext
     private Element? _focusOwner;
 
     /// <summary>
+    /// The value of <see cref="InputScope"/>. It can be an element that is not in the roots. Read
+    /// <see cref="ActiveScope"/> to apply the scope.
+    /// </summary>
+    private Element? _inputScope;
+
+    /// <summary>
     /// The buttons that are down. The bit <c>1 &lt;&lt; (int)button</c> is set from the press to the release of a
     /// button.
     /// </summary>
@@ -941,9 +947,10 @@ public sealed class UiContext
     /// </summary>
     /// <remarks>
     /// <see cref="RoutingGate"/> reads this member (A6). The value follows the pointer events only. An entry with a
-    /// target from the caller does not change it. The value changes only during a drain: a pointer entry with no
-    /// target sets it, and the start of a drain sets it to <see langword="null"/> when the element left the roots
-    /// (Decision 10). A layout change under a still pointer waits for the next pointer event.
+    /// target from the caller does not change it. A pointer entry with no target sets it. The start of a drain sets it
+    /// to <see langword="null"/> when the element left the roots (Decision 10), and a set of <see cref="InputScope"/>
+    /// does so when the element is outside the new scope. A layout change under a still pointer waits for the next
+    /// pointer event.
     /// </remarks>
     internal Element? PointerHit => _pointerHit;
 
@@ -966,7 +973,8 @@ public sealed class UiContext
     /// press set no state or the last button went up.
     /// </summary>
     /// <remarks>
-    /// Only the tests of <c>BrutalUi.Core.Tests</c> read this member. The value changes only during a drain.
+    /// Only the tests of <c>BrutalUi.Core.Tests</c> read this member. The value changes during a drain, and a set of
+    /// <see cref="InputScope"/> clears it when the element is outside the new scope.
     /// A <see cref="UiEventType.PointerUp"/> handler of the last button reads the pressed element here, because the
     /// drain clears the value after the walk of the release (Decision 2 of button-and-toggle). This amends Decision 9
     /// of pointer-routing for the release only.
@@ -1032,10 +1040,15 @@ public sealed class UiContext
     /// walks to this element at the drain. A Tab key down with no target moves the value after its walk.
     /// </para>
     /// <para>
+    /// The scope rule: while <see cref="InputScope"/> is active, only the scope and its descendants can become the
+    /// value. A set of the scope clears an owner outside it.
+    /// </para>
+    /// <para>
     /// The click focus: a <see cref="UiEventType.PointerDown"/> with no target sets this value at the drain, before
     /// its walk. The value becomes the hit element or its nearest ancestor with <see cref="Element.IsFocusable"/>. A
     /// press on no such element, or over no element, sets it to <see langword="null"/>. A press with a target from the
-    /// caller does not change it.
+    /// caller does not change it. While <see cref="InputScope"/> is active, a press outside the scope or over no element
+    /// does not change it, and the search for an ancestor ends at the scope.
     /// </para>
     /// <para>
     /// The stale focus rule: at the start of each drain, the value becomes <see langword="null"/> when the owner is not
@@ -1043,7 +1056,8 @@ public sealed class UiContext
     /// (<see cref="Display.None"/> or an opacity product of 0 or less on the owner or an ancestor). The style of the
     /// last <see cref="Update(float)"/> decides. Between two drains, the value can hold an owner that turned stale.
     /// A handler that disables the owner or clears <see cref="Element.IsFocusable"/> drops the owner at the next key
-    /// or char entry of the same drain.
+    /// or char entry of the same drain. While <see cref="InputScope"/> is active, an owner outside the scope also
+    /// clears, and a hidden owner in the scope passes the focus to the first shown element of the scope that accepts it.
     /// </para>
     /// <para>
     /// The repair rule: code can clear <see cref="PseudoStates.Focus"/> on the owner through
@@ -1053,6 +1067,104 @@ public sealed class UiContext
     /// </para>
     /// </remarks>
     public Element? FocusedElement => _focusOwner;
+
+    /// <summary>
+    /// Gets or sets the element that keeps the keyboard focus inside its subtree, or <see langword="null"/> for no
+    /// scope. While the scope is active, <see cref="RoutingGate"/> also holds the pointer and the keyboard for the UI.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The owner rule: the <c>WindowManager</c> of <c>BrutalUi.Framework</c> writes this member for its modal windows. A
+    /// game with modal windows does not write it, because the manager replaces the value. A game with no window manager
+    /// can write it for its own dialog.
+    /// </para>
+    /// <para>
+    /// The active rule: the scope is active while the value is not <see langword="null"/> and the element is in the
+    /// roots of this context. A scope that left the roots, or that belongs to another context, restricts nothing. It is
+    /// active again when the element comes back. The scope itself counts as inside.
+    /// </para>
+    /// <para>An active scope changes five places:</para>
+    /// <list type="bullet">
+    /// <item><description>
+    /// <see cref="FocusNext"/>, <see cref="FocusPrevious"/>, and thus the Tab key search the scope only, and they wrap
+    /// in it. A scope with no element that accepts the focus clears the owner. A hidden ancestor of the scope hides each
+    /// element of it.
+    /// </description></item>
+    /// <item><description>
+    /// <see cref="SetFocus(Element)"/> gives <see langword="false"/> for an element outside the scope, and another owner
+    /// stays.
+    /// </description></item>
+    /// <item><description>
+    /// The click focus: a press outside the scope or over no element keeps the owner. For a press inside, the search for
+    /// a focusable ancestor ends at the scope.
+    /// </description></item>
+    /// <item><description>
+    /// The stale focus rule at the start of a drain: an owner outside the scope clears. An owner in the scope that the
+    /// style hides passes the focus to the first shown element of the scope that accepts it. A disabled or removed
+    /// owner clears.
+    /// </description></item>
+    /// <item><description>
+    /// <see cref="RoutingGate"/> gives two <see langword="true"/> values, also with no pointer event and no owner. The
+    /// pointer part and the key part of <see cref="GameInput"/> are thus empty after the next
+    /// <see cref="Update(float)"/>.
+    /// </description></item>
+    /// </list>
+    /// <para>
+    /// The scope does not change the hit test. An element outside the scope still gets a press, a move, and a scroll, and
+    /// <see cref="OnUnhandledInput"/> still runs. Put an element below the scope to stop the pointer, as the window
+    /// manager does.
+    /// </para>
+    /// <para>
+    /// The setter: an equal value changes nothing. When the new scope is active, the setter clears each state of this
+    /// context outside it: the focus owner, <see cref="PseudoStates.Hover"/>, and <see cref="PseudoStates.Active"/>. A
+    /// press or a drag outside the scope thus ends: its later moves drag nothing, and its release gives no click. A state
+    /// inside the scope stays. The value <see langword="null"/> clears nothing. Add the element to the tree before the
+    /// set, because the setter clears nothing for a scope that is not active.
+    /// </para>
+    /// <para>
+    /// The set works at once, also outside a drain and from an event handler. It allocates nothing. The context keeps a
+    /// reference to the element until the next set.
+    /// </para>
+    /// <para>
+    /// Limit: <see cref="GameInput"/> follows the gate at the end of the drain. When a key handler ends the scope and no
+    /// element holds the focus after that, the game view of the same <see cref="Update(float)"/> holds that key.
+    /// </para>
+    /// </remarks>
+    public Element? InputScope
+    {
+        get => _inputScope;
+        set
+        {
+            if (ReferenceEquals(_inputScope, value))
+            {
+                return;
+            }
+
+            _inputScope = value;
+            if (ActiveScope is not { } scope)
+            {
+                return;
+            }
+
+            if (_focusOwner is { } owner && !IsInSubtree(owner, scope))
+            {
+                SetFocusOwner(null);
+            }
+
+            if (_pointerHit is { } hovered && !IsInSubtree(hovered, scope))
+            {
+                SetHover(null);
+            }
+
+            // The set can run in the walk of a press or of a release. Keep the button mask and the pending release: the
+            // release of the drain then clears its bit and finds no stored element, so it gives no click.
+            if (_activeElement is { } active && !IsInSubtree(active, scope))
+            {
+                _activeElement = null;
+                active.States &= ~PseudoStates.Active;
+            }
+        }
+    }
 
     /// <summary>
     /// Gets the routing gate: the two values that tell the game when the UI owns the pointer or the keyboard. Read it
@@ -1065,20 +1177,27 @@ public sealed class UiContext
     /// the element with <see cref="PseudoStates.Hover"/>. <see cref="UiRoutingGate.KeyboardFocusInUi"/> comes from
     /// <see cref="FocusedElement"/>. The value changes during
     /// a drain, at <see cref="SetFocus(Element)"/>, <see cref="ClearFocus"/>, <see cref="FocusNext"/>, and
-    /// <see cref="FocusPrevious"/>, and at the stale rules of the next <see cref="Update(float)"/>.
+    /// <see cref="FocusPrevious"/>, at a set of <see cref="InputScope"/>, and at the stale rules of the next
+    /// <see cref="Update(float)"/>.
     /// </para>
     /// <para>
-    /// The pointer value follows the pointer events only. A layout change under a still pointer, for example a panel
-    /// that closes, keeps the value until the next pointer event or the next stale rule. A press, a release, a move,
-    /// and a scroll each hit-test again before the game reads the gate. An entry with a target from the caller
-    /// changes no value.
+    /// The scope rule: while <see cref="InputScope"/> is active, both values are <see langword="true"/>, also with no
+    /// hit and no focus owner.
+    /// </para>
+    /// <para>
+    /// With no active scope, the pointer value follows the pointer events only. A layout change under a still pointer,
+    /// for example a panel that closes, keeps the value until the next pointer event or the next stale rule. A press, a
+    /// release, a move, and a scroll each hit-test again before the game reads the gate. An entry with a target from the
+    /// caller changes no value.
     /// </para>
     /// <para>
     /// The read allocates nothing. <see cref="GameInput"/> applies this value at the end of the drain (A4 of
     /// input-state).
     /// </para>
     /// </remarks>
-    public UiRoutingGate RoutingGate => new(_pointerHit is not null, _focusOwner is not null);
+    public UiRoutingGate RoutingGate => ActiveScope is not null
+        ? new(true, true)
+        : new(_pointerHit is not null, _focusOwner is not null);
 
     /// <summary>
     /// Gets the cursor shape that the UI wants for the pointer. Read it after <see cref="Update(float)"/> and pass it
@@ -1229,6 +1348,10 @@ public sealed class UiContext
     /// that shows or hides the element counts for this call after the next update.
     /// </para>
     /// <para>
+    /// While <see cref="InputScope"/> is active, the call also returns <see langword="false"/> for an element that is not
+    /// the scope and not a descendant of it.
+    /// </para>
+    /// <para>
     /// A failed call for another element changes nothing. A failed call for the current owner clears the focus, so
     /// no element holds it after the call. A call for the current owner that passes the checks returns
     /// <see langword="true"/>. It sets <see cref="PseudoStates.Focus"/> again when code cleared the bit through
@@ -1251,7 +1374,10 @@ public sealed class UiContext
     {
         ArgumentNullException.ThrowIfNull(element);
 
-        if (!element.AcceptsFocus || !IsInRootTree(element) || !FocusWalk.IsShown(element))
+        if (!element.AcceptsFocus
+            || !IsInRootTree(element)
+            || !IsInScope(element)
+            || !FocusWalk.IsShown(element))
         {
             // A failed call on the owner clears the focus, so the result and the state agree (CR-4).
             if (ReferenceEquals(element, _focusOwner))
@@ -1296,6 +1422,11 @@ public sealed class UiContext
     /// element that accepts the focus, the owner clears.
     /// </para>
     /// <para>
+    /// While <see cref="InputScope"/> is active, the search sees the scope and its descendants only. The first and the
+    /// last element are then those of the scope, and the focus wraps in the scope. When the scope or an ancestor of it
+    /// is hidden, the owner clears.
+    /// </para>
+    /// <para>
     /// The call changes the owner and <see cref="PseudoStates.Focus"/> at once, with no queue (Decision 12). This is
     /// also true outside a drain and from an event handler. The call allocates nothing after warm-up. A tree deeper
     /// than the frame stack grows the stack one time.
@@ -1303,7 +1434,7 @@ public sealed class UiContext
     /// </remarks>
     public void FocusNext()
     {
-        SetFocusOwner(FocusWalk.Find(_roots.AsSpan(), _focusOwner, false, ref _focusStack));
+        MoveFocus(backward: false);
     }
 
     /// <summary>
@@ -1317,12 +1448,24 @@ public sealed class UiContext
     /// <para>
     /// The rules of <see cref="FocusNext"/> apply in the reverse direction. Before the first element, the focus wraps
     /// to the last element. With no owner, or with an owner that the search does not see, the focus goes to the last
-    /// element. With no element that accepts the focus, the owner clears.
+    /// element. With no element that accepts the focus, the owner clears. While <see cref="InputScope"/> is active, the
+    /// search sees the scope and its descendants only.
     /// </para>
     /// </remarks>
     public void FocusPrevious()
     {
-        SetFocusOwner(FocusWalk.Find(_roots.AsSpan(), _focusOwner, true, ref _focusStack));
+        MoveFocus(backward: true);
+    }
+
+    /// <summary>
+    /// Moves the keyboard focus one step in tree order: in the active scope, or in all roots with no active scope.
+    /// </summary>
+    /// <param name="backward"><see langword="true"/> for Shift+Tab, <see langword="false"/> for Tab.</param>
+    private void MoveFocus(bool backward)
+    {
+        SetFocusOwner(ActiveScope is { } scope
+            ? FindInScope(scope, _focusOwner, backward)
+            : FocusWalk.Find(_roots.AsSpan(), _focusOwner, backward, ref _focusStack));
     }
 
     /// <summary>
@@ -1366,8 +1509,9 @@ public sealed class UiContext
     /// <para>
     /// A <see cref="UiEventType.PointerDown"/> with no target also moves the keyboard focus at the drain, before its
     /// walk: to the hit element, or to its nearest ancestor with <see cref="Element.IsFocusable"/>. A press on no such
-    /// element, or over no element, clears the focus (Decision 4 of keyboard-focus). Each button runs this rule. A
-    /// press over no element then goes to <see cref="OnUnhandledInput"/>, after the focus clears.
+    /// element, or over no element, clears the focus (Decision 4 of keyboard-focus). Each button runs this rule. While
+    /// <see cref="InputScope"/> is active, a press outside the scope or over no element keeps the focus. A press over no
+    /// element goes to <see cref="OnUnhandledInput"/> after this step.
     /// </para>
     /// <para>
     /// A target from the caller skips the hit test, the states, the click focus, and the store of the hit
@@ -1664,6 +1808,12 @@ public sealed class UiContext
     /// later key or char entry of the same drain.
     /// </para>
     /// <para>
+    /// The scope rule: while <see cref="InputScope"/> is active, the click focus, the Tab move, and the stale focus rule
+    /// give the focus to the scope and its descendants only. A press outside the scope or over no element keeps the
+    /// focus. A hidden owner in the scope passes the focus to the first shown element of the scope that accepts it. The
+    /// targets of the pointer entries do not change.
+    /// </para>
+    /// <para>
     /// The Tab rule (Decision 5 of keyboard-focus): a <see cref="UiEventType.KeyDown"/> entry with no target and the
     /// key <c>TabKey</c> (the GLFW Tab key) first walks to the focus owner. After the walk, the method calls
     /// <see cref="FocusPrevious"/> when <see cref="UiModifiers.Shift"/> is down and <see cref="FocusNext"/> otherwise.
@@ -1685,7 +1835,8 @@ public sealed class UiContext
     /// <see cref="UiEventType.PointerDown"/> entry with no target from the caller when the press hit no element. The
     /// call gets the button as its GLFW value, the modifiers, and <see langword="false"/> for the repeat flag. A press
     /// on an element never reaches the slot, also when no handler stops it: a hit takes a press, as a stopped walk
-    /// takes a key. The click focus rule runs in the target step, so the press clears the focus before the call. A key
+    /// takes a key. The click focus rule runs in the target step, so the press clears the focus before the call, and it
+    /// keeps the focus while <see cref="InputScope"/> is active. A key
     /// up, a char, a pointer move, a release, a scroll, and an entry with a target from the caller never reach the
     /// slot. An exception of the slot stops the drain, as an exception of a handler does. A null slot skips the step.
     /// </para>
@@ -1980,13 +2131,20 @@ public sealed class UiContext
     /// <see cref="SetFocus(Element)"/> checks the same rule.
     /// </para>
     /// <para>
+    /// The scope rule: while <see cref="InputScope"/> is active, an owner outside the scope clears. An owner in the scope
+    /// that accepts the focus, but that the style hides, passes the focus to the first shown element of the scope that
+    /// accepts it. A dialog gets its first focus before its first style pass, so a sheet can hide that owner. A disabled
+    /// owner and a removed owner clear, as with no scope.
+    /// </para>
+    /// <para>
     /// The repair rule: when the owner stays, the method sets <see cref="PseudoStates.Focus"/> on it again. Code can
     /// clear the bit through <see cref="Element.States"/>. The <see cref="Element.States"/> setter returns at once for
     /// an equal value, so the repair marks nothing when the bit is set already.
     /// </para>
     /// <para>
-    /// The method costs two parent walks at most and allocates nothing. It creates no delegate, no closure, and no
-    /// boxed value. With no owner, it does nothing.
+    /// With no scope, the method costs two parent walks at most. A scope adds two parent walks, and a hidden owner in the
+    /// scope adds one search of the scope. The method creates no delegate, no closure, and no boxed value, and only the
+    /// frame stack of the search can grow in a deep tree. With no owner, the method does nothing.
     /// </para>
     /// <para>
     /// Limit: the state is a bit on the element. When the owner is in the roots of another context, that context can
@@ -2007,9 +2165,15 @@ public sealed class UiContext
             return;
         }
 
-        if (!owner.AcceptsFocus || !IsInRootTree(owner) || !FocusWalk.IsShown(owner))
+        Element? scope = ActiveScope;
+        if (!owner.AcceptsFocus || !IsInRootTree(owner) || (scope is not null && !IsInSubtree(owner, scope)))
         {
             SetFocusOwner(null);
+        }
+        else if (!FocusWalk.IsShown(owner))
+        {
+            // A scope passes the focus of a hidden owner on, so a dialog does not lose its first focus.
+            SetFocusOwner(scope is null ? null : FindInScope(scope, null, backward: false));
         }
         else
         {
@@ -2034,6 +2198,59 @@ public sealed class UiContext
 
         return top.IsRoot && _roots.IndexOf(top) >= 0;
     }
+
+    /// <summary>
+    /// Gets the value of <see cref="InputScope"/> while it is in the roots of this context. Else
+    /// <see langword="null"/>: there is no scope, or the scope left the tree and restricts nothing.
+    /// </summary>
+    private Element? ActiveScope => _inputScope is { } scope && IsInRootTree(scope) ? scope : null;
+
+    /// <summary>Finds out whether the scope rule lets an element take the keyboard focus.</summary>
+    /// <param name="element">The element.</param>
+    /// <returns>
+    /// <see langword="true"/> when no scope is active, or when the element is the active scope or a descendant of it.
+    /// </returns>
+    private bool IsInScope(Element element) => ActiveScope is not { } scope || IsInSubtree(element, scope);
+
+    /// <summary>
+    /// Finds out whether an element is in the subtree of another element. The top counts as inside. The method uses a
+    /// loop and allocates nothing.
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <param name="top">The top of the subtree.</param>
+    /// <returns><see langword="true"/> when the element is <paramref name="top"/> or a descendant of it.</returns>
+    private static bool IsInSubtree(Element element, Element top)
+    {
+        for (Element? current = element; current is not null; current = current.Parent)
+        {
+            if (ReferenceEquals(current, top))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Finds the next or the previous element of a scope that accepts the keyboard focus. The walk sees the scope as its
+    /// only root, so it wraps in the scope.
+    /// </summary>
+    /// <remarks>
+    /// The walk starts at the opacity 1 and does not see the ancestors of the scope. The shown check covers them. The
+    /// span over the one reference allocates nothing.
+    /// </remarks>
+    /// <param name="scope">The active scope.</param>
+    /// <param name="current">The element that holds the focus now, or <see langword="null"/>.</param>
+    /// <param name="backward"><see langword="true"/> for Shift+Tab, <see langword="false"/> for Tab.</param>
+    /// <returns>
+    /// The element that gets the focus, or <see langword="null"/> when the scope is hidden or has no element that accepts
+    /// the focus.
+    /// </returns>
+    private Element? FindInScope(Element scope, Element? current, bool backward) =>
+        FocusWalk.IsShown(scope)
+            ? FocusWalk.Find(new ReadOnlySpan<Element>(in scope), current, backward, ref _focusStack)
+            : null;
 
     /// <summary>
     /// Hit-tests the position of a pointer or scroll entry with no target. The method writes the hit into the target
@@ -2061,7 +2278,8 @@ public sealed class UiContext
     /// to the hit element or to its nearest ancestor with <see cref="Element.IsFocusable"/>. When that element does not
     /// accept the focus, or when the press hit no such element or no element at all, the focus clears. A move, a
     /// release, and a scroll keep the focus. The drain calls this method for an entry with no target only, so a target
-    /// from the caller skips the click focus, as it skips the states.
+    /// from the caller skips the click focus, as it skips the states. While <see cref="InputScope"/> is active, a press
+    /// outside the scope or over no element keeps the focus.
     /// </para>
     /// <para>
     /// The drag capture (Decision 3 of slider): after the hover step, a <see cref="UiEventType.PointerMove"/> goes to
@@ -2119,8 +2337,9 @@ public sealed class UiContext
             PressButton(entry.Payload.Pointer.Button, hit);
 
             // The click focus (Decision 4 of keyboard-focus): a press of each button moves the focus to the hit or to
-            // its nearest focusable ancestor. A press on no such element, or over nothing, clears the focus. The move
-            // runs before the walk, so a handler of this press reads the new owner.
+            // its nearest focusable ancestor. A press on no such element, or over nothing, clears the focus. An active
+            // scope keeps the focus for a press outside it. The move runs before the walk, so a handler of this press
+            // reads the new owner.
             FocusOnPress(hit);
         }
         else if (type == UiEventType.PointerUp)
@@ -2133,7 +2352,8 @@ public sealed class UiContext
 
     /// <summary>
     /// Moves the keyboard focus for a press: to the hit element, or to its nearest ancestor with
-    /// <see cref="Element.IsFocusable"/>. A press on no such element, or over nothing, clears the focus.
+    /// <see cref="Element.IsFocusable"/>. A press on no such element, or over nothing, clears the focus. While
+    /// <see cref="InputScope"/> is active, a press outside the scope or over nothing changes nothing.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -2142,16 +2362,26 @@ public sealed class UiContext
     /// ancestor. The hit element comes from the hit test, so it is in the roots and needs no root check (P1-3).
     /// </para>
     /// <para>
+    /// The scope rule: for a hit in the active scope, the parent walk ends at the scope. A focusable ancestor above the
+    /// scope gets no focus, so the focus clears when the scope gives no candidate.
+    /// </para>
+    /// <para>
     /// The parent walk is a loop. It creates no delegate, no closure, and no boxed value.
     /// </para>
     /// </remarks>
     /// <param name="hit">The element under the pointer, or <see langword="null"/>.</param>
     private void FocusOnPress(Element? hit)
     {
+        Element? scope = ActiveScope;
+        if (scope is not null && (hit is null || !IsInSubtree(hit, scope)))
+        {
+            return;
+        }
+
         Element? candidate = hit;
         while (candidate is not null && !candidate.IsFocusable)
         {
-            candidate = candidate.Parent;
+            candidate = ReferenceEquals(candidate, scope) ? null : candidate.Parent;
         }
 
         SetFocusOwner(candidate is not null && candidate.AcceptsFocus ? candidate : null);

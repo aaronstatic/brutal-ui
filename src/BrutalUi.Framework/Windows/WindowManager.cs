@@ -65,6 +65,41 @@ namespace BrutalUi.Framework;
 /// viewport must be finite, as the layer rule states.
 /// </para>
 /// <para>
+/// The focus rule: while a modal window shows, the manager sets <see cref="UiContext.InputScope"/> to the front-most
+/// one, so Tab, <see cref="UiContext.SetFocus(Element)"/>, and a press cannot move the keyboard focus out of it. A
+/// press on the blocker keeps the focus. When the first modal window shows, the manager keeps the element that
+/// holds the focus. When no modal window shows any more, that element gets the focus back. When it cannot take the
+/// focus, for example because it is disabled or removed, no element holds the focus. A window that is not modal
+/// changes no focus. The manager owns <see cref="UiContext.InputScope"/>, so a game with modal windows does not
+/// write it.
+/// </para>
+/// <para>
+/// The first focus, for the author of a dialog: the first focusable element of the content gets the focus, and Enter
+/// right after the open clicks it when it is a button. So put the safe button first, or call
+/// <see cref="UiContext.SetFocus(Element)"/> after the open or in <see cref="OpenChanged"/> for another start. A
+/// widget such as <see cref="Button"/> is focusable. A plain <see cref="Element"/> is not focusable until the game
+/// sets <see cref="Element.IsFocusable"/>. When the content has no focusable element, the close button gets the
+/// focus. With no close button, no element holds it from the second update on.
+/// </para>
+/// <para>
+/// The gate rule: while <see cref="HasModal"/> is <see langword="true"/>, both values of
+/// <see cref="UiContext.RoutingGate"/> are <see langword="true"/>, and the pointer and the keys of
+/// <see cref="UiContext.GameInput"/> are empty after the next <see cref="UiContext.Update(float)"/>. A command that a
+/// <see cref="UiActionMap"/> maps to a key or a gamepad button still runs, and a key that no element of the window
+/// handles still reaches <see cref="UiContext.OnUnhandledInput"/>. A game that wants to stop its own commands reads
+/// <see cref="HasModal"/>. The manager owns no key. For a close by Escape, bind the key to the command
+/// <c>window.close.</c> plus the window name.
+/// </para>
+/// <para>
+/// Three limits of the focus stand. The hidden first element: the first open runs before the style pass, so an
+/// element that a sheet hides can take the first focus. The second <see cref="UiContext.Update(float)"/> after the
+/// open moves the focus to the first shown element of the window that accepts it, which can be the close button. The
+/// char of the key: a letter key or Space that opens or closes a window can send its char of the same drain to a
+/// <see cref="TextField"/> that gets the focus. The key of the close: when a key press closes the window and no
+/// element gets the focus back, <see cref="UiContext.GameInput"/> holds that key in the same
+/// <see cref="UiContext.Update(float)"/>, because the drain reads the gate at its end.
+/// </para>
+/// <para>
 /// The keep rule: one window has one <see cref="WindowChrome"/> for its life. <see cref="Register(WindowDefinition)"/>
 /// builds it, and the first <see cref="Open(ReadOnlySpan{byte})"/> puts the content root of the panel in it. The
 /// element holds the content, the position, and the size. The manager reads the position and the size of the definition
@@ -202,8 +237,17 @@ public sealed class WindowManager
     /// </summary>
     private readonly Element _blocker;
 
-    /// <summary>The front-most shown modal window, or <see langword="null"/> when no modal window shows.</summary>
+    /// <summary>
+    /// The front-most shown modal window, or <see langword="null"/> when no modal window shows. Only
+    /// <see cref="SetTop"/> writes it.
+    /// </summary>
     private WindowEntry? _top;
+
+    /// <summary>
+    /// The element that held the focus when the first modal window showed. It gets the focus back when no modal window
+    /// shows. The value is <see langword="null"/> while no modal window shows, or when no element held the focus.
+    /// </summary>
+    private Element? _baseFocus;
 
     /// <summary>
     /// The close handler of each chrome of this manager. The constructor creates the delegate one time.
@@ -292,7 +336,9 @@ public sealed class WindowManager
     /// The value is <see langword="true"/> while the layer holds a window whose
     /// <see cref="WindowDefinition.Modal"/> is <see langword="true"/>. A modal window that its mode hides is open and
     /// gives <see langword="false"/>. A handler of <see cref="OpenChanged"/> reads the new value, because the manager
-    /// arranges the layer before the call.
+    /// arranges the layer before the call. While the value is <see langword="true"/>,
+    /// <see cref="UiContext.RoutingGate"/> holds the pointer and the keyboard for the UI. The mapped commands still run,
+    /// so read this value to stop a command of the game. See the gate rule in the remarks of the class.
     /// </remarks>
     /// <value><see langword="true"/> when a modal window shows.</value>
     public bool HasModal => _top is not null;
@@ -437,12 +483,19 @@ public sealed class WindowManager
     /// </para>
     /// <para>
     /// The window joins the layer, so it starts no tween. The next <see cref="UiContext.Update(float)"/> gives it a
-    /// style and a layout. The call keeps <see cref="UiContext.FocusedElement"/>.
+    /// style and a layout. The open of a window that is not modal keeps <see cref="UiContext.FocusedElement"/>.
     /// </para>
     /// <para>
     /// The modal rule: the open of a modal window puts it above every other window, and the layer places the blocker
     /// directly below it. The open of a window that is not modal during a modal window puts that window below the
     /// blocker. See the modal rule in the remarks of the class.
+    /// </para>
+    /// <para>
+    /// The focus of a modal window: when the window shows as the front-most modal window, the first focusable element of
+    /// its content gets the focus at once, before the report. A press or a drag that runs outside the window ends with
+    /// no click. For another start, call <see cref="UiContext.SetFocus(Element)"/> after this call or in
+    /// <see cref="OpenChanged"/>. A call for the front-most modal window changes no focus. See the focus rule in the
+    /// remarks of the class.
     /// </para>
     /// <para>
     /// The manager reports the open through <see cref="OpenChanged"/> after the state and the tree change. A re-open
@@ -478,8 +531,13 @@ public sealed class WindowManager
     /// modal window takes the blocker from the layer, so the presses reach the windows and the panels below again.
     /// </para>
     /// <para>
-    /// A focused element of the window, a hover, and a running press lose their state in the stale rules of the next
-    /// <see cref="UiContext.Update(float)"/>. The call allocates nothing.
+    /// The close of the last shown modal window gives the focus back at once, before the report, to the element that held
+    /// it before the open. When that element cannot take it, no element holds the focus. When another modal window shows
+    /// below, that window gets the scope and the focus.
+    /// </para>
+    /// <para>
+    /// A focused element of a window that is not modal, a hover, and a running press lose their state in the stale rules
+    /// of the next <see cref="UiContext.Update(float)"/>. The call allocates nothing.
     /// </para>
     /// </remarks>
     /// <param name="name">The UTF-8 name of a registered window.</param>
@@ -587,8 +645,9 @@ public sealed class WindowManager
     /// <para>
     /// The walk reads the stack in order and writes the children in the same order. A window that stays is at its
     /// index already, so it takes no join and no style bit. A window that the mode hides leaves the layer. A blocker
-    /// that moves between two windows takes no join, so its tweens run on. The method stores the front-most shown
-    /// modal window in <see cref="_top"/>, which <see cref="HasModal"/> reads.
+    /// that moves between two windows takes no join, so its tweens run on. The last step gives the front-most shown
+    /// modal window to <see cref="SetTop"/>, which moves the scope and the focus. The children are in place then,
+    /// because <see cref="UiContext.InputScope"/> needs an element that is in the roots.
     /// </para>
     /// <para>The call allocates nothing.</para>
     /// </remarks>
@@ -624,7 +683,73 @@ public sealed class WindowManager
             _layer.Children.Remove(_blocker);
         }
 
+        SetTop(top);
+    }
+
+    /// <summary>
+    /// Stores the front-most shown modal window, sets <see cref="UiContext.InputScope"/> to its element, and moves the
+    /// focus: into a new top window, or back to <see cref="_baseFocus"/> when no modal window shows.
+    /// </summary>
+    /// <remarks>
+    /// The same top changes nothing, so a raise or a mode step keeps the focus of the player. The call runs no code of
+    /// the game, because a focus change has no event. It allocates nothing.
+    /// </remarks>
+    /// <param name="top">The new top window, or <see langword="null"/>. The layer must hold its element.</param>
+    private void SetTop(WindowEntry? top)
+    {
+        if (ReferenceEquals(_top, top))
+        {
+            return;
+        }
+
+        UiContext context = Ui.Context;
+        if (_top is null)
+        {
+            // Read the owner before the set of the scope, because the set clears an owner outside the scope.
+            _baseFocus = context.FocusedElement;
+        }
+
         _top = top;
+        context.InputScope = top?.Chrome;
+        if (top is not null)
+        {
+            FocusFirst(top.Chrome);
+            return;
+        }
+
+        Element? back = _baseFocus;
+        _baseFocus = null;
+        if (back is null || !context.SetFocus(back))
+        {
+            // The owner can be in the window that left the layer. A failed SetFocus for another element keeps it.
+            context.ClearFocus();
+        }
+    }
+
+    /// <summary>
+    /// Gives the focus to the first focusable element of the content of a window. When the content has none, the search
+    /// takes the whole window, so the close button gets the focus.
+    /// </summary>
+    /// <remarks>
+    /// The close button comes before the content in the tree, so a search in the whole window finds it first. Enter
+    /// right after the open then closes the window. The method thus narrows the scope to the content for one search. No
+    /// event runs between the sets of the scope.
+    /// </remarks>
+    /// <param name="chrome">The element of the window. It is the input scope before and after the call.</param>
+    private void FocusFirst(WindowChrome chrome)
+    {
+        UiContext context = Ui.Context;
+        if (chrome.Content is { } content)
+        {
+            context.InputScope = content;
+            context.FocusNext();
+            context.InputScope = chrome;    // the owner is inside the element, so it stays
+        }
+
+        if (context.FocusedElement is null)
+        {
+            context.FocusNext();
+        }
     }
 
     /// <summary>

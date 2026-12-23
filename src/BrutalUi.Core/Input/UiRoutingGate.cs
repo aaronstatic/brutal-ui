@@ -15,6 +15,10 @@ namespace BrutalUi.Core;
 /// (<see cref="UiContext.FocusedElement"/>).
 /// </para>
 /// <para>
+/// While <see cref="UiContext.InputScope"/> is active, for example for a modal window, both values are
+/// <see langword="true"/>, also with no hit and no focus owner.
+/// </para>
+/// <para>
 /// The gate knows nothing of ImGui (Decision 5). With an ImGui window next to the UI, combine the values. The game
 /// uses <c>gate.PointerOverUi || io.WantCaptureMouse</c> for its own pointer input. Set
 /// <c>GlfwUiInput.KeyboardEnabled</c> from <c>io.WantCaptureKeyboard</c>, so that the UI gets no key while ImGui
@@ -39,14 +43,16 @@ public readonly struct UiRoutingGate
     }
 
     /// <summary>
-    /// Gets a value that tells if the last pointer or scroll entry with no target hit an element. When the value is
-    /// <see langword="true"/>, the game ignores the pointer for its own input.
+    /// Gets a value that tells if the last pointer or scroll entry with no target hit an element, or if
+    /// <see cref="UiContext.InputScope"/> is active. When the value is <see langword="true"/>, the game ignores the
+    /// pointer for its own input.
     /// </summary>
     public bool PointerOverUi { get; }
 
     /// <summary>
-    /// Gets a value that tells if an element holds the keyboard focus of the context. When the value is
-    /// <see langword="true"/>, the game ignores its own keys.
+    /// Gets a value that tells if an element holds the keyboard focus of the context, or if
+    /// <see cref="UiContext.InputScope"/> is active. When the value is <see langword="true"/>, the game ignores its own
+    /// keys.
     /// </summary>
     public bool KeyboardFocusInUi { get; }
 }

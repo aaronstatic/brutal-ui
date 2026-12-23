@@ -69,7 +69,11 @@ internal static class FocusWalk
     /// <summary>
     /// Finds the next or the previous element that accepts the keyboard focus, in the paint order.
     /// </summary>
-    /// <param name="roots">The roots in the order of <see cref="UiContext.Roots"/>.</param>
+    /// <param name="roots">
+    /// The roots in the order of <see cref="UiContext.Roots"/>, or the one element of an active
+    /// <see cref="UiContext.InputScope"/>. The walk reads no ancestor of these elements, so the caller checks that a
+    /// scope is shown.
+    /// </param>
     /// <param name="current">The element that holds the focus now, or <see langword="null"/>.</param>
     /// <param name="backward"><see langword="true"/> for Shift+Tab, <see langword="false"/> for Tab.</param>
     /// <param name="stack">The frame stack. The walk replaces it with a larger array when it is full.</param>

@@ -36,8 +36,8 @@ namespace HelloPanel;
 /// no bind. Each bind lands in the default scheme, as the <c>F1</c> and <c>F2</c> binds of <see cref="HelloModes"/> do.
 /// </para>
 /// <para>
-/// The modal dialog: <c>hello.dialog</c> at (480, 260) holds the panel <c>hello.dialog.panel</c>, one label, and the
-/// title <c>Confirm</c>. Its definition sets <see cref="WindowDefinition.Modal"/>. The register call leaves the window
+/// The modal dialog: <c>hello.dialog</c> at (480, 260) has the title <c>Confirm</c> and holds the panel
+/// <c>hello.dialog.panel</c>: one label, and a row with the buttons <c>Keep</c> and <c>Delete</c>. Its definition sets <see cref="WindowDefinition.Modal"/>. The register call leaves the window
 /// closed, so it shows only after F4. While it shows, <see cref="WindowManager"/> puts the blocker of the
 /// class <c>window-blocker</c> directly below it in the layer, so a click on a panel, on another window, or on empty
 /// space does nothing. The sheet rule <c>.window-blocker</c> gives the blocker its dim fill. The <c>X</c> button of
@@ -46,6 +46,12 @@ namespace HelloPanel;
 /// The panel of the dialog stands in no mode slot: only the window path registers it. The frame loop also calls
 /// <see cref="ToggleDialog"/> in the first two warm-up frames, open and then close, so the first open rents the
 /// pooled child array of the content area before the allocation meter starts.
+/// </para>
+/// <para>
+/// The focus of the dialog: <c>Keep</c> is the first focusable element of the content, so it gets the focus at the open,
+/// and Enter does no harm. Tab goes to <c>Delete</c>, to the <c>X</c> button, and back to <c>Keep</c>, and it reaches no
+/// panel. Each of the two buttons runs the command <c>window.close.hello.dialog</c>, because the demo deletes nothing.
+/// The close gives the focus back to the element that held it before the open.
 /// </para>
 /// <para>
 /// The mode rule: the definition of <c>hello.notes</c> lists the mode <c>hello.main</c>, and <c>hello.size</c> lists no
@@ -64,7 +70,13 @@ internal sealed class HelloWindow
     private const string NotesText = "Press a window to bring it to the front.";
 
     /// <summary>The text of the label in <c>hello.dialog</c>.</summary>
-    private const string DialogText = "Press the X button to close this window.";
+    private const string DialogText = "Delete the demo note?";
+
+    /// <summary>The class of the dialog content. The sheet rule <c>.hello-status &gt; Label</c> styles its label.</summary>
+    private static readonly ClassId StatusClass = ClassName.Intern("hello-status");
+
+    /// <summary>The class of the button row of the dialog: the class of the <c>.hello-row</c> rule of the sheet.</summary>
+    private static readonly ClassId RowClass = ClassName.Intern("hello-row");
 
     /// <summary>The start position of <c>hello.size</c> in viewport pixels, right of the panels.</summary>
     private static readonly float2 SizePosition = new(700f, 140f);
@@ -87,6 +99,9 @@ internal sealed class HelloWindow
 
     /// <summary>The name of the modal dialog window.</summary>
     private static ReadOnlySpan<byte> DialogName => "hello.dialog"u8;
+
+    /// <summary>The name of the command that closes the modal dialog. The register call of the window adds it.</summary>
+    private static ReadOnlySpan<byte> DialogCloseCommand => "window.close.hello.dialog"u8;
 
     /// <summary>The manager that holds the three windows. <see cref="ToggleDialog"/> toggles the dialog on it.</summary>
     private readonly WindowManager _windows;
@@ -111,7 +126,7 @@ internal sealed class HelloWindow
         ui.Register(new PanelDefinition("hello.size.panel"u8, "none"u8, static _ => NewLabel(SizeText)));
         ui.Register(new PanelDefinition("hello.notes.panel"u8, "none"u8, static _ => NewLabel(NotesText)));
         PanelController dialogPanel = ui.Register(
-            new PanelDefinition("hello.dialog.panel"u8, "none"u8, static _ => NewLabel(DialogText)));
+            new PanelDefinition("hello.dialog.panel"u8, "none"u8, NewDialogContent));
 
         WindowManager windows = new(new WindowManager.CreateInfo { Ui = ui });
         _windows = windows;
@@ -178,6 +193,28 @@ internal sealed class HelloWindow
     internal void ToggleDialog()
     {
         _windows.Toggle(DialogName);
+    }
+
+    /// <summary>
+    /// The factory of the dialog content: a column with the label, and a row with the buttons <c>Keep</c> and
+    /// <c>Delete</c>. <c>Keep</c> is the safe button, so it comes first and gets the first focus.
+    /// </summary>
+    /// <param name="panels">The panel context. Its registry holds the close command of the dialog.</param>
+    /// <returns>The content root.</returns>
+    private static Element NewDialogContent(PanelContext panels)
+    {
+        Element row = new();
+        row.Classes.Add(RowClass);
+        row.Children.Add(new Button(new Button.CreateInfo { Text = "Keep" }).BindCommand(
+            panels.Commands, DialogCloseCommand));
+        row.Children.Add(new Button(new Button.CreateInfo { Text = "Delete" }).BindCommand(
+            panels.Commands, DialogCloseCommand));
+
+        Element root = new();
+        root.Classes.Add(StatusClass);
+        root.Children.Add(NewLabel(DialogText));
+        root.Children.Add(row);
+        return root;
     }
 
     /// <summary>Creates a content label that is not pickable.</summary>
