@@ -61,11 +61,11 @@ namespace BrutalUi.Framework;
 /// </para>
 /// <para>
 /// The guard rule: a binding handler must not create a window manager, must not open, close, or toggle a
-/// window, and must not call <see cref="ReadState"/>, because the binding pass holds a span over the child lists. A panel factory or an action map that runs
-/// inside the mode diff must not do this and must not register a window. Each such call throws
-/// <see cref="InvalidOperationException"/> before a change, also when the call would change nothing. An open also
-/// throws before a change when the context holds the element of the window as a root. Open the window from a command,
-/// an input handler, or the game loop.
+/// window, and must not call <see cref="ReadState"/>, because the binding pass holds a span over the child lists.
+/// A panel factory or an action map that runs inside the mode diff must not do this and must not register a
+/// window. Each such call throws <see cref="InvalidOperationException"/> before a change, also when the call would
+/// change nothing. An open also throws before a change when the context holds the element of the window as a
+/// root. Open the window from a command, an input handler, or the game loop.
 /// </para>
 /// <para>
 /// The build-time rule: the first <see cref="Open(ReadOnlySpan{byte})"/> of a window runs the factory of its panel, and

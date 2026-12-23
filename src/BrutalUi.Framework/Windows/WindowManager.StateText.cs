@@ -16,11 +16,13 @@ namespace BrutalUi.Framework;
 // WriteState returns the byte count, and a span that is too short returns the needed count with nothing written.
 // Both counts come from one line writer, so they agree exactly. A game owns the file and the buffer: the manager
 // reads no file and allocates nothing in the write. ReadState reads the same grammar back: the first non-empty line
-// must name version 1, and each later line is one window line, or one bad line that the read skips and counts. A
-// bad line has no window, x, or y field, names a window that no entry holds, repeats or misses a field name, or
-// holds a bad value. The read parses the whole text before it changes a window. A registered window that no line
-// names keeps its present state. The read applies no size to a window whose definition is not resizable, ignores
-// the open field of a modal window, and runs the manager guard before it reads a byte.
+// must name version 1, and the read skips a UTF-8 byte order mark before that line. Each later line is one window
+// line, or one bad line that the read skips and counts. A bad line has no window, x, or y field, names a window
+// that no entry holds, repeats a field name, holds an unknown field name, or holds a bad value. The width, height,
+// and open fields may be absent. One number holds no white space and no NUL byte. The read parses the whole text
+// before it changes a window. A registered window that no line names keeps its present state. The read applies no
+// size to a window whose definition is not resizable, ignores the open field of a modal window, and runs the
+// manager guard before it reads a byte.
 // HasStateChanged compares each window with the state that the last register, successful write, or successful read
 // stored. ResetPlacement and ResetAllPlacements write the position and the size of the definition back into the
 // windows and change no open state.
@@ -38,10 +40,10 @@ public sealed partial class WindowManager
     /// <summary>The name of the version field and its equals sign: <c>version=</c>.</summary>
     private static ReadOnlySpan<byte> VersionField => "version="u8;
 
-    /// <summary>The field that separates two fields of one line: a semicolon.</summary>
+    /// <summary>The byte that separates two fields of one line: a semicolon.</summary>
     private static ReadOnlySpan<byte> FieldSeparator => ";"u8;
 
-    /// <summary>The field that ends one line: a line feed.</summary>
+    /// <summary>The byte that ends one line: a line feed.</summary>
     private static ReadOnlySpan<byte> LineFeed => "\n"u8;
 
     /// <summary>The name of the window field and its equals sign: <c>window=</c>.</summary>
@@ -69,8 +71,8 @@ public sealed partial class WindowManager
     private static ReadOnlySpan<byte> OpenFalse => "0"u8;
 
     /// <summary>
-    /// The most bytes that one number writes. A signed <see cref="int"/> holds eleven, and an invariant
-    /// <see cref="float"/> holds fewer than this.
+    /// The most bytes that one number writes. The shortest round-trip form of a <see cref="float"/> needs fewer
+    /// than this.
     /// </summary>
     private const int MaxNumberBytes = 32;
 
@@ -174,15 +176,16 @@ public sealed partial class WindowManager
     /// change nothing. See the guard rule in the remarks of the class.
     /// </para>
     /// <para>
-    /// The version rule: the first non-empty line must be <c>version=1</c>. A missing version line and an
-    /// unreadable version each give <c>Version</c> 0, and an unknown number gives that number. Each of those reads
-    /// applies no window, and a read of an unknown version stores no compare state (A6). A later <c>version=</c>
-    /// line is a bad line, and the read counts it in <c>Skipped</c>.
+    /// The version rule: the first non-empty line must be <c>version=1</c>. The read skips a UTF-8 byte order mark
+    /// before that line, so a text that an editor saved with a mark still names its version. A missing version line
+    /// and an unreadable version each give <c>Version</c> 0, and an unknown number gives that number. Each of those
+    /// reads applies no window, and a read of an unknown version stores no compare state (A6). A later
+    /// <c>version=</c> line is a bad line, and the read counts it in <c>Skipped</c>.
     /// </para>
     /// <para>
     /// The line rule: one line feed ends one line. A carriage return before it is not part of a value, an empty
     /// line gives no count, and a last line with no line feed is good. The reader accepts each field order,
-    /// because the lines land at the index of register.
+    /// because the lines land at the index of register. One number holds no white space and no NUL byte.
     /// </para>
     /// <para>
     /// The skip rule: one bad line is counted in the <c>Skipped</c> value and never thrown. A bad line is a line
@@ -222,8 +225,13 @@ public sealed partial class WindowManager
     /// method finishes the inner read first, and the outer read then goes on with its later windows. A factory or
     /// handler that registers a window leaves the new window closed at its defaults. An exception of a factory or
     /// a handler leaves the method with no wrap, as it leaves <see cref="Open(ReadOnlySpan{byte})"/>: the places of
-    /// all windows are set, the windows before this one have their open state, and the later ones keep theirs.
-    /// The compare state does not change (A2).
+    /// all windows are set, the windows before this one have their open state, and the later ones keep theirs. A
+    /// handler that throws leaves the reported window in the new state of its report, because the manager changes the
+    /// state before it calls. A factory that throws leaves its window closed. The compare state does not change (A2).
+    /// </para>
+    /// <para>
+    /// The drag rule: a read does not end a running drag. The next move of that drag writes its own place, as it
+    /// does after <see cref="ResetPlacement(ReadOnlySpan{byte})"/>.
     /// </para>
     /// <para>
     /// The load-time rule: a game owns the file, and the method reads no file of its own. The method allocates one
@@ -238,11 +246,19 @@ public sealed partial class WindowManager
     /// line named.
     /// </returns>
     /// <exception cref="InvalidOperationException">
-    /// A binding handler runs, or the mode diff runs. See the guard rule in the remarks.
+    /// A binding handler runs, or the mode diff runs: the read then changes nothing. Or an open of a window throws, see
+    /// <see cref="Open(ReadOnlySpan{byte})"/>: the places are then set. See the re-entry rule in the remarks.
     /// </exception>
     public (int Applied, int Skipped, int Version) ReadState(ReadOnlySpan<byte> text)
     {
         ThrowIfBlocked();
+
+        // The byte order mark rule: drop a leading UTF-8 mark before the parse, so that the first line can name its
+        // version. StyleTokenizer in BrutalUi.Markup has the same rule.
+        if (text.StartsWith("\uFEFF"u8))
+        {
+            text = text[3..];
+        }
 
         WindowLine[] lines = new WindowLine[_count];
         int applied = 0;
@@ -348,13 +364,17 @@ public sealed partial class WindowManager
     /// </para>
     /// <para>
     /// The set rule: a set of <see cref="WindowChrome.Position"/> or <see cref="WindowChrome.Size"/> from code
-    /// counts as a change, as a drag does. During a drag the check is <see langword="true"/> between the press and
-    /// the release, because each move writes its place at once.
+    /// counts as a change, as a drag does. During a drag the check stays <see langword="false"/> until the first
+    /// move that changes the place. From that move on it stays <see langword="true"/>, through the release and
+    /// after it, because each move writes its place at once.
     /// </para>
     /// <para>
     /// The skip rule: a read that skipped one or more bad lines also gives <see langword="false"/>, because the
     /// read ends at the state that its good lines named (A6). A game that wants to repair its file writes when the
-    /// <c>Skipped</c> count of the read is above 0, even when this check is <see langword="false"/>.
+    /// <c>Skipped</c> count of the read is above 0, even when this check is <see langword="false"/>. The read stores
+    /// the state that it ends with for every window, also for a window that the text does not name and for a change
+    /// that an <see cref="OpenChanged"/> handler made, so the check can give <see langword="false"/> for a state
+    /// that the text does not hold.
     /// </para>
     /// <para>
     /// The use: a game calls the check at a save time that the game picks, and skips the write when the check is
@@ -572,9 +592,9 @@ public sealed partial class WindowManager
     }
 
     /// <summary>
-    /// Adds the bytes of one number to the running count, or copies them into the buffer. The method writes no
-    /// trailing zero rule of its own: the invariant format gives the shortest round-trip text. The two passes format
-    /// the number the same way, so the counts agree.
+    /// Adds the bytes of one number to the running count, or copies them into the buffer. The invariant format
+    /// gives the shortest text that reads back as the same number, so the method trims no digit of its own. The
+    /// two passes format the number the same way, so the counts agree.
     /// </summary>
     /// <param name="value">The number to write.</param>
     /// <param name="destination">The buffer of the write pass.</param>
@@ -588,11 +608,30 @@ public sealed partial class WindowManager
     }
 
     /// <summary>
+    /// Reads one number of a state text. The method rejects a NUL byte, white space, and a value that is not
+    /// finite, so a damaged value makes a bad line instead of a wrong window.
+    /// </summary>
+    /// <param name="value">The bytes after the equals sign of one field.</param>
+    /// <param name="number">When this method returns <see langword="true"/>, the value of the field.</param>
+    /// <returns><see langword="true"/> when the bytes name one finite number. Else <see langword="false"/>.</returns>
+    private static bool TryReadNumber(ReadOnlySpan<byte> value, out float number)
+    {
+        const NumberStyles Style =
+            NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
+        number = 0f;
+        return !value.Contains((byte)0)
+            && float.TryParse(value, Style, CultureInfo.InvariantCulture, out number)
+            && float.IsFinite(number);
+    }
+
+    /// <summary>
     /// Reads the first line of a text and gives the version number. The method is <see langword="true"/> only for
     /// the <see cref="StateVersion"/> that this reader accepts.
     /// </summary>
     /// <param name="line">The first non-empty line of a text.</param>
-    /// <param name="version">The number after <c>version=</c>, or 0 when the line holds no readable number.</param>
+    /// <param name="version">
+    /// The number after <c>version=</c>, or 0 when the line holds no readable number, also a value with a NUL byte.
+    /// </param>
     /// <returns>
     /// <see langword="true"/> when <paramref name="line"/> is <c>version=1</c>. Else <see langword="false"/>, and
     /// <paramref name="version"/> names the number that the read found, or 0.
@@ -605,17 +644,14 @@ public sealed partial class WindowManager
             return false;
         }
 
-        if (!int.TryParse(
-                line[VersionField.Length..],
-                NumberStyles.AllowLeadingSign,
-                CultureInfo.InvariantCulture,
-                out int read))
+        ReadOnlySpan<byte> value = line[VersionField.Length..];
+        if (!value.Contains((byte)0)
+            && int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int read))
         {
-            return false;
+            version = read;
         }
 
-        version = read;
-        return read == StateVersion;
+        return version == StateVersion;
     }
 
     /// <summary>
@@ -631,8 +667,9 @@ public sealed partial class WindowManager
     /// </para>
     /// <para>
     /// The value check comes before the meaning: <c>open=2</c> makes a bad line, and <c>width=0</c> makes a bad
-    /// line. The parser of <see cref="float"/> accepts <c>NaN</c>, <c>Infinity</c>, and <c>1e999</c>, so each
-    /// number also needs a finite check.
+    /// line. <see cref="TryReadNumber"/> holds the number rules: it rejects white space, a NUL byte, <c>NaN</c>,
+    /// and <c>Infinity</c>, and a large exponent overflows to an infinite value, which its finite check also
+    /// rejects. A size field needs a value above 0 on top of the helper.
     /// </para>
     /// </remarks>
     /// <param name="line">One window line.</param>
@@ -677,8 +714,7 @@ public sealed partial class WindowManager
             else if (field.StartsWith(XField))
             {
                 bit = XBit;
-                if (!float.TryParse(field[XField.Length..], NumberStyles.Float, CultureInfo.InvariantCulture, out x)
-                    || !float.IsFinite(x))
+                if (!TryReadNumber(field[XField.Length..], out x))
                 {
                     return false;
                 }
@@ -686,8 +722,7 @@ public sealed partial class WindowManager
             else if (field.StartsWith(YField))
             {
                 bit = YBit;
-                if (!float.TryParse(field[YField.Length..], NumberStyles.Float, CultureInfo.InvariantCulture, out y)
-                    || !float.IsFinite(y))
+                if (!TryReadNumber(field[YField.Length..], out y))
                 {
                     return false;
                 }
@@ -695,9 +730,7 @@ public sealed partial class WindowManager
             else if (field.StartsWith(WidthField))
             {
                 bit = WidthBit;
-                if (!float.TryParse(field[WidthField.Length..], NumberStyles.Float, CultureInfo.InvariantCulture, out width)
-                    || !float.IsFinite(width)
-                    || width <= 0f)
+                if (!TryReadNumber(field[WidthField.Length..], out width) || width <= 0f)
                 {
                     return false;
                 }
@@ -705,9 +738,7 @@ public sealed partial class WindowManager
             else if (field.StartsWith(HeightField))
             {
                 bit = HeightBit;
-                if (!float.TryParse(field[HeightField.Length..], NumberStyles.Float, CultureInfo.InvariantCulture, out height)
-                    || !float.IsFinite(height)
-                    || height <= 0f)
+                if (!TryReadNumber(field[HeightField.Length..], out height) || height <= 0f)
                 {
                     return false;
                 }

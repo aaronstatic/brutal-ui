@@ -141,7 +141,7 @@ None.
 
 ## Technical Debt
 
-None.
+- [ ] `UiActionMap.ReadBindings` has the same first-line version rule as `WindowManager.ReadState`, and it reads no leading UTF-8 byte order mark. Add the mark rule there, or move the rule into one shared text reader. Finding CR-1 of `code-review.md` records it as outside this feature.
 
 ## Notes
 

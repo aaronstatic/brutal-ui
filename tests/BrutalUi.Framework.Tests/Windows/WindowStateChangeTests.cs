@@ -115,6 +115,37 @@ public sealed class WindowStateChangeTests
         Assert.False(scene.Windows.HasStateChanged);
     }
 
+    /// <summary>
+    /// One axis that differs by one makes the check <see langword="true"/>. Each row changes one of the four axes of
+    /// <c>a</c> and <c>c</c> and leaves the other three at the written values, so a compare that reads one axis only,
+    /// or that needs both axes of a pair to differ, fails here.
+    /// </summary>
+    /// <param name="x">The x of the place of <c>a</c>. The scene starts at 50.</param>
+    /// <param name="y">The y of the place of <c>a</c>. The scene starts at 50.</param>
+    /// <param name="width">The width of <c>c</c>. The scene starts at 200.</param>
+    /// <param name="height">The height of <c>c</c>. The scene starts at 150.</param>
+    [Theory]
+    [InlineData(51f, 50f, 200f, 150f)]
+    [InlineData(50f, 51f, 200f, 150f)]
+    [InlineData(50f, 50f, 201f, 150f)]
+    [InlineData(50f, 50f, 200f, 151f)]
+    public void OneChangedAxisMakesTheCheckTrue(float x, float y, float width, float height)
+    {
+        WindowScene scene = new();
+        scene.Windows.Open("a"u8);
+        scene.Windows.Open("c"u8);
+        scene.Settle();
+        WindowStateHelper.Write(scene.Windows);
+        WindowChrome a = scene.Windows.GetChrome("a"u8);
+        WindowChrome c = scene.Windows.GetChrome("c"u8);
+        Assert.False(scene.Windows.HasStateChanged);
+
+        a.Position = new float2(x, y);
+        c.Size = new float2(width, height);
+
+        Assert.True(scene.Windows.HasStateChanged);
+    }
+
     /// <summary>An open and a close count. Each way back makes the check <see langword="false"/> again.</summary>
     [Fact]
     public void AnOpenAndACloseMakeTheCheckTrue()

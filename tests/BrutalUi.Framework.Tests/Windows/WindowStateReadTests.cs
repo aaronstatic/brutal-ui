@@ -21,6 +21,10 @@ public sealed class WindowStateReadTests
     private const string BindingMessage =
         "A binding handler must not create a window manager and must not open, close, or toggle a window.";
 
+    /// <summary>The message of an open of a window whose element a <see cref="UiContext"/> holds as a root.</summary>
+    private const string ChromeIsRootMessage =
+        "The element of the window is a root of the UiContext. The manager owns it, so do not add it as a root.";
+
     /// <summary>The good demo text: the version line and one line for each of <c>a</c>, <c>b</c>, and <c>c</c>.</summary>
     private const string GoodText =
         "version=1\n" +
@@ -33,7 +37,8 @@ public sealed class WindowStateReadTests
 
     /// <summary>
     /// Each row is one bad line for <c>a</c>. The read skips it, applies the good <c>b</c> line behind it, and
-    /// leaves the place, the size, and the open state of <c>a</c> untouched.
+    /// leaves the place, the size, and the open state of <c>a</c> untouched. A number with a NUL byte or with white
+    /// space around it is a bad value.
     /// </summary>
     /// <param name="bad">The bad line.</param>
     [Theory]
@@ -50,6 +55,8 @@ public sealed class WindowStateReadTests
     [InlineData("window=a;x=NaN;y=1")]
     [InlineData("window=a;x=Infinity;y=1")]
     [InlineData("window=a;x=1e999;y=1")]
+    [InlineData("window=a;x=1\0;y=1")]
+    [InlineData("window=a;x= 1 ;y=1")]
     [InlineData("window=a;x=1;y=1;width=0")]
     [InlineData("window=a;x=1;y=1;width=-5")]
     [InlineData("window=a;x=1;y=1;width=NaN")]
@@ -81,7 +88,8 @@ public sealed class WindowStateReadTests
 
     /// <summary>
     /// Each row is one text with a missing or bad version line. The read applies nothing, skips nothing, and
-    /// changes no window. It gives the version number it found, or 0 when it found none.
+    /// changes no window. It gives the version number it found, or 0 when it found none. A version value with a NUL
+    /// byte or with white space around it is bad.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="expectedVersion">The version the read gives.</param>
@@ -91,6 +99,8 @@ public sealed class WindowStateReadTests
     [InlineData("window=a;x=1;y=1\n", 0)]
     [InlineData("version=\n", 0)]
     [InlineData("version=x\nwindow=a;x=1;y=1\n", 0)]
+    [InlineData("version=1\0\nwindow=a;x=1;y=1\n", 0)]
+    [InlineData("version= 1 \nwindow=a;x=1;y=1\n", 0)]
     [InlineData("version=99999999999\n", 0)]
     [InlineData("version=2\nwindow=a;x=1;y=1\n", 2)]
     [InlineData("version=-1\n", -1)]
@@ -109,6 +119,33 @@ public sealed class WindowStateReadTests
         Assert.Equal(300f, a.Size.X);
         Assert.Equal(250f, a.Size.Y);
         Assert.False(scene.Windows.IsOpen("a"u8));
+    }
+
+    /// <summary>
+    /// The byte order mark rule: the read skips a leading UTF-8 byte order mark. The marked text still names
+    /// version 1, and the read applies each line after it.
+    /// </summary>
+    [Fact]
+    public void ALeadingByteOrderMarkStillNamesTheVersion()
+    {
+        WindowScene scene = new();
+        byte[] text = Encoding.UTF8.GetBytes(
+            "\uFEFF"
+            + "version=1\n"
+            + "window=a;x=30;y=40;width=210;height=160;open=1\n");
+        Assert.Equal((byte)0xEF, text[0]);
+        Assert.Equal((byte)0xBB, text[1]);
+        Assert.Equal((byte)0xBF, text[2]);
+
+        (int applied, int skipped, int version) = scene.Windows.ReadState(text);
+
+        Assert.Equal((1, 0, 1), (applied, skipped, version));
+        WindowChrome a = scene.Windows.GetChrome("a"u8);
+        Assert.Equal(30f, a.Position.X);
+        Assert.Equal(40f, a.Position.Y);
+        Assert.Equal(210f, a.Size.X);
+        Assert.Equal(160f, a.Size.Y);
+        Assert.True(scene.Windows.IsOpen("a"u8));
     }
 
     /// <summary>
@@ -526,6 +563,96 @@ public sealed class WindowStateReadTests
     }
 
     /// <summary>
+    /// An <see cref="WindowManager.OpenChanged"/> handler that throws: the same exception object leaves the read
+    /// with no wrap (A2). The reported window holds its new open state, because the report comes after the state
+    /// change. The later windows keep theirs, and their factories run no call. The places of all named windows are
+    /// set, and the read stores no compare state.
+    /// </summary>
+    [Fact]
+    public void AHandlerThatThrowsLeavesThePlacesSetAndTheLaterWindowsClosed()
+    {
+        WindowScene scene = new();
+        ReportFailure failure = new();
+        scene.Windows.OpenChanged += (WindowManager windows, ReadOnlySpan<byte> name, bool isOpen) =>
+        {
+            if (isOpen && name.SequenceEqual("a"u8))
+            {
+                throw failure;
+            }
+        };
+
+        byte[] text = Encoding.UTF8.GetBytes(
+            "version=1\n"
+            + "window=a;x=30;y=40;width=210;height=160;open=1\n"
+            + "window=b;x=10;y=20;width=200;height=150;open=1\n"
+            + "window=c;x=20;y=25;width=200;height=150;open=1\n");
+
+        ReportFailure thrown = Assert.Throws<ReportFailure>(
+            () =>
+            {
+                scene.Windows.ReadState(text);
+            });
+
+        Assert.Same(failure, thrown);
+        Assert.True(scene.Windows.IsOpen("a"u8));
+        Assert.False(scene.Windows.IsOpen("b"u8));
+        Assert.False(scene.Windows.IsOpen("c"u8));
+        Assert.Equal(1, scene.A.Calls);
+        Assert.Equal(0, scene.C.Calls);
+        Assert.True(scene.Windows.HasStateChanged);
+        WindowChrome a = scene.Windows.GetChrome("a"u8);
+        WindowChrome c = scene.Windows.GetChrome("c"u8);
+        Assert.Equal(30f, a.Position.X);
+        Assert.Equal(40f, a.Position.Y);
+        Assert.Equal(210f, a.Size.X);
+        Assert.Equal(20f, c.Position.X);
+        Assert.Equal(25f, c.Position.Y);
+        Assert.Null(c.Content);
+    }
+
+    /// <summary>
+    /// A window whose element the context holds as a root: the read throws <see cref="InvalidOperationException"/>
+    /// in the open path, with the message of <see cref="WindowManager.Open(ReadOnlySpan{byte})"/>. The window stays
+    /// closed, its factory runs no call, the earlier window holds its open state, and the places of all named
+    /// windows are set.
+    /// </summary>
+    [Fact]
+    public void AReadOfAWindowWhoseElementIsARootThrowsAndSetsThePlaces()
+    {
+        WindowScene scene = new();
+        WindowChrome b = scene.Windows.GetChrome("b"u8);
+        scene.Context.AddRoot(b);
+
+        byte[] text = Encoding.UTF8.GetBytes(
+            "version=1\n"
+            + "window=a;x=30;y=40;width=210;height=160;open=1\n"
+            + "window=b;x=10;y=20;width=200;height=150;open=1\n"
+            + "window=c;x=20;y=25;width=200;height=150;open=1\n");
+
+        InvalidOperationException e = Assert.Throws<InvalidOperationException>(
+            () =>
+            {
+                scene.Windows.ReadState(text);
+            });
+
+        Assert.Equal(ChromeIsRootMessage, e.Message);
+        Assert.True(scene.Windows.IsOpen("a"u8));
+        Assert.False(scene.Windows.IsOpen("b"u8));
+        Assert.False(scene.Windows.IsOpen("c"u8));
+        Assert.Equal(0, scene.B.Calls);
+        Assert.Equal(0, scene.C.Calls);
+        Assert.Null(b.Content);
+        WindowChrome a = scene.Windows.GetChrome("a"u8);
+        WindowChrome c = scene.Windows.GetChrome("c"u8);
+        Assert.Equal(30f, a.Position.X);
+        Assert.Equal(40f, a.Position.Y);
+        Assert.Equal(10f, b.Position.X);
+        Assert.Equal(20f, b.Position.Y);
+        Assert.Equal(20f, c.Position.X);
+        Assert.Equal(25f, c.Position.Y);
+    }
+
+    /// <summary>
     /// The re-entry rule for a later window: a handler that opens <c>c</c> at the report of <c>a</c> loses,
     /// because the line of <c>c</c> comes later in the order of register and names <c>c</c> as closed.
     /// </summary>
@@ -578,6 +705,63 @@ public sealed class WindowStateReadTests
 
         Assert.False(scene.Windows.IsOpen("a"u8));
         Assert.True(scene.Windows.IsOpen("c"u8));
+    }
+
+    /// <summary>
+    /// The re-entry rule for a handler that calls <see cref="WindowManager.ReadState"/>: the inner read finishes
+    /// first, and the outer read then goes on with its later windows. The outer line of <c>c</c> wins at its turn,
+    /// so <c>c</c> ends closed, also after the inner read opened it.
+    /// </summary>
+    [Fact]
+    public void AHandlerThatCallsReadStateFinishesTheInnerReadFirst()
+    {
+        WindowScene scene = new();
+        byte[] innerText = Encoding.UTF8.GetBytes(
+            "version=1\n"
+            + "window=b;x=10;y=20;width=200;height=150;open=1\n"
+            + "window=c;x=20;y=25;width=200;height=150;open=1\n");
+        byte[] outerText = Encoding.UTF8.GetBytes(
+            "version=1\n"
+            + "window=a;x=30;y=40;width=210;height=160;open=1\n"
+            + "window=b;x=100;y=110;width=200;height=150;open=1\n"
+            + "window=c;x=250;y=260;width=250;height=200;open=0\n");
+
+        List<string> reports = [];
+        bool ran = false;
+        (int Applied, int Skipped, int Version) innerResult = default;
+        scene.Windows.OpenChanged += (WindowManager windows, ReadOnlySpan<byte> name, bool isOpen) =>
+        {
+            reports.Add($"{Encoding.UTF8.GetString(name)}:{isOpen}");
+            if (ran || !name.SequenceEqual("a"u8))
+            {
+                return;
+            }
+
+            ran = true;
+            innerResult = windows.ReadState(innerText);
+        };
+
+        (int Applied, int Skipped, int Version) outerResult = scene.Windows.ReadState(outerText);
+
+        Assert.Equal((2, 0, 1), innerResult);
+        Assert.Equal((3, 0, 1), outerResult);
+        Assert.Equal(4, reports.Count);
+        Assert.Equal("a:True", reports[0]);
+        Assert.Equal("b:True", reports[1]);
+        Assert.Equal("c:True", reports[2]);
+        Assert.Equal("c:False", reports[3]);
+        Assert.True(scene.Windows.IsOpen("a"u8));
+        Assert.True(scene.Windows.IsOpen("b"u8));
+        Assert.False(scene.Windows.IsOpen("c"u8));
+        WindowChrome a = scene.Windows.GetChrome("a"u8);
+        WindowChrome b = scene.Windows.GetChrome("b"u8);
+        WindowChrome c = scene.Windows.GetChrome("c"u8);
+        Assert.Equal(30f, a.Position.X);
+        Assert.Equal(40f, a.Position.Y);
+        Assert.Equal(10f, b.Position.X);
+        Assert.Equal(20f, b.Position.Y);
+        Assert.Equal(20f, c.Position.X);
+        Assert.Equal(25f, c.Position.Y);
     }
 
     /// <summary>
@@ -710,6 +894,14 @@ public sealed class WindowStateReadTests
 
     /// <summary>The exception of a content factory. Copied from <see cref="WindowManagerTests"/>.</summary>
     private sealed class FactoryFailure : Exception
+    {
+    }
+
+    /// <summary>
+    /// The exception of an <see cref="WindowManager.OpenChanged"/> handler. Copied from
+    /// <see cref="WindowOpenCloseTests"/>.
+    /// </summary>
+    private sealed class ReportFailure : Exception
     {
     }
 }
