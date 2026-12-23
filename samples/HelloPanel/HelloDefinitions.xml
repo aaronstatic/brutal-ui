@@ -2,6 +2,10 @@
   <ui:Panel name="hello.widgets" slot="top" template="HelloModes.CreateWidgetPanel" />
   <ui:Panel name="hello.state" slot="bottom" template="HelloState.xml" />
   <ui:Panel name="hello.info" slot="bottom" template="HelloModes.CreateInfoPanel" />
+  <ui:Panel name="hello.size.panel" slot="none" template="HelloWindow.CreateSizePanel" />
+  <ui:Panel name="hello.notes.panel" slot="none" template="HelloWindow.CreateNotesPanel" />
+  <ui:Panel name="hello.dialog.panel" slot="none" template="HelloWindow.CreateDialogPanel" />
+  <ui:Panel name="hello.sure.panel" slot="none" template="HelloWindow.CreateSurePanel" />
   <ui:Layout name="hello.layout" template="HelloModes.CreateLayout" />
   <ui:Mode name="hello.main" layout="hello.layout" actions="hello.actions">
     <ui:Slot name="top">
@@ -19,4 +23,11 @@
       <ui:PanelRef name="hello.info" />
     </ui:Slot>
   </ui:Mode>
+
+  <ui:Window name="hello.size" panel="hello.size.panel" title="Demo Window" position="700 140" min-size="240 120" />
+  <ui:Window name="hello.notes" panel="hello.notes.panel" title="Notes" position="860 240">
+    <ui:ModeRef name="hello.main" />
+  </ui:Window>
+  <ui:Window name="hello.dialog" panel="hello.dialog.panel" title="Confirm" position="480 260" modal="true" />
+  <ui:Window name="hello.sure" panel="hello.sure.panel" title="Are you sure?" position="520 320" modal="true" />
 </ui:Definitions>
