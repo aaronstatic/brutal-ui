@@ -76,7 +76,7 @@ A second audience. They know UI Toolkit, UXML, and USS. brutal-ui keeps those co
 
 ### Render through ImDrawList
 
-The first renderer walks the element tree and emits into an `ImDrawList`. The existing BRUTAL Vulkan and OpenGL backends draw it. This gives both graphics APIs, fonts, textures, and clip rects on day one. Effects beyond the draw list, like shadows and blur, come later through draw callbacks.
+The first renderer walks the element tree and emits into an `ImDrawList`. The existing BRUTAL Vulkan and OpenGL backends draw it. This gives both graphics APIs, fonts, textures, and clip rects on day one. Effects beyond the draw list, like shadows and gradients, come later. A renderer spike decides the path: draw callbacks on the draw list, or an own renderer behind the same interface.
 
 ### A C# flexbox engine
 
@@ -88,7 +88,15 @@ Each release runs an allocation test on layout and draw, and a benchmark on a 10
 
 ### Scale, drag, and shadow
 
-Public alpha feedback named these three: UI scaling for HiDPI displays and a player scale setting, in-game drag and drop for inventory-like screens, and shadows for depth. The window content-scale event already reaches the `UiContext.OnContentScale` slot. The plan gives it a consumer, scales the layout, the style lengths, and the fonts, and inverse-transforms the pointer. Drag and drop builds on the widget capture rule; window dragging ships with the window model, and the general form follows. Shadows come through the paint members and the draw callbacks that the section above defers.
+Public alpha feedback named these three: UI scaling for HiDPI displays and a player scale setting, in-game drag and drop for inventory-like screens, and shadows for depth. The window content-scale event already reaches the `UiContext.OnContentScale` slot. The plan gives it a consumer, scales the layout, the style lengths, and the fonts, and inverse-transforms the pointer. Drag and drop builds on the widget capture rule; window dragging ships with the window model, and the general form follows. Shadows come through the paint members, on the path that the renderer spike chooses.
+
+### Learn from GPUI, keep the game model
+
+A review of GPUI in December 2026 confirmed the core of brutal-ui: a retained tree, dirty bits, a fixed pass order, a stylesheet, and game input. GPUI builds its tree again for each frame and allocates in the frame, and that model does not fit a game loop. brutal-ui takes the ideas that fit: an overlay layer for popups, a hit test after layout, a virtualized list, typed pixel units, springs, and tools for the developer. It adds what a game needs and GPUI does not have: spatial focus for a gamepad, element transforms, 9-slice images, and a drag that a gamepad can drive. `docs/technical-design.md` holds the order.
+
+### Features before adoption
+
+Adoption is not a goal now. The user guide, the example gallery, and the NuGet release wait until the feature set of the phase plan stands.
 
 ---
 

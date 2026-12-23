@@ -4,7 +4,7 @@ A UI framework for the [BRUTAL](https://github.com/ahwootech/brutal) C# framewor
 
 brutal-ui gives you an element tree, a flexbox layout engine, a stylesheet with a CSS-subset parser, data binding, and a panel and mode model. It renders through the Dear ImGui draw list that BRUTAL already ships. It allocates nothing in the frame loop after warm-up, and a test proves it. The XML markup loader reads the element tree and the panel, layout, and mode records from XML.
 
-> **Status: early alpha, public.** The repository is public. Nothing is on NuGet yet. The element tree, the flexbox engine, the allocation gate, the ImGui renderer, the style system with a CSS-subset parser, the widgets, input routing, the gamepad state, the typed action map, and the framework layer (stores, bindings, commands, panels, modes) are in place and tested: the suite runs 2921 tests. The XML markup loader and the debugger window are not written yet, and the input epic has two features left. Expect the API to change before the first public release.
+> **Status: early alpha, public.** The repository is public. Nothing is on NuGet yet. The element tree, the flexbox engine, the allocation gate, the ImGui renderer, the style system with a CSS-subset parser, the widgets, input routing, the gamepad state, the typed action map, and the framework layer (stores, bindings, commands, panels, modes, windows) are in place and tested: the suite runs 3856 tests. The XML markup loader, the element generator, and the window manager are also in place. The virtualized list, UI scaling, drag and drop, shadows, and the debugger window are not written yet. `docs/overview.md` holds the roadmap. Expect the API to change before the first public release.
 
 ## Why brutal-ui
 

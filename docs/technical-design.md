@@ -63,12 +63,24 @@ BRUTAL ships the hard low-level parts. The single most important factor is that 
 - **mosaic-ui.** Stores with selector subscriptions, panels in slots, modes as panel sets, a window manager, a command registry, an event bus, a service registry. The runtime is 4363 lines, and the non-Unity parts copy with no change.
 - **Unity UI Toolkit.** The element tree with classes and names, flexbox layout, a stylesheet with pseudo-states, a markup format. brutal-ui keeps the concepts under new names.
 - **Dear ImGui 1.92.** The dynamic font system (`ImFontBaked`, `PushFont(font, size)`), `ImDrawList`, `ImDrawDataBuilder`, and the texture registration on the backends.
+- **GPUI.** A review of GPUI on 2026-12-23 gave these ideas. Section 16 gives each one a phase.
+  - An overlay layer that paints after the tree, with an anchor step that keeps a popup on the screen.
+  - A hit test that runs after the layout pass, so the hover follows the layout of the same frame.
+  - The list model: an item count and a bind callback, a visible range from arithmetic, a deferred scroll to an item, and a scroll anchor of an item and an offset.
+  - The drag model: one drag session, a typed payload, a start threshold, and a drop target that the bubble walk finds.
+  - The input modality (keyboard, pointer, or gamepad) and a focus-visible state.
+  - Typed units for logical pixels and device pixels, with a snap to device pixels at paint.
+  - Draw primitives as plain structs in pooled buffers, with the clip in each primitive.
+  - One signed-distance shader for corner radii, borders, gradients, and shadows.
+  - Springs that keep their velocity when the target changes.
+  - A frame overlay, an element inspector, and a test context with simulated input.
 
 ### What We Avoid
 
 - **Immediate mode for the player UI.** ImGui rebuilds the UI each frame from code. Game UI needs persistent state, transitions, and data binding. A retained tree is the right model.
 - **A native layout library.** Yoga through `Brutal.Interop` is possible. A C# flexbox keeps the allocation rule in our hands and avoids a native binary for each platform.
 - **Full CSS.** The style system supports type, class, name, and pseudo-state selectors only. A selector holds one compound, or a child chain (`.a > .b`) or a descendant chain (`.a .b`) of depth 2. A descendant chain reads the parent and the grandparent only. No sibling, attribute, universal, or `:not` selectors in the first release.
+- **The GPUI frame model.** GPUI builds its element tree again for each drawn frame, allocates in the frame, and draws on demand. It has no stylesheet, no gamepad input, and no widget set. brutal-ui keeps the retained tree, the dirty bits, the fixed pass order, and the stylesheet.
 - **ScriptableObjects.** mosaic-ui used them for definitions. brutal-ui uses plain C# records and an optional file loader.
 
 ### BRUTAL constraints
@@ -909,7 +921,7 @@ The aspect is `natural.X / natural.Y`. A natural size with a component of 0, or 
 ### Design Decisions
 
 - The interface takes spans and structs only. No strings, no arrays.
-- Shadows and blur are out of scope for the first release. The interface gains an `Effect` command later, implemented through `ImDrawList.AddCallback`.
+- Shadows and blur are out of scope for the first release. The renderer spike of section 16 decides the path: an `Effect` command through `ImDrawList.AddCallback`, or an own renderer with a primitive buffer and a signed-distance shader.
 
 ---
 
@@ -2203,13 +2215,13 @@ var panel = new Element().Class("hud")
 
 ### Open issue
 
-The Vulkan backend binds one render pass at construction. Phase 5 tests a second backend instance first. A per-call render pass needs a change in BRUTAL, filed as an issue upstream.
+The Vulkan backend binds one render pass at construction. Phase 10 tests a second backend instance first. A per-call render pass needs a change in BRUTAL, filed as an issue upstream.
 
 ---
 
 ## 13. Configuration
 
-- `UiContext.CreateInfo` sets the default stylesheet, the font set, and the measurer. The display scale lands with phase 6: the context holds the scale, and the layout pass, the style lengths, and the font measure read it.
+- `UiContext.CreateInfo` sets the default stylesheet, the font set, and the measurer. The display scale lands with phase 7: the context holds the scale, and the layout pass, the style lengths, and the font measure read it.
 - Mode, panel, and window definitions load from XML files or from C# records.
 - `WindowManager.WriteState` and `ReadState` give the window positions, the sizes, and the open states as UTF-8 text. The game owns the file.
 
@@ -2328,19 +2340,74 @@ Stylesheet model and parser, pseudo-states, transitions, pointer and keyboard ro
 
 Stores, bindings, panels, modes, slots, commands, event bus, services, the action map, the XML element loader.
 
-### Phase 4: windows and lists (2 weeks)
+### Phase 4: windows (2 weeks)
 
-`WindowManager`, the virtualized `ListView`, `DataList`, the debugger window. `WindowChrome` is in Core: the feature windows/window-chrome shipped the element with its drag, clamp, reports, and XML form (section 5 and section 11). `WindowDefinition` is in Framework: the feature windows/window-definition shipped the record, its XML form, `DefinitionLoadResult.Windows`, and the load checks (section 10 and section 11), and window-manager reads the records. `WindowManager` is complete: the feature windows/window-manager shipped the layer, the stack, the three commands per window, the mode list, and the panel conflict checks (section 10), `RegisterTo` registers the loaded windows through the attached manager, and `WindowManagerAllocationTests` is the twenty-sixth allocation gate (section 14). Persistence is in the manager: the feature windows/window-persistence shipped `WriteState`, `ReadState`, `HasStateChanged`, `ResetPlacement`, and `ResetAllPlacements`, so the window state moves as UTF-8 text between the manager and a file that the game owns (section 10), and `WindowStateAllocationTests` is the twenty-seventh allocation gate (section 14). Modal windows are complete: the feature windows/modal-windows shipped `UiContext.InputScope` in Core and the blocker, `HasModal`, the focus trap, the stack of two dialogs with the focus of each one, the mode rule, and the sample dialog over a dialog on F4 (section 4, section 9, and section 10), and `ModalWindowAllocationTests` is the twenty-eighth allocation gate (section 14). The window part of the phase closes in the sample: the feature windows/window-sample puts the windows in `HelloDefinitions.xml`, shows them in every run, keeps their places, their sizes, and their open state in `HelloWindows.txt`, drives each window step in the 8-frame smoke cycle on line 9, and adds `SampleWindowAllocationTests` as the twenty-ninth allocation gate (section 11 and section 14). The rest of the phase stands: the virtualized `ListView`, `DataList`, and the debugger window.
+`WindowManager` and `WindowChrome`. This phase is complete. `WindowChrome` is in Core: the feature windows/window-chrome shipped the element with its drag, clamp, reports, and XML form (section 5 and section 11). `WindowDefinition` is in Framework: the feature windows/window-definition shipped the record, its XML form, `DefinitionLoadResult.Windows`, and the load checks (section 10 and section 11), and window-manager reads the records. `WindowManager` is complete: the feature windows/window-manager shipped the layer, the stack, the three commands per window, the mode list, and the panel conflict checks (section 10), `RegisterTo` registers the loaded windows through the attached manager, and `WindowManagerAllocationTests` is the twenty-sixth allocation gate (section 14). Persistence is in the manager: the feature windows/window-persistence shipped `WriteState`, `ReadState`, `HasStateChanged`, `ResetPlacement`, and `ResetAllPlacements`, so the window state moves as UTF-8 text between the manager and a file that the game owns (section 10), and `WindowStateAllocationTests` is the twenty-seventh allocation gate (section 14). Modal windows are complete: the feature windows/modal-windows shipped `UiContext.InputScope` in Core and the blocker, `HasModal`, the focus trap, the stack of two dialogs with the focus of each one, the mode rule, and the sample dialog over a dialog on F4 (section 4, section 9, and section 10), and `ModalWindowAllocationTests` is the twenty-eighth allocation gate (section 14). The window part of the phase closes in the sample: the feature windows/window-sample puts the windows in `HelloDefinitions.xml`, shows them in every run, keeps their places, their sizes, and their open state in `HelloWindows.txt`, drives each window step in the 8-frame smoke cycle on line 9, and adds `SampleWindowAllocationTests` as the twenty-ninth allocation gate (section 11 and section 14). The lists moved to phase 6, and the debugger window moved to the tooling track.
 
-### Phase 5: world space (2 weeks)
+### The order after phase 4
 
-`WorldPanel`, offscreen render target, the WorldSpace sample, the upstream issue if the render pass needs a change.
+The plan changed on 2026-12-23, after the GPUI review (section 2). The order follows the dependencies and the public-alpha feedback. Adoption is not a goal now: the user guide, the example gallery, and the NuGet release wait until phase 9 closes.
 
-### Phase 6: scale, drag, and shadow (3 weeks)
+### Phase 5: foundations
 
-UI scaling: a display-scale factor that the layout pass, the style lengths, the font measure, and the pointer inverse transform follow. The content-scale event of the window already reaches `UiContext.OnContentScale`; this phase gives it a consumer. See Configuration, section 13.
-In-game drag and drop: a drag source, a drag ghost element, and drop targets, on the capture rule of `IDragCapture`. Window dragging landed with `WindowChrome` in Core (section 5); this is the general form for inventory-style screens.
-Shadows: the first paint members and draw callbacks beyond the flat `ImDrawList` fills, for the drop shadow and depth effects that the mission statement defers.
+The parts that the later phases build on.
+
+- **Overlay layer.** A layer that paints after each other root, with a priority. An anchor step runs after the layout pass. It attaches a popup to an element and flips it when it leaves the viewport. Tooltips, dropdowns, context menus, and the drag ghost use this layer.
+- **Hit test after layout.** When the layout pass changes a rect, the context runs one more hit test at the last pointer position. This removes the stale hover of section 5, where a layout change under a still pointer changes no state.
+- **Input modality.** Core holds the last input kind: keyboard, pointer, or gamepad. A `FocusVisible` pseudo-state follows it, and the hover state clears in gamepad mode.
+- **Spatial focus.** A focus move in a direction finds the nearest focusable element in that direction. The actions `NavigateUp` and `NavigateDown` use it, and `UiActions` gains `NavigateLeft` and `NavigateRight`. A focus group limits the search, and a closed group gives the focus back to its last owner.
+- **Scroll parts.** `ScrollView` gains a scroll bar, a `ScrollTo` call, and a scroll that keeps the focus owner in view. `PaintWalk` skips a subtree that lies outside the clip.
+
+### Phase 6: lists
+
+The virtualized `ListView` and the bound `DataList`.
+
+- The API is an item count and a bind callback. The list holds a pool of row elements that it builds at warm-up, and it binds a row again only when its index changes.
+- The uniform case has two dimensions: an item size and a column count. One type then gives a list and an inventory grid.
+- The visible range comes from arithmetic. The list keeps some rows outside the view on each side.
+- `ScrollToItem(index, strategy)` resolves after the layout pass. The scroll anchor is an item and an offset.
+- A bottom alignment with a follow mode serves chat and combat logs.
+- The focus is an index of the list, not an element, so it survives the reuse of a row. A direction key changes the index, scrolls, and focuses the row.
+- Rows of different heights use a prefix-sum array of heights, built at warm-up, with an estimate for a row with no measure.
+
+### The renderer spike
+
+A time-boxed spike answers one question: does brutal-ui stay on `ImDrawList` for effects, or does it gain an own renderer? The spike runs beside phase 5 and phase 6, and it closes before phase 7 starts. It ships no product code.
+
+The spike builds each of these on both paths: a rounded rect with a different radius for each corner, a border with a different width for each side, a linear and a radial gradient, a drop shadow, a rotated and scaled element, and a 9-slice image.
+
+- **Path A.** `ImDrawList` with vertex work on the CPU, plus `AddCallback` with a custom pipeline for the shadow and the gradient.
+- **Path B.** An `IUiRenderer` that writes plain primitive structs into pooled buffers, sorts them by layer and texture, and draws them with one instanced signed-distance shader through the BRUTAL Vulkan backend.
+
+The spike reports, for each path: the allocation after warm-up, the frame time and the draw call count on the 1000-element tree, the quality at a scale of 1.5 and 2, the fit with the one render pass of `VulkanBackend`, the work for OpenGL, the path for text, and the fit with world-space panels. The decision goes into section 8.
+
+### Phase 7: scale and drag
+
+- **UI scaling.** A display-scale factor that the layout pass, the style lengths, the font measure, and the pointer inverse transform follow. Typed units separate logical pixels from device pixels, and the paint snaps rects, borders, and radii to device pixels. The content-scale event of the window already reaches `UiContext.OnContentScale`; this phase gives it a consumer. See Configuration, section 13.
+- **In-game drag and drop.** One drag session on `UiContext` holds the source element, a payload type tag with a value, the pointer offset, and a start threshold. A drag source starts the session, and the bubble walk from the hit finds the drop target. The pseudo-states `DragOver` and `DragOverValid` style the target. The hover state stays clear during a drag, and the routing gate reads `true` for the whole session. The ghost is a root of the overlay layer. Escape cancels. One slot reports a drop on no target. A gamepad drives the same session: pick up, move the focus, place. Window dragging landed with `WindowChrome` in Core (section 5); this is the general form for inventory-style screens.
+
+### Phase 8: render effects
+
+On the path that the spike chose: shadows, gradients, a different radius for each corner, a different width for each border side, element transforms (translate, scale, rotate) with the inverse transform in the hit test, 9-slice images, and a canvas element with line and polygon calls for a minimap or a graph.
+
+### Phase 9: motion and text
+
+- **Motion.** A spring easing that keeps its velocity when the target changes. Keyframe animations in the stylesheet. Transitions of the transform members. A reduce-motion setting.
+- **Text.** A single-line mode, a text alignment, and an ellipsis for `Label`. Rich text runs with a color, a font, and a size for each run, and an inline image run for a button prompt. The style gains `gap`, the font weight, and the line height.
+
+### Phase 10: world space
+
+`WorldPanel`, offscreen render target, the WorldSpace sample, the upstream issue if the render pass needs a change. This phase is last, because it waits on the render pass of `VulkanBackend` and on the result of the spike.
+
+### The tooling track
+
+This work depends on no phase, and it runs beside them.
+
+- **Debugger.** A frame overlay first: the time of the style pass, the layout pass, and the draw, and the bytes of each frame. Then an element picker that shows the computed style and the rules that matched. `BrutalUi.Debugger` is the home.
+- **Hot reload.** A debug build watches a stylesheet or a template file, parses it again, and marks the tree for a restyle. The reload can allocate.
+- **Test context.** A public `UiTestContext` with a simulated click and key, a bounds read by element name, and a clock that the test owns. A game tests its own UI with it.
+- **Pixel tests.** Tests with no stored image: a scene that renders two times gives the same pixels, and a move by whole pixels moves the image. A seeded test compares the draw calls of an updated tree with the draw calls of a fresh tree.
+- **CI.** `.github/workflows/ci.yml` runs the build and the tests on each push. The GPU smoke run stays in `scripts/test-linux.sh`, because it needs a GPU.
 
 ---
 

@@ -1,0 +1,43 @@
+# Build and test on each push and pull request.
+# The GPU smoke run stays in scripts/test-linux.sh, because it needs a GPU.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Brutal.Vulkan loads the unversioned libvulkan.so, so the dev package is needed.
+      # Xvfb gives the hidden-window tests a display.
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libvulkan-dev xvfb
+
+      - name: Build
+        run: dotnet build brutal-ui.sln
+
+      - name: Test
+        run: xvfb-run -a dotnet test --solution brutal-ui.sln
