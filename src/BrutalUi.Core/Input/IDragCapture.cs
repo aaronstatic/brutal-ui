@@ -30,8 +30,9 @@ namespace BrutalUi.Core;
 /// The limits: the hit test still runs for a captured move. <see cref="PseudoStates.Hover"/>,
 /// <see cref="UiContext.PointerHit"/>, and the routing gate (<see cref="UiContext.RoutingGate"/>) follow the hit, not
 /// the capture element. A drag over the game world thus gives a <see cref="UiRoutingGate.PointerOverUi"/> of
-/// <see langword="false"/>. A move with a target from the caller keeps its target. A press, a release, and a scroll
-/// keep the route of the hit.
+/// <see langword="false"/>. While <see cref="UiContext.InputScope"/> is active, the value is
+/// <see langword="true"/>, also over the game world. A move with a target from the caller keeps its target. A press,
+/// a release, and a scroll keep the route of the hit.
 /// </para>
 /// <para>
 /// Limit of the ring: the ring drops its oldest entry when it is full. A dropped <see cref="UiEventType.PointerUp"/>

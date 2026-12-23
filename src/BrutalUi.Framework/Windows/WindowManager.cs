@@ -60,22 +60,24 @@ namespace BrutalUi.Framework;
 /// the blocker has no rect, and a pointer event of the same drain, or of the first drain after an open that runs
 /// between two updates, can still reach an element below. A later open has the rect of the last layout. The style:
 /// a rule with <c>opacity: 0</c> on <c>window-blocker</c> makes the blocker pass presses, as for each element; use
-/// the alpha of its background color instead. The box: the manager sets the position, the size, the margin, and the
-/// display of the blocker inline, so no rule shrinks it or removes it, and the blocker covers the layer only, so the
-/// viewport must be finite, as the layer rule states.
+/// the alpha of its background color instead. The box: the manager sets the position, the size, both maximum sizes,
+/// the margin, and the display of the blocker inline, so no rule shrinks it or removes it, and the blocker covers the
+/// layer only, so the viewport must be finite, as the layer rule states.
 /// </para>
 /// <para>
 /// The focus rule: while a modal window shows, the manager sets <see cref="UiContext.InputScope"/> to the front-most
 /// one, so Tab, <see cref="UiContext.SetFocus(Element)"/>, and a press cannot move the keyboard focus out of it. A
 /// press on the blocker keeps the focus. When the first modal window shows, the manager keeps the element that holds
 /// the focus. When no modal window shows any more, that element gets the focus back. When it cannot take the focus,
-/// for example because it is disabled or removed, no element holds the focus. When a dialog loses the top to a higher
-/// dialog, the manager saves its focus element. When the top dialog closes, or its mode hides it, the lower dialog
-/// gets the scope and its saved element back. A lower dialog with no saved element, or with a saved element that
-/// cannot take the focus, gets none back, and no element holds the focus. A close discards the saved element, so the
-/// next open starts at the first element of the content. A mode hide keeps it, so the dialog returns with its focus.
-/// A raise of a lower dialog moves the focus to that dialog and saves the focus of the old top, so the two dialogs
-/// keep their own elements while they swap. A window that is not modal changes no focus. The manager owns
+/// for example because it is disabled or removed, no element holds the focus. A mode that hides the last shown
+/// dialog ends the return of the base focus. The mode swap takes the panel out of the tree, so the later close finds
+/// no base element and gives no focus back. When a dialog loses the top to a higher dialog, the manager saves its
+/// focus element. When the top dialog closes, or its mode hides it, the lower dialog gets the scope and its saved
+/// element back. A lower dialog with no saved element, or with a saved element that cannot take the focus, gets none
+/// back, and no element holds the focus. A close discards the saved element, so the next open starts at the first
+/// element of the content. A mode hide keeps it, so the dialog returns with its focus. A raise of a lower dialog
+/// moves the focus to that dialog and saves the focus of the old top, so the two dialogs keep their own elements
+/// while they swap. A window that is not modal changes no focus. The manager owns
 /// <see cref="UiContext.InputScope"/>, so a game with modal windows does not write it.
 /// </para>
 /// <para>
@@ -97,10 +99,13 @@ namespace BrutalUi.Framework;
 /// <c>window.close.</c> plus the window name.
 /// </para>
 /// <para>
-/// Three limits of the focus stand. The hidden first element: the first open runs before the style pass, so an
+/// Four limits of the focus stand. The hidden first element: the first open runs before the style pass, so an
 /// element that a sheet hides can take the first focus. The second <see cref="UiContext.Update(float)"/> after the
-/// open moves the focus to the first shown element of the window that accepts it, which can be the close button. The
-/// char of the key: a letter key or Space that opens or closes a window can send its char of the same drain to a
+/// open moves the focus to the first shown element of the window that accepts it, which can be the close button.
+/// The hidden window: a window that its style hides at the start of a drain, for example with opacity 0 before a
+/// fade, loses its focus. Call <see cref="UiContext.SetFocus(Element)"/> when the window shows, or start the fade
+/// above opacity 0. The char of the key: a letter key or Space that opens or closes a window can send its char of the
+/// same drain to a
 /// <see cref="TextField"/> that gets the focus. The key of the close: when a key press closes the window and no
 /// element gets the focus back, <see cref="UiContext.GameInput"/> holds that key in the same
 /// <see cref="UiContext.Update(float)"/>, because the drain reads the gate at its end.
@@ -324,6 +329,7 @@ public sealed class WindowManager
         _blocker.Inline.Position = PositionType.Absolute;
         _blocker.Inline.Left = _blocker.Inline.Top = _blocker.Inline.Right = _blocker.Inline.Bottom = Length.Px(0f);
         _blocker.Inline.Width = _blocker.Inline.Height = Length.Auto;   // a sheet rule cannot shrink it
+        _blocker.Inline.MaxWidth = _blocker.Inline.MaxHeight = Length.Undefined;  // a sheet rule cannot cap it
         _blocker.Inline.Margin = LengthEdges.All(0f);
         _blocker.Inline.Display = Display.Flex;                         // a sheet rule cannot remove it
 

@@ -334,7 +334,7 @@ This phase changes the focus, the press state, and the gate in the drain of Core
 
 ### Confirmed Assumptions
 
-The coordinator answered Q1 to Q5 with the recommended option of each question. The planner sent the stop check with A1 to A9. The coordinator stopped before it answered, and a status mail told the planner to decide, so the planner took A1 to A9 as they are. No person confirmed A1 to A9.
+The coordinator answered Q1 to Q5 with the recommended option of each question. The planner sent the stop check with A1 to A9. The coordinator stopped before it answered, and a status mail told the planner to decide, so the planner took A1 to A9 as they are. The user confirmed A1 to A9 with "all hold" in the stop check of the plan interview on 2026-12-22.
 
 - Q1 The demo of phase 1: run HelloPanel with `--window` and press F4. A modal window opens over a dimmed screen. A click on the panels or on the other windows does nothing. The X button closes the modal window, and the clicks work again. The focus trap comes in phase 2.
 - Q2 The focus on open: the first focusable element in the modal window, or no element when it has none.
@@ -442,7 +442,7 @@ An evaluator checks each item from the repository root on Linux, with no knowled
 
 A person can change each of these. The plan builds on the first choice.
 
-- **O1.** The coordinator confirmed Q1 to Q5. No person confirmed A1 to A9. A person can still change each one. A change of Q3 changes the most code: a block of the hotkeys needs a rule in the unhandled input slot, in the gamepad path of `UiActionMap`, and in their tests. A change of A2 comes next, because it needs a cut of the hit test in Core.
+- **O1.** The coordinator confirmed Q1 to Q5. The user confirmed A1 to A9 with "all hold" on 2026-12-22. A person can still change each one. A change of Q3 changes the most code: a block of the hotkeys needs a rule in the unhandled input slot, in the gamepad path of `UiActionMap`, and in their tests. A change of A2 comes next, because it needs a cut of the hit test in Core.
 - **O2.** A8 skips the X button for the first focus, although the title bar comes before the content in the tree. `WindowGripTests` pins this Tab order, and the plan keeps it. The other choice is the X button first. Enter or Space right after the open then closes the dialog.
 - **O3.** While a stacked dialog closes, A7 gives no focus to a lower dialog whose saved element is gone. The other choice is its first focusable element, which removes `WasTop`.
 

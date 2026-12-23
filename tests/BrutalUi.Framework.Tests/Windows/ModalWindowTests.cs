@@ -192,6 +192,8 @@ public sealed class ModalWindowTests
                 {
                     BackgroundColor = BlockerFill,
                     Width = 10f,
+                    MaxWidth = 10f,
+                    MaxHeight = 10f,
                     Margin = LengthEdges.All(5f),
                     Display = Display.None,
                 })

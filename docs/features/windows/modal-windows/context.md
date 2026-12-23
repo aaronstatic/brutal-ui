@@ -3,7 +3,9 @@
 **Last Updated:** 2026-12-23
 **Current Phase:** Phase 3 - Stacked Dialogs, the Mode Rule, and the Gate
 **Status:** ✅ Phase 3 built (group 1: tasks 3.1 to 3.3, group 2: tasks 3.4 and 3.5) and verified. The check of
-`.beast-mode/briefs/windows/modal-windows/phase-3-verify.md` returned PASS, Demo PASS. All 17 tasks complete.
+`.beast-mode/briefs/windows/modal-windows/phase-3-verify.md` returned PASS, Demo PASS. All 17 tasks complete. The
+cross-phase review fixes are done too: all 5 findings closed in three groups, one verifier, review-fix check PASS,
+Demo none. See the Fix Record in `code-review.md`.
 
 ---
 
@@ -31,6 +33,15 @@
   warm-up prime extended to both dialogs in `Program.cs`), the two runbooks, `docs/technical-design.md` sections 4,
   10, 14, and 16, and the `CHANGELOG.md` line. No file under `src/` or `tests/` changed; the same total 3765.
 - Phase 3 check: PASS, Demo PASS (`phase-3-verify.md`).
+
+- ✅ Review fixes (cross-phase review `code-review.md`), three groups with one `game-dev` agent each: group 1
+  (`review-fix-g1`): CR-1, the blocker `MaxWidth`/`MaxHeight` inline lock with the sheet-rule test extended and
+  fail-before-fix proof; CR-3, the mode-hide limit stated in the focus rule and pinned by the 13th
+  `ModalStackTests` case (user decision, choice 1, no behavior change). Group 2 (`review-fix-g2`): CR-2, the
+  hidden-window limit in the class remarks and section 10; CR-5, the design-doc raise advice and the two
+  branch-state sentences. Group 3 (`review-fix-g3`): CR-4, the active-scope case in the two Core remarks and the
+  `Modal` docs in the three places, comments only. See Decisions 11 to 15. Suite total 3766, failed 0, skipped 4.
+- Review-fix check: PASS, Demo none (`review-fix-verify.md`).
 
 **What's Next:**
 - 📋 The coordinator merges the feature into `epic/windows`. The epic branch also holds window-persistence, which
@@ -195,12 +206,98 @@ breaks the sample 0-byte gate, the same fault Decision 7 fixed for `hello.dialog
 
 ---
 
+## Review Fix - Group 1 (CR-1, CR-3)
+
+### Decision 11: The blocker maximum locks sit in the constructor (CR-1)
+**Date:** 2026-12-23
+**Decision:** The constructor sets `_blocker.Inline.MaxWidth = _blocker.Inline.MaxHeight = Length.Undefined` next
+to the size, margin, and display locks. The box limit in the class remarks names both maximum sizes.
+**Rationale:** The layout applies the two limits to the size the insets give (`LayoutMath.BoundAxis` in
+`LayoutEngine.Absolute.cs`), so a sheet rule with `max-width` and `max-height` shrank the blocker to 10 x 10 in the
+review probe, and clicks passed the modal dialog. `Length.Undefined` gives no cap.
+**Impact:** `ASheetRuleGivesTheFillAndCannotShrinkOrRemoveTheBlocker` now sets both maximums in its rule. The test
+failed against the unlocked constructor with the rect (0, 0, 10, 10) and passes with (0, 0, 800, 600). The lock
+allocates nothing per frame, because only the constructor writes it. `Arrange` stays the only order owner
+(Decision 3).
+
+### Decision 12: The CR-3 base-focus loss is documented and pinned, not changed
+**Date:** 2026-12-23
+**Decision:** User decision (inbox 2026-12-23 07:02): choice 1. The focus rule in the class remarks states: a mode
+that hides the last shown dialog ends the return of the base focus. The mode swap takes the panel out of the tree,
+so the later close finds no base element and gives no focus back. No behavior changed.
+**Rationale:** The quality bar names this case, and no test pinned either result. A pin keeps the documented limit
+honest. Choice 2, keep the element, needs a second field and a clear rule at the close of the hidden dialog.
+**Impact:** `ModalStackTests.AModeHideOfTheLastDialogEndsTheReturnOfTheBaseFocus` pins the probe result: after the
+close no element holds the focus, and the final `SetFocus(PlayButton)` gives true, so the button stands in the tree
+and shown. The solution total rose from 3765 to 3766.
+
+---
+
+## Review Fix - Group 2 (CR-2, CR-5)
+
+### Decision 13: The CR-2 hidden-window limit reads in both focus limit lists
+**Date:** 2026-12-23
+**Decision:** The class remarks of `WindowManager` and the focus rule of section 10 each gained the hidden-window
+limit, and each limit count rose from three to four. The brief names the "modal rule" of section 10; the edit went
+to the focus rule there, because the limit is a focus limit and the focus rule holds the stated focus limits. The
+modal rule keeps its three blocker limits.
+**Rationale:** The open gives the focus to the first element of the content before the first style pass. When the
+style then hides the dialog, for example with `opacity: 0` before a fade, the next drain finds a hidden owner, the
+scope itself is hidden, so the search gives `null`, and the owner clears. The known limits named a hidden first
+element, not a hidden window, so the author of a fading dialog had no advice. The review accepts a docs fix, not a
+change of the stale rule of `UiContext`, which would need a rule for key events in the meantime.
+**Impact:** Comments and prose only. No code line and no test changed. The new remarks sentence uses no cref target
+that the same remarks did not use before: `UiContext.SetFocus(Element)` already stood there.
+
+### Decision 14: The CR-5 branch-state sentences leave section 14; the plant note stays
+**Date:** 2026-12-23
+**Decision:** The modal rule now says a game raises a dialog "by `Open` or by the open command". The twenty-eighth
+gate text dropped "Section 14 names no twenty-seventh line..." and the clean-run total sentence. The `BringToFront`
+mention in the twenty-sixth gate text stays: it names the method a plant ran on, not advice to a game, and the
+brief keeps edits out of that line.
+**Rationale:** `WindowManager.BringToFront` is private, so the old raise advice named an unclosable door. Decision 9
+already holds the gate-number fact, and the measured totals stand in this file; section 14 prose must not pin a
+total the merge changes, and the epic branch holds the twenty-seventh line.
+**Impact:** Design-doc prose only. Grep proofs: `or a command`, `Section 14 names no twenty-seventh`, and
+`total 3765` now match nothing in `docs/technical-design.md`. Group 1 left the window-manager test bullet stale:
+`ModalStackTests` reads 13 tests, and the bullet names its new pin test, so this group corrected that one bullet.
+The modal rule's box limit now names both maximum sizes, matching the CR-1 lock of group 1.
+
+---
+
+## Review Fix - Group 3 (CR-4)
+
+### Decision 15: The CR-4 scope case reads in plain prose in Core; the `Modal` docs link to the manager rules
+**Date:** 2026-12-23
+**Decision:** The press-call remark of `UiUnhandledInputHandler` and the limits remark of `IDragCapture` each state
+the active-scope case in plain prose, and the `IDragCapture` edit holds the one scope sentence only. All three
+`Modal` docs of `WindowDefinition` - the private field, the record property, and the create-info field - move to the
+review shape: shows above each window that is not modal, blocks the input to everything below it, keeps the keyboard
+focus, default `false`, plus the link "See the modal rule and the focus rule in the remarks of
+`<see cref="WindowManager"/>`." The Core files use same-assembly crefs only (`UiContext.InputScope`,
+`UiRoutingGate.PointerOverUi`).
+**Rationale:** With an active `UiContext.InputScope` the two old Core statements are wrong: the gate gives `true`
+also over no hit, and a press over no element keeps the focus. The remarks of `InputScope` allow a game to write a
+scope with no blocker, so a game reaches these cases. A `WindowManager` cref from Core is an unresolvable cref,
+warning CS1574, and warnings are errors. Plan criterion I1 lists four changed files under `src`; the review accepted
+these three comment-only files as an extension of that set, because the scope made the old remarks wrong. The scope
+sentences match the "While ... is active" wording that phase 2 gave `UiContext`, `UiRoutingGate`, and `FocusWalk`.
+window-resize lists `IDragCapture.cs` as a file its feature does not change and holds the drag rules there, so that
+edit stays one sentence.
+**Impact:** Comment lines only in the three files: no code line changed, no member renamed, and no generator-facing
+doc row changed (`BuiltInRowListTests` runs 9 tests, 0 failed). `dotnet build brutal-ui.sln` gives 0 warnings and 0
+errors, and `dotnet build src/BrutalUi.Core/BrutalUi.Core.csproj --no-incremental` repeats it. Suite total 3766,
+failed 0, skipped 4, unchanged.
+
+---
+
 ## Gotchas & Learnings
 
 - **A key that closes a dialog can reach the game in the same update.** The drain reads the gate at its end. When Enter
   on `Keep` closes the dialog and the focus returns to no element, `GameInput.Keys` holds Enter as pressed in that
   update. When the focus returns to an element, the gate stays closed. A click does not leak, because the hit stays
-  until the next drain. The remarks of `InputScope` state this limit. The person can decide if it needs a rule.
+  until the next drain. The remarks of `InputScope` state this limit. Decision 2026-12-23 07:02 (user): keep the
+  documented limit, no code change.
 - `SetTop` runs after the children of the layer are in place, because the setter of `InputScope` clears nothing for a
   scope that is not in the roots. It reads `FocusedElement` before the set.
 - In phase 2, each new top window got `FocusFirst`, also a lower dialog that returns after a stacked close or after
@@ -247,6 +344,38 @@ breaks the sample 0-byte gate, the same fault Decision 7 fixed for `hello.dialog
 ---
 
 ## Session Notes
+
+### 2026-12-23 (review fix, group 3: CR-4)
+- CR-4: the press-call remark of `UiUnhandledInputHandler` gains the two scope facts (the gate gives `true`, and a
+  press over no element keeps the focus), the limits remark of `IDragCapture` gains the one scope sentence, and the
+  three `Modal` docs of `WindowDefinition` state the full block, the focus trap, and the default, with the link to
+  the modal rule and the focus rule in the remarks of `WindowManager`. Comments only; Core holds no cross-assembly
+  cref (Decision 15).
+- Build 0 warnings, 0 errors; the Core `--no-incremental` rebuild repeats it. Suite: total 3766, failed 0,
+  skipped 4, unchanged. `BuiltInRowListTests` 9 tests, 0 failed. The `git diff` of the three source files holds
+  `///` lines only. Edited no `code-review.md` and no `tasks.md`, made no git write, and changed no file outside the
+  four of the group. Received no `Inbox:` message during the run.
+
+### 2026-12-23 (review fix, group 2: CR-2, CR-5)
+- CR-2: the focus limits of the class remarks and the focus rule of section 10 each state the hidden-window limit,
+  and each count reads four. No code line and no test changed. The brief named the modal rule for the second place;
+  the limit went to the focus rule, the list of stated focus limits (Decision 13).
+- CR-5: the modal rule raise advice reads "by `Open` or by the open command", and the twenty-eighth gate text lost
+  the two branch-state sentences. Also inside the allowed zones: the window-manager test bullet counts
+  `ModalStackTests` at 13 and names the new pin test, and the box limit names both maximum sizes (Decision 14).
+
+### 2026-12-23 (review fix, group 1: CR-1, CR-3)
+- CR-1: the blocker build in the `WindowManager` constructor gains the `MaxWidth`/`MaxHeight` inline lock, the box
+  limit sentence names both maximums, and `ASheetRuleGivesTheFillAndCannotShrinkOrRemoveTheBlocker` sets
+  `max-width: 10px` and `max-height: 10px` in its rule. Fail-before-fix evidence: the test failed with the blocker
+  rect (0, 0, 10, 10) and passed with (0, 0, 800, 600) after the lock.
+- CR-3: the focus rule of the class remarks states the mode-hide limit (user decision, choice 1), and the new pin
+  test `AModeHideOfTheLastDialogEndsTheReturnOfTheBaseFocus` follows the review probe through the close. No
+  behavior changed.
+- Build 0 warnings, 0 errors. Suite: total 3766, failed 0, skipped 4. Solo: `ModalWindowTests` 17, `ModalStackTests`
+  13, `ModalFocusTests` 27, `ModalWindowAllocationTests` 2, `WindowManagerAllocationTests` 2. Edited no
+  `code-review.md` and no `tasks.md`, made no git write, and changed no file under `samples/`. Received no `Inbox:`
+  message during the run.
 
 ### 2026-12-23 05:45 (phase 3, group 1, group 2, verify)
 - Group 1 (tasks 3.1 to 3.3): the phase-3 `SetTop` in `WindowManager.cs` - save the staying top's focus, return

@@ -279,6 +279,41 @@ public sealed class ModalStackTests
         Assert.Same(m.Second, scene.Context.FocusedElement);
     }
 
+    /// <summary>
+    /// The documented limit of the focus rule: a mode hide of the last dialog ends the return of the base focus. The
+    /// mode swap takes the panel out of the tree, so the later close finds no base element and gives no focus back.
+    /// </summary>
+    [Fact]
+    public void AModeHideOfTheLastDialogEndsTheReturnOfTheBaseFocus()
+    {
+        WindowScene scene = BaseScene();
+        ContentFactory m = scene.AddModal("m"u8, "m.panel"u8, new float2(300f, 200f), [new WindowMode("play"u8)]);
+        Assert.True(scene.Context.SetFocus(scene.PlayButton));
+        scene.Windows.Open("m"u8);
+        scene.Settle();
+
+        scene.Ui.SetMode("map"u8);
+        scene.Settle();
+
+        Assert.True(scene.Windows.IsOpen("m"u8));
+        Assert.False(scene.Windows.IsShown("m"u8));
+        Assert.False(scene.Windows.HasModal);
+        Assert.Null(scene.Context.FocusedElement);
+
+        scene.Ui.SetMode("play"u8);
+        scene.Settle();
+
+        Assert.True(scene.Windows.IsShown("m"u8));
+        Assert.Same(m.First, scene.Context.FocusedElement);
+
+        scene.Windows.Close("m"u8);
+        scene.Settle();
+
+        // Pin the limit: the close gives no focus back. The button is in the tree and shown, so it could take one.
+        Assert.Null(scene.Context.FocusedElement);
+        Assert.True(scene.Context.SetFocus(scene.PlayButton));
+    }
+
     /// <summary>A modal open in a mode the window does not list blocks nothing, and its mode gives it the first focus.</summary>
     [Fact]
     public void AnOpenInAnUnlistedModeBlocksNothingUntilItsModeStarts()

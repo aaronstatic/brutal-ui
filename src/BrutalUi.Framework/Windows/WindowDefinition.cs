@@ -106,7 +106,9 @@ public sealed record WindowDefinition
     /// <summary>Whether the player can close the window.</summary>
     private readonly bool _closable;
 
-    /// <summary>Whether the window blocks input to the panels behind it.</summary>
+    /// <summary>Whether the window is modal: it shows above each window that is not modal, blocks the input to
+    /// everything below it, and keeps the keyboard focus. See the modal rule and the focus rule in the remarks of
+    /// <see cref="WindowManager"/>.</summary>
     private readonly bool _modal;
 
     /// <summary>The mode names, in the order of the list. The array is empty when the window opens in each mode.</summary>
@@ -241,7 +243,11 @@ public sealed record WindowDefinition
     /// <summary>Gets whether the player can close the window. The default is <see langword="true"/>.</summary>
     public bool Closable => _closable;
 
-    /// <summary>Gets whether the window blocks input to the panels behind it. The default is <see langword="false"/>.</summary>
+    /// <summary>
+    /// Gets whether the window is modal: it shows above each window that is not modal, blocks the input to everything
+    /// below it, and keeps the keyboard focus. The default is <see langword="false"/>. See the modal rule and the focus
+    /// rule in the remarks of <see cref="WindowManager"/>.
+    /// </summary>
     public bool Modal => _modal;
 
     /// <summary>Gets the count of modes. A count of 0 means that the window stays open in each mode.</summary>
@@ -307,7 +313,9 @@ public sealed record WindowDefinition
         /// <summary>Whether the player can close the window. <see langword="null"/> means <see langword="true"/>.</summary>
         public bool? Closable;
 
-        /// <summary>Whether the window blocks input to the panels behind it. The default is <see langword="false"/>.</summary>
+        /// <summary>Whether the window is modal: it shows above each window that is not modal, blocks the input to
+        /// everything below it, and keeps the keyboard focus. The default is <see langword="false"/>. See the modal
+        /// rule and the focus rule in the remarks of <see cref="WindowManager"/>.</summary>
         public bool Modal;
 
         /// <summary>The modes that the window opens in. An empty span means each mode. The list names each mode
