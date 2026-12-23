@@ -1,10 +1,10 @@
 # window-sample: Implementation Plan
 
 **Epic:** windows (feature 7 of 7)
-**Status:** In Progress
+**Status:** Ready for Review
 **Started:** 2026-12-23
 **Target Completion:**
-**Last Updated:** 2026-12-23 09:21
+**Last Updated:** 2026-12-23 12:09
 
 ---
 

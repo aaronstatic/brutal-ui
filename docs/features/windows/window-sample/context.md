@@ -1,8 +1,8 @@
 # windows/window-sample - Context & Decisions
 
-**Last Updated:** 2026-12-23 11:17
-**Current Phase:** Phase 4 complete - The Gate and the Close of the Epic. All 31 tasks done.
-**Status:** 🟢 Feature tasks complete. The coordinator merge, the docs step, and the person checks stay open.
+**Last Updated:** 2026-12-23 12:09
+**Current Phase:** Complete (phases 1 to 4, the cross-phase review, and the review fixes are done, committed through `a8d90cd`)
+**Status:** ✅ Ready for Review. The docs step ran: 31/31 tasks, four phases built and gate-verified (each check PASS), all 4 review findings closed in three groups, one review-fix verifier PASS, suite 3856. The merge and the person checks stay for the coordinator and a person.
 
 ---
 
@@ -19,10 +19,15 @@
 - ✅ Phase 4 group 1 (tasks 4.1 to 4.3): `Scene`, `Holder`, and `BuildScene` are `internal` and `Scene` exposes the `WindowManager`; new `SampleWindowAllocationTests` passes 2 tests at 0 bytes (sums 38 warm + 1900 measured, step work 19); the `WindowManager.Arrange` plant failed the 0-byte test at 16800 bytes with the real-work test green, and the restore is `cmp`-clean with `git diff --stat -- src` empty; totals 3856, failed 0. See "Phase 4 group 1 (twenty-ninth gate)" in Session Notes.
 - ✅ Phase 4 group 2 (tasks 4.4 to 4.7): `docs/technical-design.md` (sections 3, 11, 14, 16), `README.md`, `CHANGELOG.md`, and the `## window-sample` section of `docs/features/windows/human-testing.md` now describe the sample as it is; the `--window` grep over the living files is empty. See "Phase 4 group 2 (docs close)" in Session Notes.
 - ✅ Phase 4 (tasks 4.1 to 4.8) checked: the verifier returned PASS on the first round with Demo PASS; task 4.8 totals are in "Phase 4 checked (verifier)" in Session Notes.
+- ✅ Cross-phase review (`/review-feature`, Orca worker `task_516979999efe`): `code-review.md` holds 4 findings — 0 CRITICAL, 0 HIGH, 1 MEDIUM (CR-1), 3 LOW (CR-2 to CR-4) — and reads `Resolved - 4 findings, 4 resolved`. No allocation fault and no API break; the feature is sound.
+- ✅ Review fixes, groups 1 to 3: CR-1 makes `HelloWindowState.Load` report save safety, so a read fault or an unknown version skips the exit save and the file keeps its bytes (probe: four scenarios pass); CR-3 makes `CycleFrames` and `WarmUpFrames` one source each; CR-2 adds the blocker-hover reads of row 7 to the twenty-ninth gate with a fail-before-fix proof; CR-4 corrects the six stale sentences in `docs/technical-design.md`, `CHANGELOG.md`, and `README.md`. See the Fix Record in `code-review.md` and the group notes below.
+- ✅ Review-fix verifier: PASS, Demo PASS, brief `review-fix-verify.md`. Build 0 warnings and 0 errors; suite total 3856, failed 0, skipped 4; `SampleWindowAllocationTests` 2 passed at 0 bytes; smoke `--frames 120` exit 0 with `Update and Draw 0` and the pinned line 9; `scripts/test-linux.sh` exit 0; `git diff --stat -- src` empty.
+- ✅ Commits: the coordinator committed the phases as `25c289d`, `5ae2e58`, `fc6a823`, and `898ab0c`, and the review fixes as `a8d90cd`, on `feat/windows/window-sample`, on top of base `faa1b42`. The working tree was clean before the docs step.
+- ✅ Docs step (`/update-feature windows/window-sample`): this file, `tasks.md`, and the `implementation.md` header hold the close state, with the review and the review fixes folded in. `inbox.md` holds no open line; no bug needed promotion to `docs/bugs/`.
 
 **What's Next:**
-- 📋 The coordinator: merge `feat/windows/window-sample` into the epic branch, copy the open human tests to `docs/features/windows/human-testing.md`, and run the docs steps.
-- 🧪 A person: the four phase demos and the cursor-shape and Windows-script checks under Needs Human Verification.
+- 📋 The coordinator: merge `feat/windows/window-sample` into `epic/windows`, then run `/update-epic windows` and `/update-master`. The `epic-overview.md` row still reads Planned, and `/update-epic windows` owns it. This feature is 7 of 7: the merge closes the epic's build order. The `## window-sample` section of `docs/features/windows/human-testing.md` already holds the open person checks (task 4.7).
+- 🧪 A person: the four phase demos under Needs Human Verification, the cursor-shape checks on Linux and on Windows, and one run of `scripts/test-windows.ps1` on a Windows machine.
 
 **Blockers:**
 - None.
@@ -61,6 +66,7 @@
 - The minimum size attribute of `<ui:Window>` is `min-size`.
 - The values of output lines 5 and 6 in the plan come from arithmetic. Phase 3 measures them.
 - `dotnet test --solution brutal-ui.sln` prints one per-project line with a status and a duration only. Its `total:`, `failed:`, `succeeded:`, and `skipped:` lines are solution-wide. The `[+N/x0/?N]` lines are sampled progress, not final per-project counts. Compare the solution-wide totals between runs.
+- Restore a planted file with a plain `cp`, then `touch`. `cp -p` keeps the old timestamp, so `dotnet run` reuses the plant's binary: the phase 3 plant 1 rerun still read `Update and Draw 360` until `touch` forced the rebuild.
 
 ---
 
@@ -423,3 +429,25 @@ and `tests/BrutalUi.Framework.Tests/Templates/SampleWindowAllocationTests.cs` (`
   this record, and the review's untracked `code-review.md`. No git write.
 - Group 3 result: PASS. Open: none. Next: the delegator records CR-4 and the `tasks.md` and `code-review.md`
   checkboxes.
+
+### 2026-12-23 12:09 (docs step, `/update-feature windows/window-sample`)
+- The docs step closed the feature record. All 31 tasks are done, and the cross-phase review and its fix run are
+  folded into `tasks.md` (progress line) and into this file (header, Quick Status, What's Next, this note, and the
+  plant-restore gotcha in Gotchas & Learnings). `implementation.md` now reads `Status: Ready for Review` with a new
+  Last Updated; its plan text, the Definition of Done boxes, and the task counts are unchanged, and no source file
+  changed in this step.
+- State at the close: branch `feat/windows/window-sample`, HEAD `a8d90cd` (the review fixes, on top of `25c289d`,
+  `5ae2e58`, `fc6a823`, and `898ab0c` from base `faa1b42`). Suite: total 3856, failed 0, succeeded 3852, skipped 4.
+  Build 0 warnings, 0 errors. No git write was made in this step.
+- Inbox (section 12 rule 7): every task of `tasks.md` is done, and no `bug` line is open, so nothing was promoted to
+  `docs/bugs/` (the folder does not exist). One done item folds here; no `note` or `change` line stays open:
+- Inbox note: The user confirmed the assumptions A1 to A6 with "all hold" on 2026-12-23. The answer reached the plan
+  tab too late. The plan does not change. Where `implementation.md` or `context.md` of this feature says that the
+  user did not confirm A1 to A6, correct that text. (done: phase-1-g1.md applies the fix; the note also rides in
+  phase-1-g2.md and phase-1-g3.md)
+- Open for a person: the four Needs Human Verification lines (the phase demos), the cursor-shape checks on Linux and
+  on Windows, and one run of `scripts/test-windows.ps1`. All stand in the `## window-sample` section of
+  `docs/features/windows/human-testing.md` and under Needs Human Verification in this file. Open question O2 in
+  `implementation.md` stays open and blocks nothing.
+- Focus of the next session: the coordinator merges `feat/windows/window-sample` into `epic/windows`, then runs
+  `/update-epic windows` and `/update-master`. No further code work is planned for this feature.

@@ -1,7 +1,7 @@
 # windows/window-sample - Task Checklist
 
-**Last Updated:** 2026-12-23 11:17
-**Progress:** 31/31 tasks complete (100%)
+**Last Updated:** 2026-12-23 12:09
+**Progress:** 31/31 tasks complete (100%) — four phases built and gate-verified (each check PASS; Demo MANUAL for phases 1 and 2, PASS for phases 3 and 4), the cross-phase review closed (4 findings, 4 fixed in three groups), and the review fixes verified
 
 The rules, the tables, and the code that the tasks name are in the Architecture Overview of `implementation.md`.
 
