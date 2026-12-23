@@ -42,8 +42,12 @@ namespace HelloPanel;
 /// change, the state row got no command, no action, or no store change, a mode count is 0, or a markup count is 0,
 /// and 2 for a usage error. A run with <c>--window</c> opens two styled demo windows above the panels. A person
 /// drags them by the title bar, and a press brings a window to the front. The <c>X</c> button in a title bar closes
-/// that window, and F3 brings <c>Demo Window</c> back in front at the same place and size. A run with both
-/// <c>--frames</c> and <c>--window</c> is a usage error.
+/// that window, and F3 brings <c>Demo Window</c> back in front at the same place and size. F4 opens a modal dialog over
+/// a dimmed screen: a click on a panel or on another window does nothing, and the <c>X</c> button of the dialog closes
+/// it again. The <c>Delete</c> button of that dialog opens a second dialog over it, and its <c>Yes</c> button or its
+/// <c>X</c> button closes it and gives the focus back to <c>Delete</c>. The warm-up of a <c>--window</c> run opens and
+/// closes both dialogs once, in the first two frames, so the first F4 press and the first <c>Delete</c> click allocate
+/// nothing after warm-up. A run with both <c>--frames</c> and <c>--window</c> is a usage error.
 /// The command line contract is in <c>docs/features/dev-ops/solution-skeleton/context.md</c>.
 /// </para>
 /// <para>
@@ -427,7 +431,8 @@ internal static class Program
     /// </para>
     /// </remarks>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
-    /// <param name="showWindow">When <see langword="true"/>, the run shows two demo windows above the panels.</param>
+    /// <param name="showWindow">When <see langword="true"/>, the run shows two demo windows above the panels and waits
+    /// for F4 to open the modal dialog.</param>
     /// <returns>The exit code.</returns>
     private static int Run(int frameLimit, bool showWindow)
     {
@@ -583,7 +588,7 @@ internal static class Program
     /// <see cref="HelloMarkup.Load"/>, and mounted inside <see cref="RunImGui"/>.</param>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
     /// <param name="showWindow">When <see langword="true"/>, the run opens the two windows of
-    /// <see cref="HelloWindow"/> before frame 0.</param>
+    /// <see cref="HelloWindow"/> before frame 0 and registers its two closed modal dialogs.</param>
     /// <returns>
     /// The result of the run: the frame count, the draw list counts of the last frame, and the allocation sums of the
     /// measured frames.
@@ -666,7 +671,7 @@ internal static class Program
     /// <see cref="HelloMarkup.Load"/>, and mounted here.</param>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
     /// <param name="showWindow">When <see langword="true"/>, the run opens the two windows of
-    /// <see cref="HelloWindow"/> before frame 0.</param>
+    /// <see cref="HelloWindow"/> before frame 0 and registers its two closed modal dialogs.</param>
     /// <returns>
     /// The result of the run: the frame count, the draw list counts of the last frame, and the allocation sums of the
     /// measured frames.
@@ -843,7 +848,13 @@ internal static class Program
     /// <see cref="WindowManager"/> adds its layer to the context at once, and <c>UiManager</c> puts its layout root
     /// below that layer in the first update, so each window shows above each panel. The first layout of the windows
     /// runs in the warm-up frames, so no measured frame pays for it. The build also adds the <c>hello.window</c>
-    /// action, so F3 toggles <c>Demo Window</c>. A run without the flag creates no window manager and adds no action.
+    /// action and the <c>hello.dialog</c> action, so F3 toggles <c>Demo Window</c> and F4 toggles the modal dialog.
+    /// Each dialog starts closed, and the build call gives it a root, so its open runs no factory in a frame. The
+    /// loop primes the modal path in the warm-up: <see cref="HelloWindow.ToggleDialog"/> and
+    /// <see cref="HelloWindow.ToggleSure"/> open the dialog and the second dialog in frame 0 and close them again in
+    /// frame 1, and frame 0 renders with both dialogs shown. Each first open rents the pooled child array of its
+    /// content area, so the first F4 and the first <c>Delete</c> click in a measured frame allocate 0 bytes.
+    /// A run without the flag creates no window manager and adds no action.
     /// </para>
     /// <para>
     /// The UI region runs between <c>ImGui.NewFrame</c> and <c>ImGui.Render</c>, because the renderer draws on the
@@ -899,7 +910,8 @@ internal static class Program
     /// </param>
     /// <param name="frameLimit">The number of frames to render, or <see cref="NoFrameLimit"/>.</param>
     /// <param name="showWindow">When <see langword="true"/>, the method builds <see cref="HelloWindow"/> before the
-    /// loop, so its two windows show above the panels from frame 0.</param>
+    /// loop, so its two windows show above the panels from frame 0, and its two dialogs wait for F4 and for the
+    /// <c>Delete</c> button.</param>
     /// <returns>
     /// The result of the run: the frame count, the draw list counts of the last frame, the allocation sums of the
     /// measured frames, the gate counts of the measured frames, the widget counts of the full run, the state counts
@@ -971,12 +983,17 @@ internal static class Program
         long releasedBytes = -1;
 
         // The demo windows of the --window flag. The constructor registers and opens them before the first frame, so
-        // no factory runs in a frame, and adds the hello.window action, so F3 toggles Demo Window. UiManager keeps its
-        // layout root below the window layer, so the order of the two adds does not matter. The UiManager holds the
-        // window manager, so the loop keeps no reference.
+        // no factory runs in a frame, and adds the hello.window and the hello.dialog action, so F3 toggles Demo Window
+        // and F4 toggles the modal dialog. Both dialogs start closed, and the constructor builds each root, so the
+        // open of F4 and the open of the Delete button run no factory. The loop opens the two dialogs in warm-up
+        // frame 0 and closes them in warm-up frame 1, so each first open rents the pooled child array of its content
+        // area in a frame that the allocation sums do not measure. UiManager keeps its layout root below the window
+        // layer, so the order of the two adds does not matter. The loop keeps the HelloWindow for the warm-up
+        // toggles.
+        HelloWindow? demo = null;
         if (showWindow)
         {
-            _ = new HelloWindow(modes.Manager, state.Map);
+            demo = new HelloWindow(modes.Manager, state.Map);
         }
 
         while (frameLimit == NoFrameLimit || framesRendered < frameLimit)
@@ -1019,6 +1036,26 @@ internal static class Program
             {
                 GC.Collect(0, GCCollectionMode.Forced, blocking: true);
                 releasedBytes = GC.GetAllocatedBytesForCurrentThread();
+            }
+
+            // The warm-up prime of the modal path (the --window flag only). Frame 0 opens the dialog and the second
+            // dialog, and frame 1 closes them again, the newest first. Each first open rents the pooled child array of
+            // its content area, and both frames stay out of the allocation sums, so the first F4 and the first Delete
+            // click in a measured frame allocate 0 bytes. Frame 0 runs one update and one draw with the two dialogs
+            // shown, so the blocker gets its first style, layout, and draw in the warm-up too, and the focus save of
+            // the lower dialog runs once. Frames 0 and 1 are warm-up frames while WarmUpFrames is 3.
+            if (demo is not null && framesRendered < 2)
+            {
+                if (framesRendered == 0)
+                {
+                    demo.ToggleDialog();
+                    demo.ToggleSure();
+                }
+                else
+                {
+                    demo.ToggleSure();
+                    demo.ToggleDialog();
+                }
             }
 
             // The UI region. Put no other call inside it. The raw slot holds the poll of this frame before
