@@ -1,7 +1,7 @@
 # windows/modal-windows - Task Checklist
 
 **Last Updated:** 2026-12-23
-**Progress:** 12/17 tasks complete (71%)
+**Progress:** 17/17 tasks complete (100%)
 
 The rules that the tasks name are in the Architecture Overview of `implementation.md`.
 
@@ -83,32 +83,32 @@ The rules that the tasks name are in the Architecture Overview of `implementatio
 
 ---
 
-## Phase 3: Stacked Dialogs, the Mode Rule, and the Gate (0/5 complete)
+## Phase 3: Stacked Dialogs, the Mode Rule, and the Gate (5/5 complete)
 
 **Demo:** a person runs HelloPanel with `--window`, presses F4, and clicks `Delete`. A second dialog opens, and the first one is dimmed. The person clicks its X button. The first dialog is bright again, and `Delete` has the yellow border.
 **Needs:** Phase 2
 
-- [ ] **3.1 Keep the focus of each stacked dialog**
+- [x] **3.1 Keep the focus of each stacked dialog**
   - Description: Add `LastFocus` and `WasTop` to `WindowEntry`, and complete `SetTop` and `Close` by "The Focus". Extend the focus rule in the class remarks with the stack and the mode.
   - File(s): `src/BrutalUi.Framework/Windows/WindowManager.cs`
   - Estimate: 4 steps
 
-- [ ] **3.2 Write the modal stack tests**
+- [x] **3.2 Write the modal stack tests**
   - Description: Write `ModalStackTests.cs` with one test for each row of the case table in "The Focus". Add: the blocker sits below the top of two and above the lower one, a click on the lower one does nothing, a window that closes and opens again starts at `First`, a lower dialog with no focus gets none back, and a lower dialog whose saved element left the tree gets none (A7). The mode rule: a mode change hides the dialog, `HasModal` is `false`, the panels take a click in the same `Update`, and the dialog comes back with its focus. An open in an unlisted mode blocks nothing until its mode starts, and then takes the first focus. A hide of the top of two gives the scope to the lower one.
   - File(s): `tests/BrutalUi.Framework.Tests/Windows/ModalStackTests.cs`
   - Estimate: 10 steps
 
-- [ ] **3.3 Write the allocation gate**
+- [x] **3.3 Write the allocation gate**
   - Description: Write `ModalWindowAllocationTests.cs`, the next allocation gate, in the manner of `WindowManagerAllocationTests`. Read section 14 of `docs/technical-design.md` for the number: it is the twenty-seventh, or the next one when window-persistence took it. The scene is `WindowScene` in the mode `play` with `a` open, the modal `m` at (300, 200) with no list, and the modal `n` at (350, 250) with the list `play`. One step: `SetFocus(PlayButton)`, open `m`, `Update`; open `n`, `Update`; two Tab keys and a click at (600, 500), `Update`; `SetMode("map")`, `Update`; `SetMode("play")`, `Update`; open `m` again (a raise), close `n`, `Update`; close `m`, `Update`, `Draw`. The child counts of the layer after each `Update` are 3, 4, 4, 3, 4, 3, and 1, so the sum is 22. The 0-byte test runs 2 warm-up rounds and 100 steps after `AllocationGate.ReleaseAllocationContext()`. `TheMeasuredBodyDoesRealWork` checks the sum, 4 reports for each step, the owner after the Tab keys, `HasModal`, and `PlayButton` as the owner at the end. Then plant `GC.KeepAlive(new object());` as the first line of `Arrange`, see the gate fail, and restore the file.
   - File(s): `tests/BrutalUi.Framework.Tests/Windows/ModalWindowAllocationTests.cs`
   - Estimate: 10 steps
 
-- [ ] **3.4 Add the second dialog to the sample**
+- [x] **3.4 Add the second dialog to the sample**
   - Description: In `HelloWindow.cs`, add the modal window `hello.sure` (title `Are you sure?`, position 520, 320) with a label and the button `Yes`, which closes it, and build its root at build time. `Delete` now runs `window.open.hello.sure`. Extend the F4 step of the two runbooks.
   - File(s): `samples/HelloPanel/HelloWindow.cs`, `docs/testing-linux.md`, `docs/testing-windows.md`
   - Estimate: 5 steps
 
-- [ ] **3.5 Finish the docs**
+- [x] **3.5 Finish the docs**
   - Description: Finish the docs. `docs/technical-design.md`: the window step with the blocker in the frame order (section 4), the stack and the mode of modal windows and the 0-byte rule (section 10), the test classes and the gate with its plant (section 14), and the Phase 4 text (section 16). `CHANGELOG.md`: one line at the end of `### Added` in `## [Unreleased]` with `InputScope`, `HasModal`, the class `window-blocker`, the rules, the F4 dialog, and the test classes.
   - File(s): `docs/technical-design.md`, `CHANGELOG.md`
   - Estimate: 7 steps

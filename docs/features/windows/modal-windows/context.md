@@ -1,8 +1,9 @@
 # windows/modal-windows - Context & Decisions
 
 **Last Updated:** 2026-12-23
-**Current Phase:** Phase 2 - The Focus Trap and the Gate
-**Status:** ✅ Phase 2 built (group 1: tasks 2.1 and 2.2, group 2: tasks 2.3 to 2.6). The verify tab runs the check.
+**Current Phase:** Phase 3 - Stacked Dialogs, the Mode Rule, and the Gate
+**Status:** ✅ Phase 3 built (group 1: tasks 3.1 to 3.3, group 2: tasks 3.4 and 3.5) and verified. The check of
+`.beast-mode/briefs/windows/modal-windows/phase-3-verify.md` returned PASS, Demo PASS. All 17 tasks complete.
 
 ---
 
@@ -20,11 +21,22 @@
 
 - ✅ Phase 2: `UiContext.InputScope`, the focus of the modal window in `WindowManager`, and the `Keep` and `Delete`
   buttons. Suite total 3751, failed 0, skipped 4.
-- Phase 2 check: the builder gate and demo passed. The verify tab gives the result (`phase-2-verify.md`).
+- Phase 2 check: PASS, Demo PASS (verify round 2, `/tmp/opencode/modal-verify/`).
+
+- ✅ Phase 3 group 1 (tasks 3.1 to 3.3): the stacked-dialog focus (`LastFocus`, `WasTop`, `SetTop`, `Close`) in
+  `WindowManager.cs`, `ModalStackTests` (12 cases), and the twenty-eighth allocation gate
+  `ModalWindowAllocationTests` (2 cases). Suite total 3765, failed 0, skipped 4. The `Arrange` plant failed the
+  0-byte test with 16800 bytes, and the restore left `WindowManager.cs` byte-equal.
+- ✅ Phase 3 group 2 (tasks 3.4 and 3.5): the sample `hello.sure` dialog (`Delete` opens it over `Confirm`, the
+  warm-up prime extended to both dialogs in `Program.cs`), the two runbooks, `docs/technical-design.md` sections 4,
+  10, 14, and 16, and the `CHANGELOG.md` line. No file under `src/` or `tests/` changed; the same total 3765.
+- Phase 3 check: PASS, Demo PASS (`phase-3-verify.md`).
 
 **What's Next:**
-- 📋 Phase 3 (task 3.1): the focus of each stacked dialog.
-- 📋 A person runs the F4 demo of the phase: `docs/testing-linux.md` item 17 and `docs/testing-windows.md` item 24.
+- 📋 The coordinator merges the feature into `epic/windows`. The epic branch also holds window-persistence, which
+  took the twenty-seventh gate, so keep the section 14 order 26, 27, 28 when the two branches meet.
+- 📋 A person runs the F4 demo of each phase: `docs/testing-linux.md` item 17 and `docs/testing-windows.md`
+  item 24 (Phase 1, 2, and 3 checks).
 
 **Blockers:**
 - None.
@@ -56,6 +68,14 @@
   3720, skipped 4. `InputScopeTests` adds 27 cases.
 - Measured after phase 2 group 2, on 2026-12-23 01:25: build 0 warnings, 0 errors. Total 3751, failed 0, succeeded 3747,
   skipped 4. `ModalFocusTests` adds 27 cases.
+- Measured after phase 3 group 1, on 2026-12-23 05:12: build 0 warnings, 0 errors. Total 3765, failed 0, succeeded
+  3761, skipped 4. `ModalStackTests` adds 12 cases and `ModalWindowAllocationTests` adds 2. The `Arrange` plant
+  failed the 0-byte test with 16800 bytes (seven arranges for each step, 24 bytes each) and left the real-work test
+  passing; after the restore, `sha256sum` matched and `grep` found no `GC.KeepAlive` line.
+- Measured after phase 3 group 2, on 2026-12-23 05:31: build 0 warnings, 0 errors. The same total 3765, failed 0,
+  succeeded 3761, skipped 4. Group 2 adds no test. `HelloPanelSheetTests` runs 10 tests, 0 failed. Its re-run of
+  the task 3.3 plant gave 16800 bytes on the new gate and 26400 bytes on `WindowManagerAllocationTests`, both
+  real-work tests green, and the restore was byte-equal.
 
 ---
 
@@ -63,9 +83,12 @@
 
 - `src/BrutalUi.Framework/Windows/WindowManager.cs` - the stack, the blocker, `HasModal`, and the focus of each dialog.
 - `src/BrutalUi.Core/Tree/UiContext.cs` - gets `InputScope`: the focus trap and the gate (phase 2).
-- `samples/HelloPanel/HelloWindow.cs` - the F4 dialog of `--window`.
+- `samples/HelloPanel/HelloWindow.cs` - the two F4 dialogs of `--window`.
 - `tests/BrutalUi.Framework.Tests/Windows/WindowScene.cs` - the shared test scene. `AddModal` registers a modal window.
 - `tests/BrutalUi.Framework.Tests/Windows/ModalWindowTests.cs` - the phase 1 behavior tests of the blocker.
+- `tests/BrutalUi.Framework.Tests/Windows/ModalFocusTests.cs` - the phase 2 tests of the focus trap and the gate.
+- `tests/BrutalUi.Framework.Tests/Windows/ModalStackTests.cs` - the phase 3 tests of the stack, the mode, and the focus return.
+- `tests/BrutalUi.Framework.Tests/Windows/ModalWindowAllocationTests.cs` - the twenty-eighth allocation gate (phase 3).
 - `docs/features/windows/modal-windows/implementation.md` - the plan with the rules and the code.
 
 ---
@@ -151,6 +174,25 @@ share the private `MoveFocus`. The setter clears states only for a scope that is
 `WindowManager` must add the chrome to the layer before it sets the scope. A scope that comes back with no new set
 clears an outside owner at the next drain only.
 
+### Decision 9: The modal allocation gate is the twenty-eighth
+**Date:** 2026-12-23
+**Decision:** `ModalWindowAllocationTests` is the twenty-eighth allocation gate. Section 14 on this branch ends at
+the twenty-sixth, because window-persistence took the twenty-seventh (`WindowStateAllocationTests`) on the epic
+branch and is not merged here. The merge keeps the order 26, 27, 28.
+**Rationale:** The plan named the risk "two gates with one number" and set task 3.3 to read the number. Persistence
+is merged to `epic/windows` and Ready for Review, so the twenty-seventh is taken.
+**Impact:** The gate remarks of the new test class, the section 14 bullet, and the section 10 text state the
+twenty-eighth number. No twenty-seventh line lands on this branch.
+
+### Decision 10: The sample primes the second dialog in the warm-up too
+**Date:** 2026-12-23
+**Decision:** `Program.RunFrames` opens `hello.dialog` and `hello.sure` in warm-up frame 0 and closes `hello.sure`
+then `hello.dialog` in warm-up frame 1, through `HelloWindow.ToggleSure()`. No file under `src` changed.
+**Rationale:** The first open of `hello.sure` inside a frame rents the content-area `Element[16]` (152 bytes) and
+breaks the sample 0-byte gate, the same fault Decision 7 fixed for `hello.dialog`.
+**Impact:** A `--window` run shows both dialogs for one frame at startup. Task 3.4 also changed
+`samples/HelloPanel/Program.cs`, one file beyond its task list, for this prime call.
+
 ---
 
 ## Gotchas & Learnings
@@ -161,8 +203,14 @@ clears an outside owner at the next drain only.
   until the next drain. The remarks of `InputScope` state this limit. The person can decide if it needs a rule.
 - `SetTop` runs after the children of the layer are in place, because the setter of `InputScope` clears nothing for a
   scope that is not in the roots. It reads `FocusedElement` before the set.
-- In phase 2, each new top window gets `FocusFirst`, also a lower dialog that returns after a stacked close or after a
-  mode change. Its own focus comes back in task 3.1.
+- In phase 2, each new top window got `FocusFirst`, also a lower dialog that returns after a stacked close or after
+  a mode change. Task 3.1 gives each returned dialog its own focus; the `!WasTop` branch still takes `FocusFirst` for
+  a first top.
+- `Xvfb :99` on this host has no XKB, so GLFW uses its fallback raw-keycode table. F4 is keycode 70 there. The
+  keysym-to-keycode path gives 67, which GLFW reads as F1 and which fires the mode switch. (Phase 3 verify.)
+- A ctypes `XWindowAttributes` struct needs the trailing `Display *display` member. Without it,
+  `XGetWindowAttributes` writes 8 bytes past the buffer and the next `XGetImage` segfaults inside libX11. The older
+  drivers under `/tmp/opencode/mm-verify-p1` and `/tmp/opencode/mm-fix1` carry that struct. (Phase 3 group 2.)
 - An agent can run the sample on Xvfb with a screen of 1280 x 1024. With a screen of 1400 x 1024, the screenshots of
   the driver were black. The cause is not known. The sample itself rendered.
 - No widget needs a release to end a drag. `WindowTitleBar` and `ScrollView` write a new anchor at each press, and
@@ -194,10 +242,36 @@ clears an outside owner at the next drain only.
 
 - [ ] Phase 1 demo: a person runs `dotnet run --project samples/HelloPanel/HelloPanel.csproj -- --window` and presses F4. A modal window opens over a dimmed screen. A click on the panels or on the other windows does nothing. The X button closes the modal window, and the clicks work again. An agent proved each step on a private Xvfb with XTEST input and script-read screenshots (round 2, `/tmp/opencode/mm-verify-p1/`); a `--window` run also shows the dialog for one frame at startup, which is the warm-up prime of Decision 7. `docs/testing-linux.md` item 17 and `docs/testing-windows.md` item 24 hold the person steps. No person has done the check.
 - [ ] Phase 2 demo: a person runs HelloPanel with `--window`, clicks `Click me`, and presses F4. `Keep` has the yellow border. Tab moves it to `Delete`, to the X button, and back to `Keep`, and no panel gets it. The person presses `Keep`. The dialog closes, and `Click me` has the yellow border again.
+- [ ] Phase 3 demo: a person runs HelloPanel with `--window`, presses F4, and clicks `Delete`. A second dialog opens, and the first one is dimmed. The person clicks its X button. The first dialog is bright again, and `Delete` has the yellow border. An agent proved each step on `Xvfb :99` with XTEST input and pixel checks (`/tmp/opencode/modal-p3-verify/`, 22 of 22 checks); `docs/testing-linux.md` item 17 and `docs/testing-windows.md` item 24 hold the person steps. No person has done the check.
 
 ---
 
 ## Session Notes
+
+### 2026-12-23 05:45 (phase 3, group 1, group 2, verify)
+- Group 1 (tasks 3.1 to 3.3): the phase-3 `SetTop` in `WindowManager.cs` - save the staying top's focus, return
+  `LastFocus` for a returning top, `FocusFirst` for a first top, clear for a lost element (A7) - with `LastFocus`
+  and `WasTop` on `WindowEntry` and the discard rule in `Close`. `ModalStackTests` (12 cases: the five case-table
+  rows, plus the blocker between the two dialogs, the dead click on the lower one, the reopen at `First`, and the
+  mode rule). `ModalWindowAllocationTests` (2 cases), the twenty-eighth gate, 0 bytes with the plant failing at
+  16800 bytes. Blast radius: the modal paths only; `ModalWindowTests` 17, `ModalFocusTests` 27, and
+  `WindowManagerAllocationTests` 2 pass with no edit.
+- Group 2 (tasks 3.4 and 3.5): `hello.sure` in `HelloWindow.cs` (build-time `EnsureRoot`, `Yes` closes, `Delete`
+  runs `window.open.hello.sure`), the extended warm-up prime in `Program.cs` (Decision 10), the F4 steps of the two
+  runbooks extended in place, and the `docs/technical-design.md` sections 4, 10, 14, and 16 with the `CHANGELOG.md`
+  line. Section 14 also fixed stale counts (43 to 44, 26 to 27) and the 39-to-40 rule-count sentence. No file under
+  `src/` or `tests/` changed.
+- Verify (one verifier, `phase-3-verify.md`): PASS, Demo PASS. Build 0/0; suite total 3765, failed 0, skipped 4;
+  solo classes 12/2/27/17/2/10; hygiene clean: the diff against HEAD holds exactly the phase paths and the two new
+  test files, no `GC.KeepAlive` under `src`, and section 14 gates run 26, 28 with no new twenty-seventh line. The
+  demo ran as a person on `Xvfb :99` with lavapipe, XTEST input, and pixel checks: `Delete` stacked `Are you sure?`
+  over the dimmed `Confirm` (0.4x), a press on the lower dialog did nothing, the X close left `Delete` with the
+  yellow border, `Yes` closed and returned to `Delete`, `Keep` returned to `Click me`, and the run ended with
+  `bytes after warm-up: Update and Draw 0` and exit 0 (22 of 22 checks, `/tmp/opencode/modal-p3-verify/`). The
+  verifier changed no file and made no git write.
+- No builder, fixer, or verifier result carried an `Inbox:` message. The inbox holds no open line. Tasks 3.1 to 3.5
+  are ticked in `tasks.md`; the Phase 3 demo line went to Needs Human Verification above; `human-testing.md` stays
+  for the coordinator after the merge.
 
 ### 2026-12-23 01:25 (phase 2, group 2)
 - Task 2.3: `_baseFocus`, `SetTop`, and `FocusFirst` in `WindowManager.cs`. `Arrange` ends with `SetTop`. The class
