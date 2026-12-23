@@ -1,7 +1,7 @@
 # windows/window-sample - Context & Decisions
 
-**Last Updated:** 2026-12-23 09:45
-**Current Phase:** Phase 1 complete - Windows from XML in Every Run. Next: Phase 2 - The State File.
+**Last Updated:** 2026-12-23 10:11
+**Current Phase:** Phase 2 complete - The State File. Next: Phase 3 - The Smoke Cycle.
 **Status:** 🟡 In Progress
 
 ---
@@ -12,9 +12,10 @@
 - ✅ The plan and the dev docs.
 - ✅ Task 1.1: the base measurement. The base commit is `faa1b421a418ce4eb9634fec480e4c03fa163862`. See "Base measurement (phase 1)" in Session Notes.
 - ✅ Phase 1 (tasks 1.1 to 1.10): the windows moved to `HelloDefinitions.xml` records, `--window` is gone, `HelloModes` owns the `WindowManager`, the `Window (F3)` button and F3 toggle `Demo Window`, and every run shows `Demo Window` and `Notes`. The verifier returned PASS; see "Phase 1 built and checked (phase 1 groups)".
+- ✅ Phase 2 (tasks 2.1 to 2.5): `HelloWindowState.cs` loads and saves `HelloWindows.txt` under `AppContext.BaseDirectory`; `Program` loads after `demo.Start()` and before `SetMode`, and saves after the `finally` block and before the output, both only with no frame limit; both runbooks hold the delete line, a persistence item, and a Windows report line. The verifier returned PASS; see "Phase 2 built and checked (phase 2)".
 
 **What's Next:**
-- 📋 Task 2.1: create `samples/HelloPanel/HelloWindowState.cs` with the code of "The State File". Tasks 2.2 to 2.5 follow.
+- 📋 Task 3.1: create `samples/HelloPanel/HelloWindowScript.cs` with the smoke cycle and its counts. Tasks 3.2 to 3.8 follow.
 
 **Blockers:**
 - None.
@@ -67,6 +68,7 @@
 ## Needs Human Verification
 
 - [ ] Phase 1 demo: A person runs HelloPanel, sees `Demo Window` and `Notes` from `HelloDefinitions.xml` above the panels, clicks the `Window (F3)` button, and sees `Demo Window` go away and come back.
+- [ ] Phase 2 demo: A person moves and resizes `Demo Window`, closes the sample, starts it again, and sees the window at the same place with the same size.
 
 ---
 
@@ -136,3 +138,14 @@ The orca worker ran Phase 1 as three task groups with the `game-dev` agent, then
 - Inbox: the one open `note` (A1 to A6 confirmed) rode in all three briefs and its doc fix landed in G1 (`done: phase-1-g1.md...`). No result carried an `Inbox:` message. No `bug` or `change` line is open.
 - Phase 1 check: PASS, Demo MANUAL
 - **Next:** Phase 2, task 2.1.
+
+### 2026-12-23 10:11 - Phase 2 built and checked (phase 2)
+The orca worker ran Phase 2 as one task group with the `game-dev` agent (brief `phase-2.md`: tasks 2.1 to 2.5), then one verifier (brief `phase-2-verify.md`). The builder returned PASS and the verifier returned PASS on the first round, so no fix round ran.
+
+- Files: new `samples/HelloPanel/HelloWindowState.cs` (the "The State File" code with XML docs), `samples/HelloPanel/Program.cs` (`Load` in `RunImGui` after `demo.Start()` and before `SetMode`, `Save` in `Run` after the `finally` block and before the output, both guarded on `NoFrameLimit`, both described in the remarks of `Run`), and the two runbooks (delete-`HelloWindows.txt` line before item 1, Linux item 18 and Windows item 25 for persistence, Windows report line 25). The builder added one consistency fix beyond the brief's letter: Windows item 23 now states that the restart restores item 22's saved state (`Demo Window` closed) and presses F3 first, so the new load does not create a false fault in the checklist. The verifier confirmed that fix and that every other restart item holds under persistence.
+- Verifier gate: build 0 warnings and 0 errors; `dotnet test --solution brutal-ui.sln` total 3854, failed 0, succeeded 3850, skipped 4, equal to the phase 1 totals (this phase adds no test); `--frames 120` under `xvfb-run -a` exit 0 with `Update and Draw 0` on line 3 and `panels 7` on line 8 (the eight lines are unchanged from phase 1 except the report-only frame byte sum, 18144); `git diff --stat -- src scripts` empty; `git status --porcelain` equals the four phase files. No VK fallback was needed.
+- State rules measured: a hand-made file with other places (valid grammar, sha256 `8ca089a1…de7e`) kept its bytes across `--frames 120`, exit 0, empty stderr (A2, O2). A random-text file through the load path of a no-limit run gave no exception and no fault line before the 30 s kill (exit 124 is the kill), and kept its bytes; the verifier deleted the files it created. The write-on-close part needs a clean close by a person and is verified statically at the call sites (`Save` sits on the normal-exit path only).
+- Demo: MANUAL. The interactive demo (move, resize, close, restart, look) needs a person: native GLFW/Vulkan app, and this host has no injection or screenshot tool (`xdotool`, `xte`, `ydotool`, `import`, `scrot`, `xwd`, `ffmpeg`, python-xlib absent).
+- Inbox: no open line at start (the one `note` closed in phase 1). No agent result carried an `Inbox:` message. No `bug` or `change` line is open.
+- Phase 2 check: PASS, Demo MANUAL
+- **Next:** Phase 3, task 3.1.

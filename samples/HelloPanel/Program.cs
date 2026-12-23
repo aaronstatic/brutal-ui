@@ -359,6 +359,14 @@ internal static class Program
     /// <see langword="null"/> result returns <see cref="ExitFailure"/> with no GLFW call.
     /// </para>
     /// <para>
+    /// The state file rule: a run with no frame limit loads the window state in <see cref="RunImGui"/>, after the
+    /// <c>demo.Start</c> call and before the <c>SetMode</c> call (Decision 3), and saves it in this method after
+    /// <c>Glfw.Terminate</c> and before the eight output lines (A3). The save call sits after the <c>try</c> block,
+    /// so a run that ends with an exception saves nothing. <see cref="HelloWindowState"/> prints one line to
+    /// standard error for a file fault and changes no exit code. A run with a frame limit loads nothing and saves
+    /// nothing, so its start places are always the defaults (A2).
+    /// </para>
+    /// <para>
     /// The input check runs after the allocation check. It runs only for a run with a frame limit and 2 measured
     /// frames or more. Then the synthetic input puts the pointer over the panel in each even frame and gives the
     /// focus to the panel. It puts the pointer off the panel in each odd frame. A count of 0 for the pointer or for the
@@ -457,6 +465,14 @@ internal static class Program
         finally
         {
             Glfw.Terminate();
+        }
+
+        // The sample saves the window state only at the end of a run with no frame limit (A2, A3). This line sits
+        // after the try block, so a run that ends with an exception saves nothing. A file fault prints one line
+        // to standard error and changes no exit code.
+        if (frameLimit == NoFrameLimit)
+        {
+            HelloWindowState.Save(modes.Windows, Console.Error);
         }
 
         Console.WriteLine($"HelloPanel: {result.FramesRendered} frames rendered.");
@@ -625,8 +641,9 @@ internal static class Program
 
     /// <summary>
     /// Creates the two ImGui backends and the input adapter for the renderer and the context built in
-    /// <see cref="Run"/>. Then registers the checker texture, adds the sheet, mounts the registered records, runs
-    /// the frame loop, removes the texture, and disposes the adapter and the backends.
+    /// <see cref="Run"/>. Then registers the checker texture, adds the sheet, mounts the registered records, loads
+    /// the window state in a run with no frame limit, runs the frame loop, removes the texture, and disposes the
+    /// adapter and the backends.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -713,11 +730,21 @@ internal static class Program
             // handle exists (the build rule, Decision 5). It runs the seven factories, the four window content
             // factories included, so no factory runs in a frame. HelloMarkup.Load registered the records and ran
             // the layout factory before the window (Decision 3). Start primes the two dialogs and opens the two
-            // demo windows before the first mode applies (Decision 2). SetMode records hello.main. The first
-            // Update adds the layout root, mounts the panels, and activates the map before the input pass of
-            // frame 0, so the sample does not call UiActionMap.Activate.
+            // demo windows before the first mode applies (Decision 2). A run with no frame limit then loads the
+            // state file. SetMode records hello.main. The first Update adds the layout root, mounts the panels,
+            // and activates the map before the input pass of frame 0, so the sample does not call
+            // UiActionMap.Activate.
             HelloMount mount = modes.Mount(handle);
             demo.Start();
+
+            // The default opens run before the load, so each window keeps its content even when the file then
+            // closes it (Decision 3). The load runs before SetMode, so the first frame shows the restored state.
+            // A run with a frame limit loads nothing (A2).
+            if (frameLimit == NoFrameLimit)
+            {
+                HelloWindowState.Load(modes.Windows, Console.Error);
+            }
+
             modes.Manager.SetMode(HelloModes.MainName);
 
             return RunFrames(

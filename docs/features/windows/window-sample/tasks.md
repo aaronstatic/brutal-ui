@@ -1,7 +1,7 @@
 # windows/window-sample - Task Checklist
 
-**Last Updated:** 2026-12-23 09:45
-**Progress:** 10/31 tasks complete (32%)
+**Last Updated:** 2026-12-23 10:11
+**Progress:** 15/31 tasks complete (48%)
 
 The rules, the tables, and the code that the tasks name are in the Architecture Overview of `implementation.md`.
 
@@ -70,32 +70,32 @@ The rules, the tables, and the code that the tasks name are in the Architecture 
 
 ---
 
-## Phase 2: The State File (0/5 complete)
+## Phase 2: The State File (5/5 complete)
 
 **Demo:** A person moves and resizes `Demo Window`, closes the sample, starts it again, and sees the window at the same place with the same size.
 **Needs:** Phase 1
 
-- [ ] **2.1 Write the file code**
+- [x] **2.1 Write the file code**
   - Description: Create `samples/HelloPanel/HelloWindowState.cs` with the code of "The State File" and XML doc comments.
   - File(s): `samples/HelloPanel/HelloWindowState.cs`
   - Estimate: 2 steps
 
-- [ ] **2.2 Load at the start**
+- [x] **2.2 Load at the start**
   - Description: Call `Load` in `RunImGui` after `demo.Start()` and before `SetMode`, only for `NoFrameLimit`.
   - File(s): `samples/HelloPanel/Program.cs`
   - Estimate: 2 steps
 
-- [ ] **2.3 Save at the exit**
+- [x] **2.3 Save at the exit**
   - Description: Call `Save` in `Run` after the `finally` block and before the output, only for `NoFrameLimit`. Describe both rules in the remarks of `Run`.
   - File(s): `samples/HelloPanel/Program.cs`
   - Estimate: 3 steps
 
-- [ ] **2.4 Extend the runbooks**
+- [x] **2.4 Extend the runbooks**
   - Description: Add the "delete `HelloWindows.txt`" line at the start of the checklists of `docs/testing-linux.md` and `docs/testing-windows.md`. Add one persistence item to each checklist and one report line to the Windows report: move, resize, close `Notes`, restart, and see the same state.
   - File(s): `docs/testing-linux.md`, `docs/testing-windows.md`
   - Estimate: 5 steps
 
-- [ ] **2.5 Check the smoke and damaged file rules**
+- [x] **2.5 Check the smoke and damaged file rules**
   - Description: Check the smoke rule: with no `HelloWindows.txt` in the output folder, run `--frames 120` under `xvfb-run`, and see that no file appears. Then put a file with other places there by hand, run again, and see that the bytes of the file do not change.
   - File(s): none
   - Estimate: 6 steps
